@@ -63,7 +63,23 @@ async function currentVersion(db: Tx | typeof prisma, courseId: string) {
       rules: true,
       sections: {
         orderBy: { position: "asc" },
-        include: { lessons: { orderBy: { position: "asc" } } },
+        include: {
+          lessons: {
+            orderBy: { position: "asc" },
+            include: {
+              video: {
+                select: {
+                  id: true,
+                  status: true,
+                  progressPercent: true,
+                  durationSec: true,
+                  originalName: true,
+                  error: true,
+                },
+              },
+            },
+          },
+        },
       },
     },
   });
@@ -139,6 +155,7 @@ function toSections(
     title: s.title,
     lessons: s.lessons.map((l) => ({
       id: l.id,
+      video: l.video,
       lessonKey: l.lessonKey,
       position: l.position,
       title: l.title,
@@ -825,4 +842,97 @@ export async function searchPeople(
     orderBy: { displayName: "asc" },
     take: 10,
   });
+}
+
+// ------------------------------------------------- lessons seen from media
+
+/**
+ * Resolves a lesson to its course and asserts the caller may edit it, and
+ * that the lesson belongs to the course's current, still-editable version.
+ * The media module uses this before accepting an upload for a lesson.
+ */
+export async function authorizeLessonEdit(
+  authz: AuthorizedUser,
+  lessonId: string,
+): Promise<{ courseId: string; versionId: string }> {
+  const lesson = await prisma.lesson.findUnique({
+    where: { id: lessonId },
+    select: { section: { select: { versionId: true } } },
+  });
+  if (!lesson) throw new NotFoundError("Ders bulunamadı.");
+  const version = await prisma.courseVersion.findUnique({
+    where: { id: lesson.section.versionId },
+    select: { id: true, courseId: true, status: true },
+  });
+  if (!version) throw new NotFoundError();
+  await authorizeCourse(authz, "COURSE_EDIT", version.courseId);
+  const course = await prisma.course.findUnique({
+    where: { id: version.courseId },
+    select: { currentVersionId: true },
+  });
+  if (
+    course?.currentVersionId !== version.id ||
+    !EDITABLE.has(version.status)
+  ) {
+    throw new ConflictError(
+      "Bu dersin sürümü değiştirilemez. Düzenlemek için yeni bir taslak sürüm açın.",
+    );
+  }
+  return { courseId: version.courseId, versionId: version.id };
+}
+
+/** The courses (as authorization facts) that reference a video, for access checks. */
+export async function coursesUsingVideo(videoId: string) {
+  const lessons = await prisma.lesson.findMany({
+    where: { videoId },
+    select: {
+      section: {
+        select: {
+          version: {
+            select: {
+              courseId: true,
+              course: {
+                select: {
+                  ownerId: true,
+                  instructors: { select: { userId: true } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  return lessons.map((l) => ({
+    courseId: l.section.version.courseId,
+    ownerId: l.section.version.course.ownerId,
+    instructorIds: l.section.version.course.instructors.map((i) => i.userId),
+  }));
+}
+
+/** Detaches a lesson's video (the file is removed later by the orphan cleanup job). */
+export async function removeLessonVideo(
+  authz: AuthorizedUser,
+  courseId: string,
+  lessonId: string,
+): Promise<CourseDetailDto> {
+  await authorizeCourse(authz, "COURSE_EDIT", courseId);
+  await prisma.$transaction(async (tx) => {
+    await lessonOf(tx, courseId, lessonId);
+    await tx.lesson.update({
+      where: { id: lessonId },
+      data: { videoId: null },
+    });
+    await touch(tx, courseId);
+    await writeAudit(
+      {
+        actorId: authz.id,
+        action: "LESSON_VIDEO_REMOVED",
+        entityType: "Lesson",
+        entityId: lessonId,
+      },
+      tx,
+    );
+  });
+  return buildDetail(courseId);
 }

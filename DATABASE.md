@@ -36,8 +36,9 @@ PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış mi
 - `CourseVisibility` — versionId, kind (ALL|GROUP|USER), targetId
 - `Section` — versionId, position, title
 - `Lesson` — sectionId, `lessonKey` (sürümler arası sabit), position, kind (VIDEO), title, description, videoId
-- `Video` — storageKey, status (UPLOADED|PROCESSING|READY|FAILED), durationSec, error
-- `UploadSession` — kısmi yükleme durumu
+- `Video` — uploaderId, status (UPLOADED|PROCESSING|READY|FAILED), originalName/originalKey/originalBytes, durationSec, width, height, renditions, hlsPrefix, posterKey, progressPercent, error
+- `Subtitle` — videoId, language, label; benzersiz (videoId, language)
+- `UploadSession` — userId, lessonId, sizeBytes, receivedBytes, status (OPEN|COMPLETE|ABORTED), videoId, expiresAt
 - `Quiz` — sectionId, passRate, maxAttempts (varsayılan 3)
 - `Question` — quizId, position, kind (SINGLE|MULTI|TRUE_FALSE), text
 - `Choice` — questionId, text, isCorrect

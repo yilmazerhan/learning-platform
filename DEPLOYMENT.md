@@ -25,3 +25,9 @@ Pino JSON, stdout/journald. SIEM için journald → syslog yönlendirmesi.
 Kurulum ekibine öneri: yalnızca 443 dışarıya açık; dizin için 636'ya, SMTP'ye çıkış izni. WAF ve IDS altyapı ekibinin kararıdır.
 
 Boyutlandırma ölçümleri F5 ve F15 sonunda bu belgeye işlenir.
+
+## Video dönüştürme süresi ve disk
+
+Ölçüm (geliştirme makinesi, 4 vCPU, `VIDEO_X264_PRESET=veryfast`, 360/720/1080 üçlüsü, tek dönüştürme): 2 dakikalık 1080p kaynak (121 MB) 76 saniyede hazır oldu; süre yaklaşık gerçek sürenin %63'ü. Bir saatlik eğitim videosu için kabaca 40 dakika beklenir. Dönüştürme CPU'yu sonuna kadar kullanır; `TRANSCODE_CONCURRENCY=1` bırakın, izleyicilerin aynı sunucuda takılmaması için gerekirse yoğun saatlerin dışında yükleyin. Ölçüm referans sunucuda F15'te yinelenir.
+
+Disk: HLS çıktısı kaynağın kabaca yarısı ile bir katı arasındadır; `KEEP_ORIGINAL_VIDEOS=true` iken orijinal de saklanır. Kapasiteyi buna göre planlayın.

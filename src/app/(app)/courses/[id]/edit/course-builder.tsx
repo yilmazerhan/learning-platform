@@ -104,6 +104,16 @@ export function CourseBuilder({
         () => deleteJson<CourseDetailDto>(`${base}/lessons/${id}`, opts),
         "Ders silinemedi.",
       ),
+    removeVideo: (lessonId) =>
+      run(
+        () =>
+          deleteJson<CourseDetailDto>(
+            `${base}/lessons/${lessonId}/video`,
+            opts,
+          ),
+        "Video kaldırılamadı.",
+      ),
+    refresh: load,
     reorder: async (sections) => {
       // Optimistic: show the new order immediately, then confirm with the server.
       setCourse((prev) => {

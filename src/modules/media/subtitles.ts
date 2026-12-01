@@ -1,0 +1,139 @@
+/** WebVTT subtitle tracks per video and language. Stored as plain text; served as text/vtt. */
+import { Readable } from "node:stream";
+import { prisma } from "@/server/db";
+import { FileRejectedError, NotFoundError } from "@/server/http/handler";
+import { writeAudit } from "@/modules/audit";
+import type { AuthorizedUser } from "@/modules/authorization";
+import { assert } from "@/modules/authorization";
+import { coursesUsingVideo } from "@/modules/catalog";
+import { getFileStorage } from "@/modules/files";
+
+export const MAX_SUBTITLE_BYTES = 1024 * 1024;
+const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
+
+export interface SubtitleDto {
+  id: string;
+  language: string;
+  label: string;
+}
+
+async function authorizeVideoEdit(authz: AuthorizedUser, videoId: string) {
+  const courses = await coursesUsingVideo(videoId);
+  if (courses.length === 0) throw new NotFoundError();
+  // Editing a video's subtitles needs edit rights on at least one course that uses it.
+  const allowed = courses.some((c) => {
+    try {
+      assert(authz, "COURSE_EDIT", {
+        kind: "course",
+        ownerId: c.ownerId,
+        instructorIds: c.instructorIds,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  if (!allowed) throw new NotFoundError();
+}
+
+/** A WebVTT file starts with "WEBVTT" (optionally after a BOM); anything else is not one. */
+export function validateWebVtt(text: string): void {
+  const body = text.replace(/^﻿/, "");
+  if (!/^WEBVTT(\s|$)/.test(body)) {
+    throw new FileRejectedError(
+      "Dosya geçerli bir WebVTT altyazısı değil ('WEBVTT' ile başlamalı).",
+      "FILE_TYPE_REJECTED",
+    );
+  }
+  if (!/-->/.test(body)) {
+    throw new FileRejectedError(
+      "Altyazıda hiç zaman aralığı yok.",
+      "FILE_TYPE_REJECTED",
+    );
+  }
+}
+
+export async function listSubtitles(videoId: string): Promise<SubtitleDto[]> {
+  const rows = await prisma.subtitle.findMany({
+    where: { videoId },
+    orderBy: { language: "asc" },
+  });
+  return rows.map(({ id, language, label }) => ({ id, language, label }));
+}
+
+export async function putSubtitle(
+  authz: AuthorizedUser,
+  videoId: string,
+  input: { language: string; label: string; content: Buffer },
+): Promise<SubtitleDto[]> {
+  await authorizeVideoEdit(authz, videoId);
+  if (!LANGUAGE.test(input.language)) {
+    throw new FileRejectedError(
+      "Dil kodu geçersiz (örn. tr, en).",
+      "UPLOAD_FAILED",
+    );
+  }
+  if (input.content.length > MAX_SUBTITLE_BYTES) {
+    throw new FileRejectedError(
+      "Altyazı dosyası en fazla 1 MB olabilir.",
+      "FILE_TOO_LARGE",
+    );
+  }
+  const text = input.content.toString("utf8");
+  validateWebVtt(text);
+
+  const key = `videos/${videoId}/subtitles/${input.language}.vtt`;
+  await getFileStorage().save({ key, data: Readable.from(input.content) });
+  await prisma.$transaction(async (tx) => {
+    await tx.subtitle.upsert({
+      where: { videoId_language: { videoId, language: input.language } },
+      create: {
+        videoId,
+        language: input.language,
+        label: input.label.slice(0, 60),
+        key,
+      },
+      update: { label: input.label.slice(0, 60), key },
+    });
+    await writeAudit(
+      {
+        actorId: authz.id,
+        action: "SUBTITLE_SET",
+        entityType: "Video",
+        entityId: videoId,
+        metadata: { language: input.language },
+      },
+      tx,
+    );
+  });
+  return listSubtitles(videoId);
+}
+
+export async function deleteSubtitle(
+  authz: AuthorizedUser,
+  videoId: string,
+  language: string,
+): Promise<SubtitleDto[]> {
+  await authorizeVideoEdit(authz, videoId);
+  const row = await prisma.subtitle.findUnique({
+    where: { videoId_language: { videoId, language } },
+  });
+  if (!row) throw new NotFoundError();
+  await prisma.$transaction(async (tx) => {
+    await tx.subtitle.delete({ where: { id: row.id } });
+    await writeAudit(
+      {
+        actorId: authz.id,
+        action: "SUBTITLE_REMOVED",
+        entityType: "Video",
+        entityId: videoId,
+        metadata: { language },
+      },
+      tx,
+    );
+  });
+  await getFileStorage()
+    .delete(row.key)
+    .catch(() => {});
+  return listSubtitles(videoId);
+}

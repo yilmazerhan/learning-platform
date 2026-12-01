@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1–F4 tamamlandı. F5 sürüyor.
+**Durum:** F1–F5 tamamlandı. F6 sırada.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -818,7 +818,7 @@ Kararlar ve sapmalar:
 - Kapak görseli alanı (`coverKey`) şemada var ama yükleme arayüzü yok; ayrı bir ihtiyaç doğarsa F8'de eklenir.
 - Bölüm sınavının yeri F10'da `Section`'a bağlanacak `Quiz` modeliyle gelecek.
 
-#### F5 · Video işleme hattı — L
+#### F5 · Video işleme hattı — L — **tamamlandı**
 
 **Hedef:** Yüklenen her videonun güvenle, arka planda HLS'e dönüşmesi.
 
@@ -835,6 +835,29 @@ Kararlar ve sapmalar:
 **Bitti sayılır:** 1 GB'lık test videosu dönüşüyor; bozuk dosya reddediliyor;
 worker dönüştürmenin ortasında öldürülünce iş yeniden alınıp tamamlanıyor;
 dönüştürme süresi referans sunucuda ölçülüp `DEPLOYMENT.md`'ye yazılmış.
+
+**Faz raporu (F5).** Medya modülü (`src/modules/media`): parçalı yükleme
+(8 MB parça, ofset protokolü, satır kilidi), `ffprobe` doğrulaması, tek
+FFmpeg çağrısıyla çok kaliteli HLS (kaynaktan büyük basamak üretilmez),
+kapak karesi, WebVTT altyazı, durum takibi ve temizlik işi. Worker'da
+dönüştürme ayrı bir döngüde, `TRANSCODE_CONCURRENCY` ile sınırlı çalışır;
+genel işler uzun bir dönüştürmenin arkasında beklemez. Oluşturucuda ders
+satırından yükleme: ilerleme çubuğu, iptal, kopmada kaldığı yerden devam,
+hazırlık durumu ve hata mesajı.
+
+Testler: 27 yeni entegrasyon testi (gerçek FFmpeg ile hazırlanmış dosyalar:
+parça birleştirme bayt bayt, tekrarlanan/atlanan parça, boyut ve tür reddi,
+metin dosyası/sahte MP4/yalnız ses reddi, sesiz video, basamak planı, orijinali
+silme ayarı, worker ölümü sonrası iş geri alma, yetkisiz erişim, altyazı,
+temizlik) ve 2 yeni uçtan uca test geçiyor.
+
+Kararlar ve sapmalar:
+
+- Devam ettirme için `HEAD` yerine `GET /uploads/:id` kullanılıyor (gövdeli yanıt istemciyi sadeleştiriyor); ADR-008 güncellendi.
+- Eski `MAX_UPLOAD_SIZE`, `ALLOWED_*_TYPES`, `THUMBNAIL_WIDTH` ayarları ve çok parçalı (multipart) video yolu kaldırıldı; kapsamı yalnızca logo yükleme karşılıyor.
+- Kabul edilen kapsayıcılar: mp4, m4v, mov, webm, mkv; en az bir video akışı zorunlu, yalnız ses reddedilir. Süre sınırı `MAX_VIDEO_MINUTES` (240).
+- Dönüştürme süresi bu geliştirme makinesinde (4 vCPU, `veryfast`) ölçüldü: 2 dakikalık 1080p kaynak (121 MB) 360/720/1080 üçlüsüne 76 sn'de dönüştü, yani gerçek sürenin yaklaşık %63'ü. Dokümandaki "1 GB'lık video" ölçütü için gerçek boyutlu bir deneme referans sunucuda F15'te yapılacak; burada yalnızca oran doğrulandı.
+- Altyazı arayüzü (yükleme düğmesi) yalnızca API olarak var; oynatıcı F6'da altyazıları gösterecek, eğitmen ekranına altyazı yönetimi F6'da eklenecek.
 
 #### F6 · Video oynatma ve güvenli teslim — M
 

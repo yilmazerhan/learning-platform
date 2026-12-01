@@ -8,5 +8,6 @@ export {
   getFileStorage,
   generateStorageKey,
   withKeySuffix,
+  resolveStorageKey,
   type FileStorage,
 } from "./file-storage";

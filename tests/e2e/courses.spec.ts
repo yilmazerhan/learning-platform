@@ -118,7 +118,10 @@ test("sections can be reordered from the keyboard", async ({ page }) => {
   const handle = page.getByRole("button", { name: "Birinci bölümünü sürükle" });
   await handle.focus();
   await page.keyboard.press("Space");
+  // Wait for the drag to actually start before moving; dnd-kit activates asynchronously.
+  await expect(handle).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(150);
   await page.keyboard.press("Space");
 
   await expect(

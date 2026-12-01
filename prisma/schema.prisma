@@ -218,11 +218,13 @@ model User {
   updatedAt              DateTime     @updatedAt @db.Timestamptz(6)
   deletedAt              DateTime?    @db.Timestamptz(6)
 
-  department   Department?        @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: SetNull)
-  manager      User?              @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
-  reports      User[]             @relation("UserManager")
-  ownedCourses Course[]           @relation("CourseOwner")
-  coInstructed CourseInstructor[]
+  department     Department?        @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: SetNull)
+  manager        User?              @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports        User[]             @relation("UserManager")
+  ownedCourses   Course[]           @relation("CourseOwner")
+  coInstructed   CourseInstructor[]
+  uploadedVideos Video[]            @relation("VideoUploader")
+  uploadSessions UploadSession[]
 
   managedDepartments      Department[]             @relation("DepartmentManager")
   roles                   UserRole[]               @relation("UserRoleUser")
@@ -741,9 +743,93 @@ model Lesson {
   kind        LessonKind @default(VIDEO)
   title       String
   description String     @default("")
+  /// Shared across versions of the course, so a new draft keeps the same video.
+  videoId     String?    @db.Uuid
 
   section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  video   Video?  @relation(fields: [videoId], references: [id], onDelete: SetNull)
 
   @@index([sectionId, position])
   @@index([lessonKey])
+  @@index([videoId])
+}
+
+// =========================================================================
+// Video (F5)
+// =========================================================================
+
+enum VideoStatus {
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum UploadStatus {
+  OPEN
+  COMPLETE
+  ABORTED
+}
+
+model Video {
+  id              String      @id @default(uuid()) @db.Uuid
+  uploaderId      String      @db.Uuid
+  status          VideoStatus @default(UPLOADED)
+  originalName    String
+  /// Storage key of the uploaded original; null once discarded (KEEP_ORIGINAL_VIDEOS=false).
+  originalKey     String?
+  originalBytes   BigInt
+  durationSec     Float?
+  width           Int?
+  height          Int?
+  /// e.g. [{"height":360,"bandwidth":800000}] — the ladder actually produced.
+  renditions      Json        @default("[]")
+  /// Directory (storage key prefix) holding master.m3u8, variant playlists and segments.
+  hlsPrefix       String?
+  posterKey       String?
+  progressPercent Int         @default(0)
+  error           String?
+  createdAt       DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime    @updatedAt @db.Timestamptz(6)
+
+  uploader  User            @relation("VideoUploader", fields: [uploaderId], references: [id], onDelete: Restrict)
+  lessons   Lesson[]
+  subtitles Subtitle[]
+  uploads   UploadSession[]
+
+  @@index([status])
+  @@index([uploaderId])
+}
+
+model Subtitle {
+  id       String @id @default(uuid()) @db.Uuid
+  videoId  String @db.Uuid
+  language String
+  label    String
+  key      String
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([videoId, language])
+}
+
+/// A resumable upload in progress. The bytes live in a temp file until
+/// the upload is completed and validated.
+model UploadSession {
+  id            String       @id @default(uuid()) @db.Uuid
+  userId        String       @db.Uuid
+  lessonId      String       @db.Uuid
+  filename      String
+  sizeBytes     BigInt
+  receivedBytes BigInt       @default(0)
+  status        UploadStatus @default(OPEN)
+  videoId       String?      @db.Uuid
+  createdAt     DateTime     @default(now()) @db.Timestamptz(6)
+  expiresAt     DateTime     @db.Timestamptz(6)
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video? @relation(fields: [videoId], references: [id], onDelete: SetNull)
+
+  @@index([status, expiresAt])
+  @@index([userId])
 }

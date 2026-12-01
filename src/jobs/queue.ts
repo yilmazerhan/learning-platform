@@ -6,12 +6,28 @@
  * `modules/attachments/jobs.ts` for `TEMP_FILE_CLEANUP` and
  * `ORPHAN_ATTACHMENT_CLEANUP`).
  */
-import type { BackgroundJob, JobType } from "@/generated/prisma/client";
+import {
+  Prisma,
+  type BackgroundJob,
+  type JobType,
+} from "@/generated/prisma/client";
 import { config } from "@/server/config";
 import { prisma } from "@/server/db";
 import { workerLogger as logger } from "@/server/logger";
 
-export type JobHandler = (payload: unknown) => Promise<void>;
+/** Handed to every handler. Long jobs call `heartbeat()` so a healthy worker is never mistaken for a crashed one. */
+export interface JobContext {
+  jobId: bigint;
+  heartbeat(): Promise<void>;
+}
+
+export type JobHandler = (payload: unknown, ctx: JobContext) => Promise<void>;
+
+/** Which job types a worker loop may claim; the media loop takes only video work, the general loop everything else. */
+export interface ClaimScope {
+  types?: JobType[];
+  excludeTypes?: JobType[];
+}
 
 const handlers = new Map<JobType, JobHandler>();
 
@@ -22,11 +38,19 @@ export function registerJobHandler(type: JobType, handler: JobHandler): void {
 /** `SELECT ... FOR UPDATE SKIP LOCKED` — safe for multiple concurrent workers. */
 export async function claimNextJob(
   workerId: string,
+  scope: ClaimScope = {},
 ): Promise<BackgroundJob | null> {
+  const only = scope.types?.length
+    ? Prisma.sql`AND type = ANY(${scope.types}::"JobType"[])`
+    : Prisma.empty;
+  const except = scope.excludeTypes?.length
+    ? Prisma.sql`AND NOT (type = ANY(${scope.excludeTypes}::"JobType"[]))`
+    : Prisma.empty;
   return prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<{ id: bigint; startedAt: Date | null }[]>`
       SELECT id, "startedAt" FROM "BackgroundJob"
       WHERE status = 'PENDING'::"JobStatus" AND "scheduledAt" <= now()
+      ${only} ${except}
       ORDER BY priority, "scheduledAt"
       FOR UPDATE SKIP LOCKED
       LIMIT 1
@@ -71,8 +95,18 @@ export async function runClaimedJob(job: BackgroundJob): Promise<void> {
     return;
   }
 
+  const ctx: JobContext = {
+    jobId: job.id,
+    heartbeat: async () => {
+      await prisma.backgroundJob.updateMany({
+        where: { id: job.id, status: "RUNNING" },
+        data: { lockedAt: new Date() },
+      });
+    },
+  };
+
   try {
-    await handler(job.payload);
+    await handler(job.payload, ctx);
     await prisma.backgroundJob.update({
       where: { id: job.id },
       data: { status: "SUCCEEDED", completedAt: new Date() },
@@ -116,16 +150,41 @@ export async function reclaimStaleJobs(): Promise<number> {
 }
 
 /** One poll cycle: reclaim stale locks, then claim and run jobs up to `WORKER_CONCURRENCY`. */
-export async function pollOnce(workerId: string): Promise<number> {
+export async function pollOnce(
+  workerId: string,
+  scope: ClaimScope = {},
+): Promise<number> {
   await reclaimStaleJobs();
   let ran = 0;
   for (let i = 0; i < config.WORKER_CONCURRENCY; i++) {
-    const job = await claimNextJob(workerId);
+    const job = await claimNextJob(workerId, scope);
     if (!job) break;
     await runClaimedJob(job);
     ran++;
   }
   return ran;
+}
+
+/**
+ * Starts as many jobs of `scope` as `limit` allows beyond those already
+ * running and returns immediately; each finishes in the background. Used by
+ * the media loop, whose jobs take minutes and must not block the general
+ * loop (e-mail, directory sync, cleanup) or each other beyond the limit.
+ */
+export async function startJobs(
+  workerId: string,
+  scope: ClaimScope,
+  limit: number,
+  active: { count: number },
+): Promise<void> {
+  while (active.count < limit) {
+    const job = await claimNextJob(workerId, scope);
+    if (!job) return;
+    active.count++;
+    void runClaimedJob(job).finally(() => {
+      active.count--;
+    });
+  }
 }
 
 /** ARCHITECTURE.md §9's `/api/ready` worker-heartbeat check — proof the poll loop is actually reaching the database, not just that the process started. */

@@ -1,5 +1,15 @@
+export interface LessonVideoDto {
+  id: string;
+  status: "UPLOADED" | "PROCESSING" | "READY" | "FAILED";
+  progressPercent: number;
+  durationSec: number | null;
+  originalName: string;
+  error: string | null;
+}
+
 export interface LessonDto {
   id: string;
+  video: LessonVideoDto | null;
   lessonKey: string;
   position: number;
   title: string;

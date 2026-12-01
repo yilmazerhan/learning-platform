@@ -3,6 +3,9 @@
  */
 export {
   addInstructor,
+  authorizeLessonEdit,
+  coursesUsingVideo,
+  removeLessonVideo,
   addLesson,
   addSection,
   createCategory,

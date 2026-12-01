@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { SectionDto, LessonDto } from "@/modules/catalog";
+import { LessonVideo } from "./lesson-video";
 
 export interface OutlineHandlers {
   addSection: (title: string) => Promise<void>;
@@ -44,6 +45,9 @@ export interface OutlineHandlers {
   addLesson: (sectionId: string, title: string) => Promise<void>;
   renameLesson: (id: string, title: string) => Promise<void>;
   deleteLesson: (id: string) => Promise<void>;
+  removeVideo: (lessonId: string) => Promise<void>;
+  /** Re-reads the course from the server (after an upload or when processing finishes). */
+  refresh: () => Promise<void>;
   /** The complete new order; the builder persists it. */
   reorder: (sections: { id: string; lessonIds: string[] }[]) => Promise<void>;
 }
@@ -162,7 +166,14 @@ function LessonRow({
         className="h-8 min-w-40 flex-1"
         onSave={(t) => void handlers.renameLesson(lesson.id, t)}
       />
-      <span className="text-muted-foreground text-xs">Video eklenmedi</span>
+      <LessonVideo
+        lessonId={lesson.id}
+        lessonTitle={lesson.title}
+        video={lesson.video}
+        disabled={disabled}
+        onChanged={handlers.refresh}
+        onRemove={() => handlers.removeVideo(lesson.id)}
+      />
       {!disabled && (
         <>
           <Button

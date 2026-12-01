@@ -10,23 +10,53 @@
  */
 import "@/modules/email/jobs";
 import "@/modules/directory/jobs";
+import "@/modules/media/jobs";
 import { config } from "@/server/config";
+import { killAllMedia } from "@/modules/media";
 import { workerLogger } from "@/server/logger";
-import { pollOnce, recordHeartbeat } from "./queue";
+import {
+  pollOnce,
+  reclaimStaleJobs,
+  recordHeartbeat,
+  startJobs,
+} from "./queue";
 import { evaluateSchedules } from "./scheduler";
 
 let stopping = false;
 
-async function tick() {
+/** Video transcoding runs in its own loop with its own concurrency limit (TRANSCODE_CONCURRENCY). */
+const MEDIA_TYPES = ["VIDEO_TRANSCODE" as const];
+const activeTranscodes = { count: 0 };
+let generalBusy = false;
+
+async function mediaTick() {
   if (stopping) return;
   try {
-    const ran = await pollOnce(config.WORKER_ID);
+    await reclaimStaleJobs();
+    await startJobs(
+      config.WORKER_ID,
+      { types: MEDIA_TYPES },
+      config.TRANSCODE_CONCURRENCY,
+      activeTranscodes,
+    );
+  } catch (err) {
+    workerLogger.error({ err }, "media poll failed");
+  }
+}
+
+async function tick() {
+  if (stopping || generalBusy) return;
+  generalBusy = true;
+  try {
+    const ran = await pollOnce(config.WORKER_ID, { excludeTypes: MEDIA_TYPES });
     if (ran > 0) {
       workerLogger.info({ workerId: config.WORKER_ID, ran }, "processed jobs");
     }
     await recordHeartbeat();
   } catch (err) {
     workerLogger.error({ err }, "poll cycle failed");
+  } finally {
+    generalBusy = false;
   }
 }
 
@@ -53,6 +83,10 @@ function main() {
     void tick();
   }, config.WORKER_POLL_INTERVAL_MS);
 
+  const mediaInterval = setInterval(() => {
+    void mediaTick();
+  }, config.WORKER_POLL_INTERVAL_MS);
+
   const schedulerInterval = config.SCHEDULER_ENABLED
     ? setInterval(() => {
         void schedulerTick();
@@ -63,6 +97,8 @@ function main() {
     workerLogger.info({ signal }, "worker shutting down");
     stopping = true;
     clearInterval(interval);
+    clearInterval(mediaInterval);
+    killAllMedia();
     if (schedulerInterval) clearInterval(schedulerInterval);
     process.exit(0);
   };

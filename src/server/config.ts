@@ -62,18 +62,6 @@ function zInt(defaultValue: number, opts: { min?: number; max?: number } = {}) {
   );
 }
 
-function zCsv(defaultValue: string) {
-  return z
-    .string()
-    .default(defaultValue)
-    .transform((value) =>
-      value
-        .split(",")
-        .map((v) => v.trim())
-        .filter(Boolean),
-    );
-}
-
 const optionalUrl = z.string().url().optional();
 
 const envSchema = z
@@ -215,12 +203,35 @@ const envSchema = z
     // — the shared volume a certificate uploaded from Administration ->
     // TLS Certificate is written into.
     TLS_CERT_DIR: z.string().default("/opt/lms/certs"),
-    MAX_UPLOAD_SIZE: zInt(104_857_600, { min: 1 }),
-    ALLOWED_IMAGE_TYPES: zCsv("image/jpeg,image/png,image/webp,image/gif"),
-    ALLOWED_VIDEO_TYPES: zCsv("video/mp4,video/webm,video/quicktime"),
-    THUMBNAIL_WIDTH: zInt(480, { min: 16 }),
     FFMPEG_PATH: z.string().default("/usr/bin/ffmpeg"),
     FFPROBE_PATH: z.string().default("/usr/bin/ffprobe"),
+    /** Largest single video upload, in gigabytes. */
+    UPLOAD_MAX_GB: zInt(4, { min: 1, max: 50 }),
+    /** Longest video accepted, in minutes. */
+    MAX_VIDEO_MINUTES: zInt(240, { min: 1 }),
+    /** Comma-separated heights of the HLS quality ladder; renditions taller than the source are skipped. */
+    HLS_RENDITIONS: z
+      .string()
+      .default("360,720,1080")
+      .transform((v) => v.split(",").map((x) => Number(x.trim())))
+      .pipe(z.array(z.number().int().min(144).max(2160)).min(1)),
+    HLS_SEGMENT_SECONDS: zInt(6, { min: 2, max: 20 }),
+    /** x264 speed/size trade-off: faster presets finish sooner and produce larger files. */
+    VIDEO_X264_PRESET: z
+      .enum([
+        "ultrafast",
+        "superfast",
+        "veryfast",
+        "faster",
+        "fast",
+        "medium",
+        "slow",
+      ])
+      .default("veryfast"),
+    /** Concurrent transcodes. Each one saturates several CPU cores; raise it only on a large machine. */
+    TRANSCODE_CONCURRENCY: zInt(1, { min: 1, max: 8 }),
+    /** Keep the uploaded original after transcoding (needed to re-encode later). */
+    KEEP_ORIGINAL_VIDEOS: zBool(true),
     UPLOAD_TMP_TTL_MINUTES: zInt(240, { min: 1 }),
 
     // ---- 7. Worker and jobs ----------------------------------------------

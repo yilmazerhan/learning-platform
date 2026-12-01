@@ -72,7 +72,7 @@ Veri değiştiren her uç nokta: **kimlik doğrula → yetkilendir → Zod ile d
 
 **ADR-007 Video: HLS, FFmpeg worker'da.** Kalite merdiveni yapılandırılır (varsayılan 360/720/1080). Oynatma listesi ve her bölüt uygulamadan, oturum ve kayıt kontrolüyle akıtılır. İmzalı bağlantı yok (150 kullanıcı, ≤10 eşzamanlı). `X-Accel-Redirect` ileride eklenebilir.
 
-**ADR-008 Parçalı yükleme.** Kendi basit protokolümüz: `POST /uploads` (oturum aç) → `PUT /uploads/:id?offset=` (parça) → `POST /uploads/:id/complete`. Kaldığı yerden devam için `HEAD /uploads/:id` ofseti döner. tus kütüphanesi eklenmez.
+**ADR-008 Parçalı yükleme.** Kendi basit protokolümüz: `POST /uploads` (oturum aç) → `PUT /uploads/:id?offset=` (parça) → `POST /uploads/:id/complete`. Kaldığı yerden devam için `GET /uploads/:id` sunucunun aldığı bayt sayısını döner; ofseti tutmayan parça 409 ile reddedilir. tus kütüphanesi eklenmez.
 
 **ADR-009 Kurs sürümü.** Yayındaki `CourseVersion` değişmez. Düzenleme yeni taslak sürüm açar; dersler sürümler arasında `lessonKey` ile sabit kimlik taşır.
 
