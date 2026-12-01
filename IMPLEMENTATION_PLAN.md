@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1–F5 tamamlandı. F6 sırada.
+**Durum:** F1–F6 tamamlandı. F7 sırada.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -859,7 +859,7 @@ Kararlar ve sapmalar:
 - Dönüştürme süresi bu geliştirme makinesinde (4 vCPU, `veryfast`) ölçüldü: 2 dakikalık 1080p kaynak (121 MB) 360/720/1080 üçlüsüne 76 sn'de dönüştü, yani gerçek sürenin yaklaşık %63'ü. Dokümandaki "1 GB'lık video" ölçütü için gerçek boyutlu bir deneme referans sunucuda F15'te yapılacak; burada yalnızca oran doğrulandı.
 - Altyazı arayüzü (yükleme düğmesi) yalnızca API olarak var; oynatıcı F6'da altyazıları gösterecek, eğitmen ekranına altyazı yönetimi F6'da eklenecek.
 
-#### F6 · Video oynatma ve güvenli teslim — M
+#### F6 · Video oynatma ve güvenli teslim — M — **tamamlandı**
 
 **Hedef:** Hızlı, erişilebilir, yetkisiz erişime kapalı oynatma.
 
@@ -875,6 +875,33 @@ Kararlar ve sapmalar:
 kullanıcı ne oynatma listesini ne bölütleri alabiliyor; tüm kontroller
 klavyeyle kullanılabiliyor (axe temiz); Playwright ile oynat-durdur-devam et
 senaryosu geçiyor.
+
+**Faz raporu (F6).** `VideoPlayer` bileşeni (hls.js, paketlenir, dış kaynak
+yok; Safari'de yerel HLS yedeği): kalite seçimi (otomatik dâhil), oynatma hızı
+(`WATCH_MAX_RATE` üst sınırı), WebVTT altyazı, tam ekran, klavye kısayolları
+(boşluk/k, ←/→ 5 sn, j/l 10 sn, m, f, c), kaldığı yerden başlatma parametresi,
+ileri sarma engeli (`allowSeekAhead=false` iken en uzak oynatılan noktanın
+ötesine geçilemez), her 30 sn'de köşe değiştiren kullanıcı adı filigranı,
+yerel indirme ve sağ tık menüsü kapalı. Teslim `src/modules/media/delivery.ts`:
+`GET /videos/:id/hls/*`, `/poster`, `/subtitles/:lang`; her istek oturumu ve
+erişimi denetler, yalnızca dönüştürücünün ürettiği dosya adları kabul edilir
+(izin listesi), `READY` olmayan video hiçbir şey vermez, başkasının videosu 404.
+Kurs önizlemesinde ders başlığına tıklayınca gerçek oynatıcı açılır; oluşturucuda
+altyazı yönetimi (dil, etiket, dosya, silme) eklendi.
+
+Testler: 6 yeni entegrasyon testi (sahip/ortak eğitmen/Admin erişir; ilgisiz
+eğitmen ve katılımcı her dosya türü için 404; yol aşımı ve üretilmeyen adlar
+reddi; `READY` olmadan teslim yok) ve 1 uçtan uca (yükle → dönüştür → altyazı →
+oynat/duraklat/klavye → hız tavanı, kalite, filigran, indirme yok → axe temiz →
+oturumsuz 401, katılımcı 404). 18 uçtan uca test toplamda geçiyor.
+
+Kararlar ve sapmalar:
+
+- Kayıtlı katılımcıya teslim F8'e bağlı: kayıt modeli yok, bu yüzden bugün yalnızca videonun yükleyicisi, kursun eğitmenleri ve Admin görebilir. `canAccessVideo` kayıt kuralını F8'de ekleyecek tek yer. "Kayıtsız kullanıcı alamıyor" ölçütü şimdilik katılımcının hiçbir şey alamamasıyla sağlanıyor.
+- Uç nokta adları `playlist.m3u8` / `segments/*` yerine `hls/*` oldu (göreli URL'lerle oynatıcı ve Safari için daha sade); API.md güncellendi.
+- Teslim dosyayı baştan sona akıtıyor, `Range` desteği yok: bölütler küçük (6 sn) ve hls.js bölütleri bütün istiyor. Büyük orijinal dosya hiç teslim edilmiyor.
+- "Kurs bazında ileri sarma kapatılabilir" ayarı oynatıcıda parametre olarak var (`allowSeekAhead`); kurs ayarı olarak depolanması ve öğrenme ekranına bağlanması F9'da yapılacak. Önizleme serbest sarmaya izin verir.
+- Sunucu tarafındaki asıl izleme güvencesi (aralık birleştirme, hız sınırı) F9'dadır; oynatıcıdaki sarma engeli yalnızca kullanım kolaylığıdır, güvenlik kontrolü sayılmaz.
 
 #### F7 · Kurs sürümleri ve yayın akışı — M
 

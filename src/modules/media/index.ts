@@ -12,7 +12,13 @@ export {
   OffsetMismatchError,
   type UploadSessionDto,
 } from "./upload";
-export { getVideoForEditor, type VideoDto } from "./service";
+export { getVideoForEditor, canAccessVideo, type VideoDto } from "./service";
+export {
+  openHlsFile,
+  openPoster,
+  openSubtitle,
+  type DeliveredFile,
+} from "./delivery";
 export {
   deleteSubtitle,
   listSubtitles,

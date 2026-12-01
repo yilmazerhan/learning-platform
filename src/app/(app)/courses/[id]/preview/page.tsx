@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { BookOpen, ChevronLeft, Video } from "lucide-react";
+import { BookOpen, ChevronLeft } from "lucide-react";
 import { getServerSessionContext } from "@/server/http/request-context";
 import { ForbiddenError, loadAuthorizedUser } from "@/modules/authorization";
 import { getCourse } from "@/modules/catalog";
 import { NotFoundError } from "@/server/http/handler";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { config } from "@/server/config";
+import { PreviewLessonList } from "./lesson-player";
 
 export const metadata: Metadata = { title: "Kurs önizleme" };
 
@@ -100,25 +102,22 @@ export default async function PreviewPage({
                   <BookOpen className="size-4" aria-hidden />
                   Bölüm {i + 1}: {s.title}
                 </div>
-                <ul className="divide-y">
-                  {s.lessons.map((l) => (
-                    <li
-                      key={l.id}
-                      className="flex items-center gap-2 px-3 py-2 text-sm"
-                    >
-                      <Video
-                        className="text-muted-foreground size-4"
-                        aria-hidden
-                      />
-                      {l.title}
-                    </li>
-                  ))}
-                  {s.lessons.length === 0 && (
-                    <li className="text-muted-foreground px-3 py-2 text-sm">
-                      Bu bölümde henüz ders yok.
-                    </li>
-                  )}
-                </ul>
+                {s.lessons.length === 0 ? (
+                  <p className="text-muted-foreground px-3 py-2 text-sm">
+                    Bu bölümde henüz ders yok.
+                  </p>
+                ) : (
+                  <PreviewLessonList
+                    watermark={session.user.displayName}
+                    maxRate={config.WATCH_MAX_RATE}
+                    lessons={s.lessons.map((l) => ({
+                      id: l.id,
+                      title: l.title,
+                      videoId: l.video?.id ?? null,
+                      ready: l.video?.status === "READY",
+                    }))}
+                  />
+                )}
               </li>
             ))}
           </ol>

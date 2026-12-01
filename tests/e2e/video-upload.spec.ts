@@ -92,3 +92,144 @@ test("a text file renamed .mp4 is refused with a readable message", async ({
   await expect(section.getByRole("alert")).toBeVisible({ timeout: 20_000 });
   await expect(section.getByText("Video eklenmedi")).toBeVisible();
 });
+
+test("a prepared video plays in the preview, with speed ceiling, quality choice, watermark and no download", async ({
+  page,
+  browser,
+}) => {
+  const hd = path.join(path.dirname(clip), "hd.mp4");
+  execFileSync("ffmpeg", [
+    "-v",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "testsrc=size=1280x720:rate=15:duration=4",
+    "-f",
+    "lavfi",
+    "-i",
+    "sine=frequency=440:duration=4",
+    "-c:v",
+    "libx264",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-shortest",
+    hd,
+  ]);
+
+  await login(page, "jane.manager@example.local", password);
+  await page.goto("/courses");
+  await page
+    .getByRole("button", { name: /Yeni kurs|İlk kursu oluştur/ })
+    .first()
+    .click();
+  await page.getByLabel("Kurs adı").fill(`Oynat ${Date.now()}`);
+  await page.getByRole("button", { name: "Oluştur" }).click();
+  await page.waitForURL(/\/courses\/[0-9a-f-]+\/edit/);
+  const courseUrl = page.url();
+  await page.getByLabel("Yeni bölüm başlığı").fill("B");
+  await page.getByRole("button", { name: "Bölüm ekle" }).click();
+  const section = page.getByRole("region", { name: "Bölüm: B" });
+  await section
+    .getByLabel("B bölümüne yeni ders başlığı")
+    .fill("Oynatılan ders");
+  await section.getByRole("button", { name: "Ders ekle" }).click();
+  await section
+    .getByLabel("Oynatılan ders için video dosyası")
+    .setInputFiles(hd);
+  await expect(section.getByText("Sırada bekliyor…")).toBeVisible({
+    timeout: 20_000,
+  });
+
+  execFileSync(
+    "npx",
+    [
+      "dotenv",
+      "-e",
+      ".env",
+      "--",
+      "tsx",
+      "tests/e2e/support/transcode-pending.ts",
+    ],
+    {
+      stdio: "inherit",
+      timeout: 120_000,
+    },
+  );
+
+  // Subtitle upload from the builder.
+  await page.reload();
+  await page.getByText("Altyazılar").click();
+  await page.getByLabel("Oynatılan ders için WebVTT dosyası").setInputFiles({
+    name: "tr.vtt",
+    mimeType: "text/vtt",
+    buffer: Buffer.from("WEBVTT\n\n00:00.000 --> 00:02.000\nMerhaba\n"),
+  });
+  await expect(page.getByText("Türkçe (tr)")).toBeVisible();
+
+  await page.goto(courseUrl.replace("/edit", "/preview"));
+  await page.getByRole("button", { name: "Oynatılan ders" }).click();
+  const player = page.getByRole("group", {
+    name: "Oynatılan ders video oynatıcı",
+  });
+  await expect(player).toBeVisible();
+
+  // Wiring: watermark, no native download or context menu, speed capped, quality offered.
+  await expect(player.getByText("Jane Manager")).toBeAttached();
+  const el = player.locator("video");
+  await expect(el).toHaveAttribute("controlslist", /nodownload/);
+  const speeds = await player
+    .getByLabel("Oynatma hızı")
+    .locator("option")
+    .allTextContents();
+  expect(speeds.at(-1)).toBe("2x");
+  await expect(player.getByLabel("Kalite")).toBeVisible();
+  await expect(player.getByLabel("Altyazı")).toBeVisible();
+
+  // Play, then pause, then resume.
+  await player.getByRole("button", { name: "Oynat" }).click();
+  await expect
+    .poll(() => el.evaluate((v: HTMLVideoElement) => v.currentTime), {
+      timeout: 20_000,
+    })
+    .toBeGreaterThan(0.5);
+  await player.getByRole("button", { name: "Duraklat" }).click();
+  const paused = await el.evaluate((v: HTMLVideoElement) => v.paused);
+  expect(paused).toBe(true);
+
+  // Keyboard: space toggles playback from the player itself.
+  await player.focus();
+  await page.keyboard.press("k");
+  await expect(player.getByRole("button", { name: "Duraklat" })).toBeVisible();
+  await page.keyboard.press("k");
+
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // The files are not public: no session → 401; a participant → 404.
+  const videoId =
+    (await el.evaluate((v: HTMLVideoElement) => v.poster)).match(
+      /videos\/([0-9a-f-]+)\//,
+    )?.[1] ?? "";
+  expect(videoId).not.toBe("");
+  const anonymous = await (
+    await browser.newContext()
+  ).request.get(
+    `http://localhost:3100/api/v1/videos/${videoId}/hls/master.m3u8`,
+  );
+  expect(anonymous.status()).toBe(401);
+
+  const john = await (await browser.newContext()).newPage();
+  await login(john, "john.doe@example.local", password);
+  expect(
+    (
+      await john.request.get(`/api/v1/videos/${videoId}/hls/master.m3u8`)
+    ).status(),
+  ).toBe(404);
+  expect(
+    (
+      await john.request.get(`/api/v1/videos/${videoId}/hls/v0/seg_00000.ts`)
+    ).status(),
+  ).toBe(404);
+});

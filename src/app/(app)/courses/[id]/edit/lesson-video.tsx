@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError, getJson } from "@/lib/api-client";
 import { uploadVideo } from "@/lib/chunked-upload";
 import type { LessonVideoDto } from "@/modules/catalog";
+import { SubtitleManager } from "./subtitle-manager";
 
 const POLL_MS = 3000;
 
@@ -161,6 +162,9 @@ export function LessonVideo({
             </Button>
           )}
         </>
+      )}
+      {video?.status === "READY" && !disabled && (
+        <SubtitleManager videoId={video.id} lessonTitle={lessonTitle} />
       )}
     </span>
   );

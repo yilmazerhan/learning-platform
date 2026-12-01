@@ -18,6 +18,26 @@ export interface VideoDto {
   subtitles: SubtitleDto[];
 }
 
+/**
+ * Who may see a video. Today: its uploader and the instructors of a course
+ * that uses it (and admins). Enrolled participants join this rule in F8, when
+ * enrollment exists; until then no participant can reach a video.
+ */
+export async function canAccessVideo(
+  authz: AuthorizedUser,
+  video: { id: string; uploaderId: string },
+): Promise<boolean> {
+  if (video.uploaderId === authz.id) return true;
+  const courses = await coursesUsingVideo(video.id);
+  return courses.some((c) =>
+    can(authz, "COURSE_VIEW", {
+      kind: "course",
+      ownerId: c.ownerId,
+      instructorIds: c.instructorIds,
+    }),
+  );
+}
+
 /** Instructors of a course using the video (or admins) may see its processing state. Anyone else gets 404. */
 export async function getVideoForEditor(
   authz: AuthorizedUser,
@@ -25,17 +45,7 @@ export async function getVideoForEditor(
 ): Promise<VideoDto> {
   const video = await prisma.video.findUnique({ where: { id: videoId } });
   if (!video) throw new NotFoundError();
-  const courses = await coursesUsingVideo(videoId);
-  const allowed =
-    video.uploaderId === authz.id ||
-    courses.some((c) =>
-      can(authz, "COURSE_VIEW", {
-        kind: "course",
-        ownerId: c.ownerId,
-        instructorIds: c.instructorIds,
-      }),
-    );
-  if (!allowed) throw new NotFoundError();
+  if (!(await canAccessVideo(authz, video))) throw new NotFoundError();
   return {
     id: video.id,
     status: video.status,

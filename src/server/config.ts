@@ -207,6 +207,8 @@ const envSchema = z
     FFPROBE_PATH: z.string().default("/usr/bin/ffprobe"),
     /** Largest single video upload, in gigabytes. */
     UPLOAD_MAX_GB: zInt(4, { min: 1, max: 50 }),
+    /** Fastest playback speed the player offers (also the ceiling for watch tracking). */
+    WATCH_MAX_RATE: zInt(2, { min: 1, max: 4 }),
     /** Longest video accepted, in minutes. */
     MAX_VIDEO_MINUTES: zInt(240, { min: 1 }),
     /** Comma-separated heights of the HLS quality ladder; renditions taller than the source are skipped. */
