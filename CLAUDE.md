@@ -24,9 +24,9 @@ sessizce geçme, söyle.
 2. **Dış kaynak yok.** CDN betiği, Google Fonts, analitik yok. Video oynatıcı
    dâhil her şey paketlenir.
 3. **İzin verilen entegrasyonlar:** Microsoft Entra ID (SAML 2.0), şirket içi
-   Active Directory (LDAPS, salt okuma), kurumsal SMTP ve isteğe bağlı müşteri
-   PostgreSQL'i. Microsoft Graph yalnızca planın A7 kararından sonra. Başka bir
-   şey yok.
+   Active Directory (LDAPS: senkronizasyon ve LDAP bind girişi), kurumsal SMTP
+   ve isteğe bağlı müşteri PostgreSQL'i. Microsoft Graph, SharePoint ve
+   OneDrive yok. Başka bir şey yok.
 4. **Ödeme altyapısı yok. Ürüne yapay zekâ özelliği yok.**
 5. **Yetkilendirme sunucu tarafındadır.** Video bölütleri, sınav soruları ve
    raporlar dâhil.
