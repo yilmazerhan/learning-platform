@@ -5,12 +5,17 @@ Bağlayıcı ayrıntılar işaret edilen dokümanlardadır.
 
 ## Bu ürün nedir
 
-Şirket içinde, **on-prem** çalışan, Udemy benzeri bir **eğitim platformu**.
-Çalışanlar kurs izler, sınava girer, sertifika alır. İç eğitmenler kurs
-hazırlar. Eğitim ekibi kursları yayına onaylar, zorunlu eğitimleri atar ve
-takip eder.
+Şirket içinde, **on-prem** çalışan, Türkçe arayüzlü, Udemy benzeri bir
+**eğitim platformu**. Katılımcılar bölümlerdeki videoları izler, bölüm sonu
+sınavlarına girer, sertifika alır. Eğitmenler kurs hazırlar. Admin
+kullanıcıları, rolleri, Active Directory senkronizasyonunu ve raporları yönetir.
 
 Bir kurs pazaryeri _değildir_: ödeme yoktur, dışarıdan kayıt yoktur.
+
+Ürün sahibinin istekleri [docs/istek-dokumani.md](./docs/istek-dokumani.md)
+dosyasındadır. Planın bu dokümandan ayrıştığı yerler `IMPLEMENTATION_PLAN.md`
+§5.4'te gerekçeleriyle yazılıdır; çelişki görürsen plan geçerlidir, ama
+sessizce geçme, söyle.
 
 ## Değişmez kısıtlar
 
@@ -18,14 +23,19 @@ Bir kurs pazaryeri _değildir_: ödeme yoktur, dışarıdan kayıt yoktur.
    çalışır. S3, Redis, Kafka, Elasticsearch, Kubernetes, harici video servisi yok.
 2. **Dış kaynak yok.** CDN betiği, Google Fonts, analitik yok. Video oynatıcı
    dâhil her şey paketlenir.
-3. **İzin verilen entegrasyonlar:** Microsoft Entra ID (SAML 2.0), kurumsal SMTP
-   ve isteğe bağlı müşteri PostgreSQL'i. Başka bir şey yok.
-4. **Ödeme altyapısı yok.**
-5. **Yetkilendirme sunucu tarafındadır.** Video bölütleri, sınav cevapları ve
+3. **İzin verilen entegrasyonlar:** Microsoft Entra ID (SAML 2.0), şirket içi
+   Active Directory (LDAPS, salt okuma), kurumsal SMTP ve isteğe bağlı müşteri
+   PostgreSQL'i. Microsoft Graph yalnızca planın A7 kararından sonra. Başka bir
+   şey yok.
+4. **Ödeme altyapısı yok. Ürüne yapay zekâ özelliği yok.**
+5. **Yetkilendirme sunucu tarafındadır.** Video bölütleri, sınav soruları ve
    raporlar dâhil.
-6. **Tamamlama ve sertifika kursun belirli bir sürümüne bağlanır.**
-7. **İlerleme ve tamamlama sunucuda hesaplanır.** İstemcinin "bitti" demesi yetmez.
+6. **Kullanıcı kimliği oturumdan, puan sunucudan gelir.** İstek gövdesindeki
+   `userId` veya `score` alanına asla güvenilmez.
+7. **Sınav kilidi, deneme hakkı, yeniden izleme ve tamamlama sunucuda
+   işletilir.** İstemcinin "bitti" demesi yetmez.
 8. **Sınav cevapları, deneme bitmeden hiçbir API yanıtında yer almaz.**
+9. **Tamamlama ve sertifika kursun belirli bir sürümüne bağlanır.**
 
 ## Yığın (belgelenmiş teknik gerekçe olmadan değiştirilmez)
 
@@ -42,6 +52,7 @@ Mimari: **modüler monolit**. Mikroservis yok.
 | Doküman                                            | Ne belirler                                       |
 | -------------------------------------------------- | ------------------------------------------------- |
 | [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) | Kapsam, faz sırası, bitiş kriterleri, açık sorular |
+| [docs/istek-dokumani.md](./docs/istek-dokumani.md) | Ürün sahibinin istekleri (değiştirilmez)          |
 
 `ARCHITECTURE.md`, `DATABASE.md`, `AUTHENTICATION.md`, `API.md`,
 `UI_UX_SPEC.md`, `SECURITY.md`, `CONFIGURATION.md`, `DEPLOYMENT.md` ve
@@ -55,8 +66,9 @@ Mimari: **modüler monolit**. Mikroservis yok.
   transaction içinde çalıştır → denetim kaydı yaz.
 - `any` yok. Derleyiciyi susturmak için `as` yok. Sabit kodlanmış yapılandırma yok.
 - Prisma tipleri modül sınırında kalır; API DTO döner.
-- Kurs yayın geçişlerinin hepsi `src/modules/catalog/` içindeki durum
-  makinesinden geçer. İkinci bir kod yolu yoktur.
+- Kurs yayın geçişleri `src/modules/catalog/`, sınav kilidi ve deneme kuralı
+  geçişleri `src/modules/assessments/` içindeki durum makinesinden geçer.
+  İkinci bir kod yolu yoktur.
 - Her şema değişikliği için migration. Uygulanmış migration düzenlenmez.
 - Bir faz, `IMPLEMENTATION_PLAN.md`'nin tanımladığı biçimde (testler dâhil)
   bitmeden bir sonrakine geçilmez.

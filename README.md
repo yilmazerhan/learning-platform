@@ -1,9 +1,9 @@
 # Kurum İçi Eğitim Platformu
 
-Şirket ağı içinde, on-prem çalışan, Udemy benzeri bir eğitim platformu.
-Çalışanlar kurs izler, sınava girer ve sertifika alır; iç eğitmenler kurs
-hazırlar; eğitim ekibi kursları yayına onaylar, zorunlu eğitimleri atar ve
-raporlar.
+Şirket ağı içinde, on-prem çalışan, Türkçe arayüzlü, Udemy benzeri bir eğitim
+platformu. Katılımcılar bölümlerdeki videoları izler, bölüm sonu sınavlarına
+girer ve sertifika alır; eğitmenler kurs hazırlar; kullanıcılar ve roller
+Active Directory'den gelir; her izleme, deneme ve sertifika raporlanabilir.
 
 Ödeme altyapısı yoktur, dışarıdan kayıt yoktur, bulut hesabı gerekmez.
 
@@ -16,3 +16,4 @@ raporlar.
 | -------------------------------------------------- | ------------------------------------------------ |
 | [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) | Kapsam, eklemeler, fazlar, riskler, açık sorular |
 | [CLAUDE.md](./CLAUDE.md)                           | Geliştiriciler ve ajanlar için çalışma kuralları |
+| [docs/istek-dokumani.md](./docs/istek-dokumani.md) | Ürün sahibinin istek dokümanı                    |
