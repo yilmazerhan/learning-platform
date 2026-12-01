@@ -47,10 +47,10 @@ PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış mi
 
 - `Enrollment` — userId, courseId, versionId, source (SELF|ASSIGNED), assignedById, dueAt, status (ACTIVE|COMPLETED|CANCELLED), completedAt; benzersiz (userId, courseId) etkin kayıt için
 - `EnrollmentReminder` — enrollmentId, kind (FIRST|FINAL|OVERDUE; gün sayıları `REMINDER_FIRST_DAYS`/`REMINDER_FINAL_DAYS`), sentAt; benzersiz (enrollmentId, kind)
-- `WatchSession` — userId, lessonId, cycle, startedAt, endedAt
+- `WatchSession` — enrollmentId, userId, lessonId, cycle, startedAt, endedAt, reportedSec/acceptedSec/rejectedSec
 - `WatchInterval` — watchSessionId, startSec, endSec
-- `LessonProgress` — userId, lessonId, cycle, coveredSec, completed
-- `SectionState` — userId, sectionId, state (LOCKED|OPEN|PASSED|REWATCH), cycle
+- `LessonProgress` — enrollmentId, lessonId, cycle, covered (birleşik aralıklar), coveredSec, completed, lastPosition, lastSignalAt
+- `SectionProgress` — enrollmentId, sectionId, state (`SectionState`: LOCKED|OPEN|PASSED|REWATCH), cycle; satır yoksa LOCKED
 - `QuizAttempt` — userId, quizId, cycle, attemptNo, startedAt, submittedAt, scorePercent, passed, answers (jsonb); kısmi benzersiz: (userId, quizId) where submittedAt is null
 - `Certificate` — userId, courseId, versionId, number (benzersiz, rastgele), issuedAt, revokedAt, revokeReason, storageKey
 

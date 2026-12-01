@@ -47,14 +47,18 @@ export async function person(
   return { user, authz: await loadAuthorizedUser(user.id) };
 }
 
-export async function attachReadyVideo(uploaderId: string, lessonId: string) {
+export async function attachReadyVideo(
+  uploaderId: string,
+  lessonId: string,
+  durationSec = 90,
+) {
   const video = await prisma.video.create({
     data: {
       uploaderId,
       status: "READY",
       originalName: "a.mp4",
       originalBytes: BigInt(1000),
-      durationSec: 90,
+      durationSec,
       progressPercent: 100,
     },
   });
@@ -75,6 +79,9 @@ export async function publishedCourse(
     outcomes?: string[];
     level?: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
     categoryId?: string;
+    /** Lessons per section, e.g. [2, 1]; default one section with one lesson. */
+    outline?: number[];
+    lessonDurationSec?: number;
     rules?: { kind: "DEPARTMENT" | "GROUP"; targetId: string }[];
   } = {},
 ) {
@@ -84,14 +91,24 @@ export async function publishedCourse(
     categoryId: opts.categoryId,
   });
   created.courses.push(course.id);
-  course = await addSection(teacher, course.id, { title: "Bölüm 1" });
-  course = await addLesson(teacher, course.id, course.sections[0].id, {
-    title: opts.lessonTitle ?? "Ders 1",
-  });
-  const videoId = await attachReadyVideo(
-    teacher.id,
-    course.sections[0].lessons[0].id,
-  );
+  let videoId = "";
+  for (const [i, lessonCount] of (opts.outline ?? [1]).entries()) {
+    course = await addSection(teacher, course.id, { title: `Bölüm ${i + 1}` });
+    for (let j = 0; j < lessonCount; j++) {
+      course = await addLesson(teacher, course.id, course.sections[i].id, {
+        title:
+          i === 0 && j === 0
+            ? (opts.lessonTitle ?? "Ders 1")
+            : `Ders ${i + 1}.${j + 1}`,
+      });
+      const id = await attachReadyVideo(
+        teacher.id,
+        course.sections[i].lessons[j].id,
+        opts.lessonDurationSec ?? 90,
+      );
+      videoId ||= id;
+    }
+  }
   await updateVersion(teacher, course.id, {
     description: opts.description ?? "",
     outcomes: opts.outcomes ?? [],

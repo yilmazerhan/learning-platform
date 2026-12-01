@@ -400,6 +400,7 @@ export function AssignmentsView() {
                 <th className="px-3 py-2 font-medium">Kurs</th>
                 <th className="px-3 py-2 font-medium">Atayan</th>
                 <th className="px-3 py-2 font-medium">Son tarih</th>
+                <th className="px-3 py-2 font-medium">İlerleme</th>
                 <th className="px-3 py-2 font-medium">Durum</th>
                 <th className="px-3 py-2">
                   <span className="sr-only">İşlemler</span>
@@ -421,6 +422,7 @@ export function AssignmentsView() {
                     {r.dueAt ? formatDate(r.dueAt) : "—"}{" "}
                     {r.overdue && <Badge variant="destructive">Gecikti</Badge>}
                   </td>
+                  <td className="px-3 py-2">%{r.progressPercent}</td>
                   <td className="px-3 py-2">{STATUS_LABEL[r.status]}</td>
                   <td className="px-3 py-2 text-right">
                     {r.status === "ACTIVE" && (

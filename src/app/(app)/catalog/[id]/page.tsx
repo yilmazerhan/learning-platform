@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BookOpen } from "lucide-react";
 import { getServerSessionContext } from "@/server/http/request-context";
@@ -6,6 +7,7 @@ import { NotFoundError } from "@/server/http/handler";
 import { loadAuthorizedUser } from "@/modules/authorization";
 import { getCatalogCourse } from "@/modules/catalog";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/app/page-header";
 import { LEVEL_LABEL, formatDate, formatDuration } from "@/lib/format";
 import { EnrollButton } from "./enroll-button";
@@ -67,6 +69,11 @@ export default async function CatalogCoursePage({
             {e.status === "COMPLETED" ? "Tamamlandı" : "Kayıtlısınız"}
           </Badge>
           {e.source === "ASSIGNED" && <span>Bu eğitim size atandı.</span>}
+          <Button asChild size="sm">
+            <Link href={`/learn/${course.id}`}>
+              {e.status === "COMPLETED" ? "Yeniden izle" : "Öğrenmeye devam et"}
+            </Link>
+          </Button>
           {e.dueAt && (
             <span
               className={overdue ? "text-destructive font-medium" : undefined}

@@ -246,6 +246,7 @@ model User {
   retentionPolicyEdits    RetentionPolicy[]        @relation("RetentionPolicyUpdatedBy")
   auditLogEntries         AuditLog[]               @relation("AuditLogActor")
   systemSettingEdits      SystemSetting[]          @relation("SystemSettingUpdatedBy")
+  watchSessions           WatchSession[]
 
   @@index([status])
   @@index([departmentId])
@@ -744,8 +745,9 @@ model Section {
   position  Int
   title     String
 
-  version CourseVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  lessons Lesson[]
+  version  CourseVersion     @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  lessons  Lesson[]
+  progress SectionProgress[]
 
   @@index([versionId, position])
 }
@@ -762,8 +764,10 @@ model Lesson {
   /// Shared across versions of the course, so a new draft keeps the same video.
   videoId     String?    @db.Uuid
 
-  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  video   Video?  @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  section       Section          @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  video         Video?           @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  progress      LessonProgress[]
+  watchSessions WatchSession[]
 
   @@index([sectionId, position])
   @@index([lessonKey])
@@ -889,11 +893,14 @@ model Enrollment {
   createdAt     DateTime         @default(now()) @db.Timestamptz(6)
   updatedAt     DateTime         @updatedAt @db.Timestamptz(6)
 
-  user       User                 @relation("EnrollmentUser", fields: [userId], references: [id], onDelete: Cascade)
-  assignedBy User?                @relation("EnrollmentAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
-  course     Course               @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  version    CourseVersion        @relation(fields: [versionId], references: [id], onDelete: Restrict)
-  reminders  EnrollmentReminder[]
+  user            User                 @relation("EnrollmentUser", fields: [userId], references: [id], onDelete: Cascade)
+  assignedBy      User?                @relation("EnrollmentAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  course          Course               @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  version         CourseVersion        @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  reminders       EnrollmentReminder[]
+  lessonProgress  LessonProgress[]
+  watchSessions   WatchSession[]
+  sectionProgress SectionProgress[]
 
   @@index([userId, status])
   @@index([courseId, status])
@@ -912,4 +919,91 @@ model EnrollmentReminder {
   enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
 
   @@unique([enrollmentId, kind])
+}
+
+// =========================================================================
+// Watching and section state (F9)
+// =========================================================================
+
+enum SectionState {
+  LOCKED
+  OPEN
+  PASSED
+  REWATCH
+}
+
+/// How much of one lesson a person has really watched, in the current cycle of
+/// their enrollment. `covered` is the merged set of watched [start, end] seconds.
+model LessonProgress {
+  id           String    @id @default(uuid()) @db.Uuid
+  enrollmentId String    @db.Uuid
+  lessonId     String    @db.Uuid
+  cycle        Int       @default(1)
+  covered      Json      @default("[]")
+  coveredSec   Float     @default(0)
+  completed    Boolean   @default(false)
+  completedAt  DateTime? @db.Timestamptz(6)
+  lastPosition Float     @default(0)
+  /// When the last signal arrived: the real time the next signal is measured against.
+  lastSignalAt DateTime? @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, lessonId, cycle])
+  @@index([lessonId])
+}
+
+/// One sitting with one lesson: the report's "who watched what, when".
+model WatchSession {
+  id           String    @id @default(uuid()) @db.Uuid
+  enrollmentId String    @db.Uuid
+  userId       String    @db.Uuid
+  lessonId     String    @db.Uuid
+  cycle        Int       @default(1)
+  startedAt    DateTime  @default(now()) @db.Timestamptz(6)
+  endedAt      DateTime? @db.Timestamptz(6)
+  /// Seconds the player claimed, seconds the server accepted, and the rest.
+  reportedSec  Float     @default(0)
+  acceptedSec  Float     @default(0)
+  rejectedSec  Float     @default(0)
+
+  enrollment Enrollment      @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson     Lesson          @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  intervals  WatchInterval[]
+
+  @@index([userId, lessonId])
+  @@index([enrollmentId])
+  @@index([lessonId])
+}
+
+model WatchInterval {
+  id        BigInt   @id @default(autoincrement())
+  sessionId String   @db.Uuid
+  startSec  Float
+  endSec    Float
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  session WatchSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+}
+
+/// A section's quiz gate for one enrollment. No row yet means LOCKED.
+model SectionProgress {
+  id           String       @id @default(uuid()) @db.Uuid
+  enrollmentId String       @db.Uuid
+  sectionId    String       @db.Uuid
+  /// Bumped each time the person is sent back to rewatch the section.
+  cycle        Int          @default(1)
+  state        SectionState @default(LOCKED)
+  unlockedAt   DateTime?    @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(6)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  section    Section    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, sectionId])
 }

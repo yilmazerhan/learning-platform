@@ -1,0 +1,255 @@
+"use client";
+
+import { useCallback, useRef, useState } from "react";
+import Link from "next/link";
+import { CheckCircle2, Circle, Lock, LockOpen } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/app/page-header";
+import { VideoPlayer } from "@/components/app/video-player";
+import { CSRF_COOKIE_NAME, getCsrfToken } from "@/lib/api-client";
+import { formatDate, formatDuration } from "@/lib/format";
+import type {
+  LearningDto,
+  LearningLessonDto,
+  WatchResultDto,
+} from "@/modules/progress";
+
+const SECTION_STATE_LABEL = {
+  LOCKED: "Sınav kilitli",
+  OPEN: "Sınav açık",
+  PASSED: "Sınav geçildi",
+  REWATCH: "Yeniden izleyin",
+} as const;
+
+export function LearnView({
+  initial,
+  initialLessonId,
+  watermark,
+}: {
+  initial: LearningDto;
+  initialLessonId: string | null;
+  watermark: string;
+}) {
+  const [view, setView] = useState(initial);
+  const lessons = view.sections.flatMap((s) => s.lessons);
+  const [selectedId, setSelectedId] = useState(
+    lessons.find((l) => l.id === initialLessonId)?.id ??
+      initial.continueLessonId,
+  );
+  const [announcement, setAnnouncement] = useState("");
+  const sessions = useRef(new Map<string, string>());
+  const selected = lessons.find((l) => l.id === selectedId) ?? null;
+
+  /** Sends the player's report; applies the server's verdict to the screen. */
+  const report = useCallback(
+    (lesson: LearningLessonDto) =>
+      async (r: {
+        intervals: [number, number][];
+        position: number;
+        ended: boolean;
+      }) => {
+        const token = getCsrfToken(CSRF_COOKIE_NAME);
+        const res = await fetch(`/api/v1/lessons/${lesson.id}/progress`, {
+          method: "POST",
+          credentials: "same-origin",
+          // The page may be closing; keepalive lets the last report still leave.
+          keepalive: true,
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { "X-CSRF-Token": token } : {}),
+          },
+          body: JSON.stringify({
+            sessionId: sessions.current.get(lesson.id),
+            intervals: r.intervals.map(([start, end]) => ({ start, end })),
+            position: r.position,
+            ended: r.ended,
+          }),
+        });
+        if (!res.ok) throw new Error("report failed");
+        const result = ((await res.json()) as { data: WatchResultDto }).data;
+        if (r.ended) sessions.current.delete(lesson.id);
+        else sessions.current.set(lesson.id, result.sessionId);
+        setView((v) => ({
+          ...v,
+          progressPercent: result.courseProgressPercent,
+          sections: v.sections.map((s) => ({
+            ...s,
+            state: s.lessons.some((l) => l.id === lesson.id)
+              ? result.sectionState
+              : s.state,
+            lessons: s.lessons.map((l) =>
+              l.id === lesson.id
+                ? { ...l, percent: result.percent, completed: result.completed }
+                : l,
+            ),
+          })),
+        }));
+        if (result.completed && !lesson.completed)
+          setAnnouncement(`"${lesson.title}" dersi tamamlandı.`);
+        if (result.sectionUnlocked)
+          setAnnouncement("Bölüm sınavının kilidi açıldı.");
+      },
+    [],
+  );
+
+  return (
+    <div>
+      <PageHeader
+        title={view.course.title}
+        breadcrumbs={[
+          { label: "Ana sayfa", href: "/dashboard" },
+          { label: view.course.title },
+        ]}
+      />
+      <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+        <progress
+          className="h-2 w-48"
+          value={view.progressPercent}
+          max={100}
+          aria-label="Kurs ilerlemesi"
+        />
+        <span>%{view.progressPercent} tamamlandı</span>
+        {view.enrollment.dueAt && (
+          <span className="text-muted-foreground">
+            Son tarih: {formatDate(view.enrollment.dueAt)}
+          </span>
+        )}
+      </div>
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+
+      <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <nav aria-label="Müfredat" className="space-y-4">
+          {view.sections.map((s, i) => (
+            <section
+              key={s.id}
+              aria-labelledby={`sec-${s.id}`}
+              className="rounded-lg border"
+            >
+              <h2
+                id={`sec-${s.id}`}
+                className="bg-muted/40 px-3 py-2 text-sm font-medium"
+              >
+                Bölüm {i + 1}: {s.title}
+              </h2>
+              <ul className="divide-y">
+                {s.lessons.map((l) => (
+                  <li key={l.id}>
+                    <button
+                      type="button"
+                      aria-current={l.id === selectedId ? "true" : undefined}
+                      onClick={() => setSelectedId(l.id)}
+                      className={`hover:bg-muted flex w-full items-start gap-2 px-3 py-2 text-left text-sm ${
+                        l.id === selectedId ? "bg-muted font-medium" : ""
+                      }`}
+                    >
+                      {l.completed ? (
+                        <CheckCircle2
+                          className="text-success mt-0.5 size-4 shrink-0"
+                          aria-label="Tamamlandı"
+                        />
+                      ) : (
+                        <Circle
+                          className="text-muted-foreground mt-0.5 size-4 shrink-0"
+                          aria-hidden
+                        />
+                      )}
+                      <span className="flex-1">
+                        {l.title}
+                        <span className="text-muted-foreground block text-xs">
+                          {l.durationSec !== null
+                            ? formatDuration(l.durationSec)
+                            : ""}
+                          {!l.completed && l.percent > 0
+                            ? ` · %${l.percent}`
+                            : ""}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="flex items-center gap-2 border-t px-3 py-2 text-xs">
+                {s.state === "LOCKED" ? (
+                  <Lock className="size-3.5" aria-hidden />
+                ) : (
+                  <LockOpen className="size-3.5" aria-hidden />
+                )}
+                <Badge
+                  variant={
+                    s.state === "OPEN"
+                      ? "info"
+                      : s.state === "PASSED"
+                        ? "success"
+                        : "outline"
+                  }
+                >
+                  {SECTION_STATE_LABEL[s.state]}
+                </Badge>
+              </p>
+            </section>
+          ))}
+        </nav>
+
+        <div className="min-w-0 space-y-4">
+          {selected?.videoId ? (
+            <>
+              <h2 className="text-lg font-semibold">{selected.title}</h2>
+              <VideoPlayer
+                key={selected.id}
+                videoId={selected.videoId}
+                title={selected.title}
+                watermark={watermark}
+                maxRate={view.maxRate}
+                subtitles={selected.subtitles}
+                startAt={selected.startAt}
+                furthestAt={selected.furthest}
+                signalIntervalSec={view.signalIntervalSec}
+                onSignal={report(selected)}
+              />
+              {selected.description && (
+                <p className="text-muted-foreground text-sm whitespace-pre-line">
+                  {selected.description}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              Bu derste henüz video yok.
+            </p>
+          )}
+
+          <section
+            aria-labelledby="overview"
+            className="space-y-2 rounded-lg border p-4"
+          >
+            <h2 id="overview" className="text-lg font-semibold">
+              Genel bakış
+            </h2>
+            {view.course.description && (
+              <p className="text-muted-foreground text-sm whitespace-pre-line">
+                {view.course.description}
+              </p>
+            )}
+            {view.course.outcomes.length > 0 && (
+              <ul className="grid gap-1 sm:grid-cols-2">
+                {view.course.outcomes.map((o) => (
+                  <li key={o} className="text-sm">
+                    ✓ {o}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-muted-foreground text-xs">
+              Geçme yüzdesi: %{view.course.passRate} ·{" "}
+              <Link href={`/catalog/${view.course.id}`} className="underline">
+                Kurs sayfası
+              </Link>
+            </p>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -209,6 +209,12 @@ const envSchema = z
     UPLOAD_MAX_GB: zInt(4, { min: 1, max: 50 }),
     /** true = a course version must be approved by a reviewer before it can be published. */
     COURSE_REVIEW_REQUIRED: zBool(false),
+    /** A lesson counts as fully watched when it is covered to within this many seconds of its end. */
+    WATCH_COMPLETION_TOLERANCE_SEC: zInt(2, { min: 0, max: 10 }),
+    /** How often the player reports what it has played. */
+    WATCH_SIGNAL_INTERVAL_SEC: zInt(15, { min: 5, max: 120 }),
+    /** Extra seconds a report may claim on top of real time × max rate, for network and timer jitter. */
+    WATCH_SIGNAL_SLACK_SEC: zInt(5, { min: 0, max: 30 }),
     /** Days before an assignment's due date for the first reminder. */
     REMINDER_FIRST_DAYS: zInt(7, { min: 2, max: 60 }),
     /** Days before the due date for the final reminder. */

@@ -6,6 +6,8 @@ export interface EnrollmentDto {
   source: "SELF" | "ASSIGNED";
   status: "ACTIVE" | "COMPLETED" | "CANCELLED";
   dueAt: string | null;
+  /** Finished lessons over all lessons, 0–100. */
+  progressPercent: number;
   /** Active, has a due date, and it has passed. */
   overdue: boolean;
   assignedByName: string | null;

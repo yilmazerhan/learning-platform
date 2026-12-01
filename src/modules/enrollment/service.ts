@@ -15,6 +15,7 @@ import {
 import { writeAudit } from "@/modules/audit";
 import { assert, type AuthorizedUser } from "@/modules/authorization";
 import { writeNotification } from "@/modules/notifications";
+import { progressPercents } from "@/modules/progress";
 import type {
   AssigneeSearchDto,
   AssignmentRowDto,
@@ -35,12 +36,17 @@ type EnrollmentRow = Prisma.EnrollmentGetPayload<{
   include: typeof enrollmentInclude;
 }>;
 
-function toDto(row: EnrollmentRow, now = new Date()): EnrollmentDto {
+function toDto(
+  row: EnrollmentRow,
+  now = new Date(),
+  progressPercent = 0,
+): EnrollmentDto {
   return {
     id: row.id,
     courseId: row.courseId,
     courseTitle: row.version.title,
     versionNumber: row.version.number,
+    progressPercent,
     source: row.source,
     status: row.status,
     dueAt: row.dueAt?.toISOString() ?? null,
@@ -339,8 +345,9 @@ export async function listAssignments(
     orderBy: [{ createdAt: "desc" }],
     take: 500,
   });
+  const percents = await progressPercents(rows);
   return rows.map((r) => ({
-    ...toDto(r, now),
+    ...toDto(r, now, percents.get(r.id) ?? 0),
     userId: r.userId,
     userName: r.user.displayName,
     userEmail: r.user.email,
@@ -397,7 +404,8 @@ export async function listMyEnrollments(
     include: enrollmentInclude,
     orderBy: { createdAt: "desc" },
   });
-  return rows.map((r) => toDto(r, now));
+  const percents = await progressPercents(rows);
+  return rows.map((r) => toDto(r, now, percents.get(r.id) ?? 0));
 }
 
 /** Ana sayfa: what is assigned to me, what I am working on, what is new. */

@@ -46,8 +46,11 @@ export function VideoPlayer({
   maxRate,
   subtitles,
   startAt = 0,
+  furthestAt,
   allowSeekAhead = false,
   onEnded,
+  onSignal,
+  signalIntervalSec = 15,
 }: {
   videoId: string;
   title: string;
@@ -55,14 +58,28 @@ export function VideoPlayer({
   maxRate: number;
   subtitles: PlayerSubtitle[];
   startAt?: number;
+  /** Furthest second already watched in an earlier visit; defaults to `startAt`. */
+  furthestAt?: number;
   /** When false, the learner cannot jump past the furthest point already played. */
   allowSeekAhead?: boolean;
   onEnded?: () => void;
+  /**
+   * Called with the stretches actually played since the last call (media
+   * seconds), the current position, and whether playback has ended. An empty
+   * list is the "I started playing" signal. A rejected promise keeps the
+   * stretches to send again later.
+   */
+  onSignal?: (report: {
+    intervals: [number, number][];
+    position: number;
+    ended: boolean;
+  }) => Promise<void>;
+  signalIntervalSec?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const hls = useRef<Hls | null>(null);
-  const furthest = useRef(startAt);
+  const furthest = useRef(furthestAt ?? startAt);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(startAt);
   const [duration, setDuration] = useState(0);
@@ -121,6 +138,66 @@ export function VideoPlayer({
     );
     return () => clearInterval(t);
   }, []);
+
+  // ---- watch tracking: report the stretches really played ----
+  const segment = useRef<number | null>(null); // start of the stretch being played
+  const lastTime = useRef(startAt);
+  const pending = useRef<[number, number][]>([]);
+  const sending = useRef<Promise<void>>(Promise.resolve());
+  const signalRef = useRef(onSignal);
+  signalRef.current = onSignal;
+
+  const closeSegment = useCallback(() => {
+    const start = segment.current;
+    if (start !== null && lastTime.current - start >= 0.25) {
+      pending.current.push([start, lastTime.current]);
+    }
+    segment.current = null;
+  }, []);
+
+  const flush = useCallback((ended = false) => {
+    const report = signalRef.current;
+    if (!report) return;
+    const batch = pending.current.splice(0);
+    sending.current = sending.current.then(() =>
+      report({ intervals: batch, position: lastTime.current, ended }).catch(
+        () => {
+          // Keep what was not delivered; it goes out with the next report.
+          pending.current.unshift(...batch);
+        },
+      ),
+    );
+  }, []);
+
+  const tracking = Boolean(onSignal);
+  useEffect(() => {
+    if (!tracking) return;
+    const timer = setInterval(() => {
+      if (segment.current === null) return;
+      closeSegment();
+      segment.current = lastTime.current;
+      flush();
+    }, signalIntervalSec * 1000);
+    const hide = () => {
+      if (
+        document.visibilityState === "hidden" ||
+        document.visibilityState === undefined
+      ) {
+        closeSegment();
+        if (!video.current?.paused) segment.current = lastTime.current;
+        flush();
+      }
+    };
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", hide);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", hide);
+      closeSegment();
+      flush();
+    };
+  }, [tracking, signalIntervalSec, closeSegment, flush]);
 
   const seek = useCallback(
     (to: number) => {
@@ -231,20 +308,42 @@ export function VideoPlayer({
         controlsList="nodownload noplaybackrate"
         crossOrigin="use-credentials"
         onClick={toggle}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => onEnded?.()}
+        onPlay={(e) => {
+          setPlaying(true);
+          lastTime.current = e.currentTarget.currentTime;
+          segment.current = lastTime.current;
+          flush(); // "started playing": opens the session
+        }}
+        onPause={() => {
+          setPlaying(false);
+          closeSegment();
+          flush();
+        }}
+        onEnded={(e) => {
+          lastTime.current = e.currentTarget.duration;
+          closeSegment();
+          flush(true);
+          onEnded?.();
+        }}
+        onSeeked={(e) => {
+          lastTime.current = e.currentTarget.currentTime;
+          if (!e.currentTarget.paused) segment.current = lastTime.current;
+        }}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         onDurationChange={(e) => setDuration(e.currentTarget.duration)}
         onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
         onTimeUpdate={(e) => {
           const t = e.currentTarget.currentTime;
           setTime(t);
+          if (!e.currentTarget.seeking && segment.current !== null)
+            lastTime.current = t;
           // Natural playback advances the frontier; a jump does not.
           if (t > furthest.current && t - furthest.current < 3)
             furthest.current = t;
         }}
         onSeeking={(e) => {
+          closeSegment(); // what was played up to the jump
+          flush();
           const el = e.currentTarget;
           if (!allowSeekAhead && el.currentTime > furthest.current + 1) {
             el.currentTime = furthest.current;

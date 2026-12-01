@@ -11,12 +11,13 @@ function CourseRow({ e }: { e: EnrollmentDto }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2">
       <Link
-        href={`/catalog/${e.courseId}`}
+        href={`/learn/${e.courseId}`}
         className="font-medium hover:underline"
       >
         {e.courseTitle}
       </Link>
       <span className="flex items-center gap-2 text-sm">
+        <span className="text-muted-foreground">%{e.progressPercent}</span>
         {e.overdue && <Badge variant="destructive">Gecikti</Badge>}
         {e.dueAt && (
           <span className="text-muted-foreground">

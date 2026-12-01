@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1–F8 tamamlandı. F9 sırada.
+**Durum:** F1–F9 tamamlandı. F10 sırada.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -1015,7 +1015,7 @@ Kararlar ve sapmalar:
 - Tohum verisinde izin yalnızca Admin rolünde. Başka role vermek için Yönetim > Roller.
 - Kurs oluşturucuda gerçek bir yarış düzeltildi (F4'ten kalma, aralıklı uçtan uca hatası olarak yakalandı): art arda yapılan iki değişiklik (örn. yukarı taşı, sonra başka bölüme taşı) sunucuya ters sırada ulaşıp eskisi kazanabiliyordu. Artık istekler kullanıcının yaptığı sırayla birbiri ardına gönderiliyor ve ekrana yalnızca en yeni yanıt yazılıyor.
 
-#### F9 · Öğrenme ekranı ve izleme takibi — L
+#### F9 · Öğrenme ekranı ve izleme takibi — L — **tamamlandı**
 
 Ürünün ana ekranı; tasarımı `UI_UX_SPEC.md`'de ayrıntılı olarak tanımlanır.
 
@@ -1030,6 +1030,47 @@ Kararlar ve sapmalar:
 **Bitti sayılır:** TC5 geçiyor; istemciden gönderilen sahte veya gerçek
 süreden uzun aralıklar tamamlama saymıyor; sayfa yenilenince ilerleme
 kaybolmuyor; iki sekmede aynı kurs açıkken ilerleme bozulmuyor.
+
+**Faz raporu (F9).** `src/modules/progress` (izleme hesabı) ve
+`src/modules/assessments/state-machine.ts` (bölüm kapısı; her geçiş buradan
+geçer). Öğrenme ekranı `/learn/[courseId]`: solda müfredat (ders işareti, yüzde,
+bölüm sınavı durumu), ortada oynatıcı, altta genel bakış; ana sayfa ve kurs
+sayfasından "Öğrenmeye devam et" son konumdan açar. Oynatıcı izlediği aralıkları
+(medya saniyesi) her 15 sn'de ve durdurma/sarma/bitiş/sekme gizlenme anlarında
+bildirir; ilerleme çubuğu ve `aria-live` duyurusu var.
+
+Sunucu hesabı: bildirim yalnızca aralık taşır (`.strict()`: `userId`, `score`,
+`completed` reddedilir; kişi oturumdan gelir). Aralıklar videonun içine kırpılır,
+birleştirilir (aynı saniye bir kez sayılır) ve bir bildirimin sayılabilecek
+toplamı `son bildirimden bu yana gerçek süre × azami hız + pay` ile sınırlanır;
+aşan kısım kesilir (ilk saniyeler tutulur) ve oturumda `rejectedSec` olarak
+kaydedilir. Gerçek süre bildirim başına `3 × WATCH_SIGNAL_INTERVAL_SEC` ile
+sınırlı: uzun bir sessizlik uzun bir iddia satın alamaz. Saat ders (kayıt) başına
+tek olduğundan iki sekme birlikte gerçek zamandan hızlı ilerleyemez. Ders,
+kapsanan süre ≥ süre − 2 sn olunca biter; bölümün tüm dersleri bitince kapı
+`LOCKED → OPEN` olur. Atlanan kısım boşluk bırakır, izlenmeden ders bitmez.
+`WatchSession`/`WatchInterval` raporlar için kimin neyi ne zaman izlediğini tutur.
+
+Testler: 11 birim (aralık aritmetiği) ve 20 entegrasyon (dürüst bildirim dizisi
+dersi bitirir; saniyeler içinde "tüm videoyu izledim" iddiası sayılmaz; azami hız
+geçilemez; uzun sessizlik iddia satın alamaz; çakışan ve tekrarlanan saniye bir
+kez sayılır; atlama boşluk bırakır; tolerans 98 sn'de tamam, 97'de değil; video
+sınırına kırpma; oturum kaydı; kapı yalnızca bölümün tüm dersleri bitince açılır
+ve bir kez açılır; kayıtsız kullanıcı, başkasının oturumu, iptal edilmiş kayıt,
+başka sürümün dersi 404; gövdedeki sahte alanlar reddi; yenilemede ilerleme ve
+devam noktası; iki sekme aynı anda kayıp ve çift sayım olmadan; iki sekme tek
+saat) ve 1 uçtan uca TC5 (kayıt → 2x oynat → ders tamamlandı → "Sınav açık" →
+yenilemede korunuyor; sahte iddia ve sahte alanlar; kayıtsız kişi 404; axe temiz).
+Toplam 23 uçtan uca test.
+
+Kararlar ve sapmalar:
+
+- Kapı yalnızca LOCKED/OPEN'a gidiyor; sınav (PASSED, REWATCH, deneme) F10'da aynı durum makinesine eklenecek. Ekranda bölüm durumu şimdilik yalnızca "Sınav kilitli / açık".
+- Kayıt, sürümüne bağlı kaldığı ve başka sürüme taşınmadığı için "ilerlemenin yeni sürüme taşınması" bugün gerekmiyor; `lessonKey` bunun için hazır. Taşıma, yinelenen eğitim (F19) kaydı yeni sürüme geçirdiğinde yapılacak.
+- İleri sarma engeli oynatıcıda açık (öğrenme ekranında); yalnızca "en uzak izlenen" noktaya kadar sarılır. Kurs bazında kapatma ayarı yapılmadı: atlanan bölüm zaten tamamlanmayı engellediğinden kullanıcı deneyimi dışında bir işlevi yok; istenirse F13'te `CourseVersion` alanı olarak eklenir.
+- "Kaynaklar" sekmesi yok: derse bağlı ek dosya kapsamda değil. Genel bakış tek bölüm olarak gösteriliyor.
+- Hileye karşı sınır: gerçek zamanda oynatılmış gibi görünen ama izlenmemiş (sessiz, arka planda açık) video ayırt edilemez; dokümanın da kabul ettiği gibi bu sınır yalnızca hızlı atlatmayı ve toplu sahte iddiayı engeller.
+- Bildirim sırasında ağ hatası olursa oynatıcı aralıkları saklar ve bir sonraki bildirimle yollar; sekme kapanırken `keepalive` ile son bildirim gönderilir. Bu kayıp tolere edilen tek durumdur: son 15 saniye eksik kalabilir, ders yeniden açılınca tamamlanır.
 
 #### F10 · Bölüm sonu sınavları ve deneme kuralı — L
 
