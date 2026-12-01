@@ -35,6 +35,9 @@ enum NotificationType {
   ASSIGNMENT_DUE_SOON
   ASSIGNMENT_OVERDUE
   ASSIGNMENT_CANCELLED
+  COURSE_REVIEW_REQUESTED
+  COURSE_APPROVED
+  COURSE_CHANGES_REQUESTED
 }
 
 enum EmailStatus {
@@ -657,13 +660,16 @@ model Category {
 }
 
 model Course {
-  id               String       @id @default(uuid()) @db.Uuid
-  ownerId          String       @db.Uuid
-  categoryId       String?      @db.Uuid
-  status           CourseStatus @default(ACTIVE)
-  currentVersionId String?      @unique @db.Uuid
-  createdAt        DateTime     @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime     @updatedAt @db.Timestamptz(6)
+  id                 String       @id @default(uuid()) @db.Uuid
+  ownerId            String       @db.Uuid
+  categoryId         String?      @db.Uuid
+  status             CourseStatus @default(ACTIVE)
+  /// The version the builder edits (the newest one).
+  currentVersionId   String?      @unique @db.Uuid
+  /// The version learners see; null until the first publish.
+  publishedVersionId String?      @unique @db.Uuid
+  createdAt          DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime     @updatedAt @db.Timestamptz(6)
 
   owner       User               @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   category    Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -686,22 +692,28 @@ model CourseInstructor {
 }
 
 model CourseVersion {
-  id          String              @id @default(uuid()) @db.Uuid
-  courseId    String              @db.Uuid
-  number      Int
-  status      CourseVersionStatus @default(DRAFT)
-  title       String
-  description String              @default("")
-  outcomes    Json                @default("[]")
-  level       CourseLevel         @default(BEGINNER)
+  id            String              @id @default(uuid()) @db.Uuid
+  courseId      String              @db.Uuid
+  number        Int
+  status        CourseVersionStatus @default(DRAFT)
+  title         String
+  description   String              @default("")
+  outcomes      Json                @default("[]")
+  level         CourseLevel         @default(BEGINNER)
   /// Default pass mark for this course's section quizzes (percent).
-  passRate    Int                 @default(80)
+  passRate      Int                 @default(80)
   /// false = visible to everyone; true = only to the rules below.
-  restricted  Boolean             @default(false)
-  coverKey    String?
-  publishedAt DateTime?           @db.Timestamptz(6)
-  createdAt   DateTime            @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime            @updatedAt @db.Timestamptz(6)
+  restricted    Boolean             @default(false)
+  coverKey      String?
+  publishedAt   DateTime?           @db.Timestamptz(6)
+  /// Who sent it for review and when; who decided and the note they left.
+  submittedById String?             @db.Uuid
+  submittedAt   DateTime?           @db.Timestamptz(6)
+  reviewedById  String?             @db.Uuid
+  reviewedAt    DateTime?           @db.Timestamptz(6)
+  reviewNote    String?
+  createdAt     DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime            @updatedAt @db.Timestamptz(6)
 
   course   Course                 @relation("CourseVersions", fields: [courseId], references: [id], onDelete: Cascade)
   sections Section[]

@@ -34,12 +34,12 @@ import type {
   SectionDto,
 } from "./types";
 
-const EDITABLE: ReadonlySet<CourseVersionDto["status"]> = new Set([
+export const EDITABLE: ReadonlySet<CourseVersionDto["status"]> = new Set([
   "DRAFT",
   "CHANGES_REQUESTED",
 ]);
 
-type Tx = Prisma.TransactionClient;
+export type Tx = Prisma.TransactionClient;
 
 // ---------------------------------------------------------------- loading
 
@@ -51,7 +51,7 @@ const courseInclude = {
   category: { select: { name: true } },
 } satisfies Prisma.CourseInclude;
 
-async function currentVersion(db: Tx | typeof prisma, courseId: string) {
+export async function currentVersion(db: Tx | typeof prisma, courseId: string) {
   const course = await db.course.findUnique({
     where: { id: courseId },
     select: { currentVersionId: true },
@@ -86,7 +86,7 @@ async function currentVersion(db: Tx | typeof prisma, courseId: string) {
 }
 
 /** Loads the course's ownership facts and asserts the permission against them. */
-async function authorizeCourse(
+export async function authorizeCourse(
   authz: AuthorizedUser,
   permission: "COURSE_VIEW" | "COURSE_EDIT" | "COURSE_DELETE",
   courseId: string,
@@ -173,7 +173,7 @@ export async function getCourse(
   return buildDetail(courseId);
 }
 
-async function buildDetail(courseId: string): Promise<CourseDetailDto> {
+export async function buildDetail(courseId: string): Promise<CourseDetailDto> {
   const course = await prisma.course.findUniqueOrThrow({
     where: { id: courseId },
     include: courseInclude,
@@ -211,7 +211,9 @@ async function buildDetail(courseId: string): Promise<CourseDetailDto> {
 export async function listCourses(
   authz: AuthorizedUser,
 ): Promise<CourseSummaryDto[]> {
-  const all = authz.permissions.has("COURSE_MANAGE_ALL");
+  const all =
+    authz.permissions.has("COURSE_MANAGE_ALL") ||
+    authz.permissions.has("COURSE_REVIEW");
   const courses = await prisma.course.findMany({
     where: all
       ? {}

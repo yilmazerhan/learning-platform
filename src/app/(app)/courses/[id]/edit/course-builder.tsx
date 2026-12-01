@@ -23,6 +23,7 @@ import type { CourseDetailDto } from "@/modules/catalog";
 import { VERSION_STATUS_LABEL } from "../../courses-view";
 import { DetailsPanel } from "./details-panel";
 import { OutlineEditor, type OutlineHandlers } from "./outline-editor";
+import { WorkflowPanel } from "./workflow-panel";
 
 /** The course builder (the instructor's main screen): outline on the left, details on the right. */
 export function CourseBuilder({
@@ -223,12 +224,19 @@ export function CourseBuilder({
             handlers={handlers}
           />
         </div>
-        <DetailsPanel
-          key={course.version.id}
-          course={course}
-          currentUserId={currentUserId}
-          onChange={setCourse}
-        />
+        <div className="space-y-6">
+          <WorkflowPanel
+            courseId={course.id}
+            refreshKey={`${course.version.id}:${course.version.status}:${JSON.stringify(course.sections.map((s) => [s.title, s.lessons.map((l) => [l.title, l.video?.status])]))}`}
+            onChanged={load}
+          />
+          <DetailsPanel
+            key={course.version.id}
+            course={course}
+            currentUserId={currentUserId}
+            onChange={setCourse}
+          />
+        </div>
       </div>
 
       <ConfirmationDialog

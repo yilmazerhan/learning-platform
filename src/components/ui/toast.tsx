@@ -83,13 +83,14 @@ function ToastClose({
     <ToastPrimitives.Close
       data-slot="toast-close"
       toast-close=""
+      aria-label="Bildirimi kapat"
       className={cn(
         "text-foreground/50 hover:text-foreground absolute top-2 right-2 rounded-md p-1 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 focus:ring-2 focus:outline-none",
         className,
       )}
       {...props}
     >
-      <X className="size-4" />
+      <X className="size-4" aria-hidden />
     </ToastPrimitives.Close>
   );
 }

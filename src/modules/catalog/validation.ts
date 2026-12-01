@@ -85,3 +85,18 @@ export const categorySchema = z
   })
   .strict();
 export type CategoryInput = z.infer<typeof categorySchema>;
+
+export const transitionSchema = z
+  .object({
+    action: z.enum([
+      "SUBMIT",
+      "WITHDRAW",
+      "APPROVE",
+      "REQUEST_CHANGES",
+      "PUBLISH",
+    ]),
+    versionId: z.string().uuid(),
+    comment: z.string().trim().max(2000).optional(),
+  })
+  .strict();
+export type TransitionBody = z.infer<typeof transitionSchema>;

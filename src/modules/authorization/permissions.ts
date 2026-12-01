@@ -88,6 +88,13 @@ export const PERMISSIONS = [
     description: "Edit, delete and archive any course, not only your own",
   },
   {
+    key: "COURSE_REVIEW",
+    category: "courses",
+    action: "other",
+    description:
+      "Approve a course version for publishing, or send it back with changes requested",
+  },
+  {
     key: "DIRECTORY_VIEW",
     category: "directory",
     action: "view",

@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1–F6 tamamlandı. F7 sırada.
+**Durum:** F1–F7 tamamlandı. F8 sırada.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -903,7 +903,7 @@ Kararlar ve sapmalar:
 - "Kurs bazında ileri sarma kapatılabilir" ayarı oynatıcıda parametre olarak var (`allowSeekAhead`); kurs ayarı olarak depolanması ve öğrenme ekranına bağlanması F9'da yapılacak. Önizleme serbest sarmaya izin verir.
 - Sunucu tarafındaki asıl izleme güvencesi (aralık birleştirme, hız sınırı) F9'dadır; oynatıcıdaki sarma engeli yalnızca kullanım kolaylığıdır, güvenlik kontrolü sayılmaz.
 
-#### F7 · Kurs sürümleri ve yayın akışı — M
+#### F7 · Kurs sürümleri ve yayın akışı — M — **tamamlandı**
 
 **Hedef:** Yayındaki içeriğin değişmemesi ve her değişikliğin izlenebilmesi.
 
@@ -917,6 +917,39 @@ Kararlar ve sapmalar:
 **Bitti sayılır:** Yayındaki sürüm API'den değiştirilemiyor; denemesi süren
 katılımcı denemeyi eski sürümün sorularıyla bitiriyor; her geçiş için birim
 testi var ve her geçiş denetim kaydında.
+
+**Faz raporu (F7).** `src/modules/catalog/workflow.ts` tek durum makinesi
+(saf fonksiyon; her sürüm geçişi `nextStatus`'tan geçer), `versions.ts`
+geçişleri uygular. `COURSE_REVIEW_REQUIRED` kapalıyken `DRAFT → PUBLISHED`,
+açıkken `DRAFT → IN_REVIEW → CHANGES_REQUESTED | APPROVED → PUBLISHED`; yeni
+sürüm yayımlanınca eskisi `ARCHIVED` olur. Yayındaki sürüm `Course.publishedVersionId`
+ile işaretlenir (katılımcılar bunu görür), oluşturucu `currentVersionId`'yi düzenler.
+"Yeni sürüm aç" yayındaki sürümün ayrıntı, müfredat, video ve görünürlük
+kurallarını taslağa kopyalar; dersler aynı `lessonKey`'i taşır. Sürümler
+karşılaştırılır (ayrıntılar, bölümler, eklenen/silinen/değişen dersler).
+Yayın öncesi denetim: ad, en az bir bölüm, her bölümde ders, her derste `READY`
+video. İnceleme: gönderilince `COURSE_REVIEW` sahiplerine, karar verilince
+gönderene bildirim; her geçiş denetim kaydında (geçiş öncesi/sonrası durum,
+yorum). Oluşturucuda "Yayın" paneli: durum, eksikler, sonraki adım, düzeltme
+notu, sürüm geçmişi, karşılaştırma, yayın onay penceresi.
+
+Testler: 20 entegrasyon (eksik sürüm reddi ve nedenleri; yayın; yayındaki sürümün
+sekiz farklı içerik işlemiyle değiştirilememesi; iki eşzamanlı yayından yalnızca
+birinin geçmesi; bayat ekran; yetki; taslak kopyası ve yayındakinin bozulmaması;
+tek açık taslak; arşivleme; karşılaştırma; inceleme akışı, yorum zorunluluğu,
+kendi gönderisini onaylayamama, salt okunur inceleyici, bildirimler, arşivli kurs),
+13 birim (durum makinesi tüm durum×eylem×ayar çiftleri için) ve 1 uçtan uca
+(eksikler → yayın → donmuş → yeni sürüm → karşılaştırma → yayın, axe temiz).
+Ayrıca `toast` kapat düğmesine erişilebilir ad eklendi (axe bulgusu).
+
+Kararlar ve sapmalar:
+
+- İnceleme zorunluluğu ortam değişkeniyle (`COURSE_REVIEW_REQUIRED`, varsayılan kapalı) açılır; pilot sonrası karar verilmediği için ayar sayfasına taşınmadı. Açık soru olarak duruyor.
+- İnceleyen kişi, gönderdiği sürümü onaylayamaz (Admin dâhil). Tek yöneticili kurulumda inceleme kapalı tutulmalı.
+- Yeni yetki `COURSE_REVIEW` (Admin'de varsayılan). Sahip olan her kursu salt okunur görür ve listeler; düzenlemek için sahiplik veya `COURSE_MANAGE_ALL` gerekir. Bir inceleyici rolü için `COURSE_VIEW` + `COURSE_REVIEW` yeterlidir.
+- Yayından kaldırma (yalnızca "arşivle") ve açık taslağı silip yayındakine dönme eylemleri yapılmadı; ilki kurs arşivleme ile karşılanıyor, ikincisi talep gelirse eklenir.
+- Altyazı dosyaları videoya bağlı olduğundan, yayındaki sürümde de değiştirilebilir. Bunu sürüme bağlamak F9'da, oynatıcı altyazıyı sürümden okurken ele alınacak.
+- İlerlemenin yeni sürüme taşınması F9'da (izleme kaydı geldiğinde) `lessonKey` üzerinden yapılacak; sınav sorularının sürümle kopyalanması F10'da `openDraftVersion`'a eklenecek. Bu iki madde F7'nin "bitti sayılır" ölçütündeki "denemesi süren katılımcı eski sürümle bitirir" maddesine de bağlı ve o fazlarda test edilecek.
 
 ---
 

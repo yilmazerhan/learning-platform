@@ -27,9 +27,14 @@ const TYPE_LABELS: Record<NotificationDto["type"], string> = {
   ASSIGNMENT_DUE_SOON: "Yaklaşan son tarihler",
   ASSIGNMENT_OVERDUE: "Geciken atamalar",
   ASSIGNMENT_CANCELLED: "İptal edilen atamalar",
+  COURSE_REVIEW_REQUESTED: "İncelemeye gönderilen kurslar",
+  COURSE_APPROVED: "Onaylanan kurslar",
+  COURSE_CHANGES_REQUESTED: "Düzeltme istenen kurslar",
 };
 
 function entityHref(notification: NotificationDto): string | null {
+  if (notification.entityType === "course_review")
+    return `/courses/${notification.entityId}/edit`;
   return notification.entityType === "course"
     ? `/courses/${notification.entityId}`
     : null;

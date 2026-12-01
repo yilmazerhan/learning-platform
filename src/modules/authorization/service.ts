@@ -30,6 +30,10 @@ export function can(
 ): boolean {
   if (!user.permissions.has(permission)) return false;
   if (COURSE_SCOPED.has(permission) && resource?.kind === "course") {
+    // A reviewer reads any course (never edits it) so they can judge what they approve.
+    if (permission === "COURSE_VIEW" && user.permissions.has("COURSE_REVIEW")) {
+      return true;
+    }
     return (
       user.permissions.has("COURSE_MANAGE_ALL") ||
       resource.ownerId === user.id ||
@@ -86,6 +90,47 @@ export async function loadAuthorizedUser(
     permissions: new Set(permissionRows.map((p) => p.key as PermissionKey)),
     groupIds: new Set(groupRows.map((g) => g.groupId)),
   };
+}
+
+/** Active users holding `permission` through a role, directly or through a group. */
+export async function usersWithPermission(
+  permission: PermissionKey,
+): Promise<string[]> {
+  const users = await prisma.user.findMany({
+    where: {
+      status: "ACTIVE",
+      OR: [
+        {
+          roles: {
+            some: {
+              role: {
+                permissions: { some: { permission: { key: permission } } },
+              },
+            },
+          },
+        },
+        {
+          groups: {
+            some: {
+              group: {
+                roles: {
+                  some: {
+                    role: {
+                      permissions: {
+                        some: { permission: { key: permission } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+    select: { id: true },
+  });
+  return users.map((u) => u.id);
 }
 
 /**

@@ -13,6 +13,7 @@ export {
   assert,
   loadAuthorizedUser,
   explainPermissions,
+  usersWithPermission,
   serializeGrants,
   type PermissionSource,
 } from "./service";

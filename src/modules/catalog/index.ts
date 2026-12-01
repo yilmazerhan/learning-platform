@@ -26,5 +26,22 @@ export {
   updateVersion,
   type CourseOptionsDto,
 } from "./service";
+export {
+  compareVersions,
+  getWorkflow,
+  openDraftVersion,
+  publishIssues,
+  transitionVersion,
+  type TransitionInput,
+  type VersionDiffDto,
+  type VersionSummaryDto,
+  type WorkflowDto,
+} from "./versions";
+export {
+  WORKFLOW_ACTIONS,
+  actionsFrom,
+  nextStatus,
+  type WorkflowAction,
+} from "./workflow";
 export * from "./validation";
 export type * from "./types";

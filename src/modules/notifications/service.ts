@@ -22,6 +22,9 @@ export const NOTIFICATION_TYPES: readonly NotificationType[] = [
   "ASSIGNMENT_DUE_SOON",
   "ASSIGNMENT_OVERDUE",
   "ASSIGNMENT_CANCELLED",
+  "COURSE_REVIEW_REQUESTED",
+  "COURSE_APPROVED",
+  "COURSE_CHANGES_REQUESTED",
 ];
 
 export interface WriteNotificationInput {

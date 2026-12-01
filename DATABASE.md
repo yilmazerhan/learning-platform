@@ -30,9 +30,9 @@ PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış mi
 **İçerik**
 
 - `Category`
-- `Course` — id, ownerId, categoryId, status (ACTIVE|ARCHIVED), currentVersionId
+- `Course` — id, ownerId, categoryId, status (ACTIVE|ARCHIVED), currentVersionId (düzenlenen), publishedVersionId (katılımcıların gördüğü)
 - `CourseInstructor` — courseId, userId
-- `CourseVersion` — courseId, number, status (DRAFT|IN_REVIEW|CHANGES_REQUESTED|APPROVED|PUBLISHED|ARCHIVED), title, description, passRate, visibility, publishedAt
+- `CourseVersion` — courseId, number, submittedById/At, reviewedById/At, reviewNote, status (DRAFT|IN_REVIEW|CHANGES_REQUESTED|APPROVED|PUBLISHED|ARCHIVED), title, description, passRate, visibility, publishedAt
 - `CourseVisibility` — versionId, kind (ALL|GROUP|USER), targetId
 - `Section` — versionId, position, title
 - `Lesson` — sectionId, `lessonKey` (sürümler arası sabit), position, kind (VIDEO), title, description, videoId
