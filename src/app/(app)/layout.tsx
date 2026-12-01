@@ -1,0 +1,80 @@
+import { redirect } from "next/navigation";
+import { getServerSessionContext } from "@/server/http/request-context";
+import { loadAuthorizedUser, PERMISSIONS } from "@/modules/authorization";
+import { getLogoInfo, getPlatformName } from "@/modules/branding";
+import type { SidebarNavItem } from "@/components/app/sidebar";
+import { SidebarNav } from "@/components/app/sidebar";
+import { TopBar } from "@/components/app/top-bar";
+import { Toaster } from "@/components/ui/toaster";
+
+/**
+ * The authenticated shell — UI_UX_SPEC.md §3. Navigation is role-aware:
+ * each item's permission is resolved server-side (never trust the client
+ * to decide what it may see) and only items the user is actually granted
+ * are ever sent down. Items carry an `iconId` rather than the icon
+ * component itself — a component reference is a function, and a Server
+ * Component can't pass a function to a Client Component.
+ */
+const ADMIN_CATEGORIES = new Set([
+  "users",
+  "roles",
+  "groups",
+  "departments",
+  "settings",
+  "jobs",
+  "audit",
+]);
+const ADMIN_PERMISSION_KEYS = PERMISSIONS.filter((p) =>
+  ADMIN_CATEGORIES.has(p.category),
+).map((p) => p.key);
+
+export default async function AppLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const sessionContext = await getServerSessionContext();
+  if (!sessionContext) {
+    redirect("/login");
+  }
+  const { user } = sessionContext;
+  const [authz, platformName, logo] = await Promise.all([
+    loadAuthorizedUser(user.id),
+    getPlatformName(),
+    getLogoInfo(),
+  ]);
+
+  const navItems: SidebarNavItem[] = [
+    { label: "Ana sayfa", href: "/dashboard", iconId: "dashboard" },
+    {
+      label: "Bildirimler",
+      href: "/notifications",
+      iconId: "notifications",
+    },
+    ...(authz.permissions.has("REPORT_VIEW")
+      ? [{ label: "Raporlar", href: "/reports", iconId: "reports" as const }]
+      : []),
+    ...(ADMIN_PERMISSION_KEYS.some((key) => authz.permissions.has(key))
+      ? [{ label: "Yönetim", href: "/admin", iconId: "admin" as const }]
+      : []),
+  ];
+
+  return (
+    <div className="flex h-screen">
+      <div className="hidden lg:block">
+        <SidebarNav items={navItems} />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar
+          navItems={navItems}
+          displayName={user.displayName}
+          email={user.email}
+          authProvider={user.authProvider}
+          brand={{ name: platformName, logoVersion: logo.version }}
+        />
+        <main className="flex-1 overflow-y-auto p-6">{children}</main>
+      </div>
+      <Toaster />
+    </div>
+  );
+}

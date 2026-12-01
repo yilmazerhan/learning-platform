@@ -1,0 +1,544 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ErrorState } from "@/components/app/error-state";
+import { useToast } from "@/hooks/use-toast";
+import {
+  ApiError,
+  CSRF_COOKIE_NAME,
+  deleteJson,
+  getJson,
+  postJson,
+  putJson,
+  sendFile,
+} from "@/lib/api-client";
+import { TlsCertificateSection } from "./tls-certificate-section";
+
+/**
+ * Administration -> Ayarlar. Four tabs: platform name, logo, SSL
+ * certificate and SMTP. Anyone with SETTINGS_VIEW sees the page; only
+ * SETTINGS_EDIT holders get working controls (the API enforces it either
+ * way).
+ */
+export function SettingsSection({ canEdit }: { canEdit: boolean }) {
+  return (
+    <div className="space-y-4">
+      <h2 className="text-lg font-semibold">Ayarlar</h2>
+      <Tabs defaultValue="general">
+        <TabsList>
+          <TabsTrigger value="general">Genel</TabsTrigger>
+          <TabsTrigger value="logo">Logo</TabsTrigger>
+          <TabsTrigger value="ssl">SSL sertifikası</TabsTrigger>
+          <TabsTrigger value="email">E-posta</TabsTrigger>
+        </TabsList>
+        <TabsContent value="general">
+          <GeneralTab canEdit={canEdit} />
+        </TabsContent>
+        <TabsContent value="logo">
+          <LogoTab canEdit={canEdit} />
+        </TabsContent>
+        <TabsContent value="ssl">
+          <TlsCertificateSection />
+        </TabsContent>
+        <TabsContent value="email">
+          <EmailTab canEdit={canEdit} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+interface Branding {
+  name: string;
+  logo: {
+    present: boolean;
+    width: number | null;
+    height: number | null;
+    version: string | null;
+  };
+}
+
+function useBranding() {
+  const [data, setData] = useState<Branding | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setData(await getJson<Branding>("/api/v1/admin/branding"));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Bir sorun oluştu.");
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+  return { data, error, reload: load };
+}
+
+function errorMessage(err: unknown, fallback: string): string {
+  return err instanceof ApiError ? err.message : fallback;
+}
+
+function GeneralTab({ canEdit }: { canEdit: boolean }) {
+  const { toast } = useToast();
+  const router = useRouter();
+  const { data, error, reload } = useBranding();
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (data) setName(data.name);
+  }, [data]);
+
+  if (error) return <ErrorState message={error} onRetry={reload} />;
+  if (!data)
+    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+
+  async function save() {
+    setSaving(true);
+    try {
+      await putJson(
+        "/api/v1/admin/branding",
+        { name },
+        { csrfCookieName: CSRF_COOKIE_NAME },
+      );
+      toast({ title: "Platform adı kaydedildi." });
+      await reload();
+      router.refresh(); // the header is a server component
+    } catch (err) {
+      toast({
+        title: errorMessage(err, "Platform adı kaydedilemedi."),
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Platform adı</CardTitle>
+      </CardHeader>
+      <CardContent className="max-w-md space-y-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="platform-name">Ad</Label>
+          <Input
+            id="platform-name"
+            value={name}
+            maxLength={60}
+            disabled={!canEdit}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <p className="text-muted-foreground text-xs">
+            Üst menüde, tarayıcı sekmesinde, giriş sayfasında, e-postalarda ve
+            sertifikalarda görünür.
+          </p>
+        </div>
+        {canEdit && (
+          <Button
+            onClick={save}
+            disabled={saving || !name.trim() || name === data.name}
+          >
+            Kaydet
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function LogoTab({ canEdit }: { canEdit: boolean }) {
+  const { toast } = useToast();
+  const router = useRouter();
+  const { data, error, reload } = useBranding();
+  const [busy, setBusy] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  if (error) return <ErrorState message={error} onRetry={reload} />;
+  if (!data)
+    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+
+  async function upload(file: File) {
+    setBusy(true);
+    try {
+      await sendFile("/api/v1/admin/branding/logo", "PUT", file, {
+        csrfCookieName: CSRF_COOKIE_NAME,
+      });
+      toast({ title: "Logo güncellendi." });
+      await reload();
+      router.refresh();
+    } catch (err) {
+      toast({
+        title: errorMessage(err, "Logo yüklenemedi."),
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    try {
+      await deleteJson("/api/v1/admin/branding/logo", {
+        csrfCookieName: CSRF_COOKIE_NAME,
+      });
+      toast({ title: "Logo kaldırıldı." });
+      await reload();
+      router.refresh();
+    } catch (err) {
+      toast({
+        title: errorMessage(err, "Logo kaldırılamadı."),
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Logo</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="bg-muted flex h-28 w-64 items-center justify-center rounded-md border">
+          {data.logo.present ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/api/v1/branding/logo?v=${data.logo.version}`}
+              alt={`${data.name} logosu`}
+              className="max-h-24 max-w-56 object-contain"
+            />
+          ) : (
+            <span className="text-muted-foreground text-sm">
+              Logo yüklenmedi; platform adı gösterilir.
+            </span>
+          )}
+        </div>
+        <p className="text-muted-foreground text-xs">
+          PNG, JPEG veya WebP, en fazla 2 MB. SVG güvenlik nedeniyle kabul
+          edilmez. Görsel en fazla 512 × 512 piksele küçültülür.
+        </p>
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              id="logo-file"
+              aria-label="Logo dosyası seç"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void upload(file);
+              }}
+            />
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => inputRef.current?.click()}
+            >
+              {data.logo.present ? "Logoyu değiştir" : "Logo yükle"}
+            </Button>
+            {data.logo.present && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={remove}
+              >
+                Logoyu kaldır
+              </Button>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+interface SmtpDto {
+  enabled: boolean;
+  host: string;
+  port: number;
+  security: "NONE" | "STARTTLS" | "TLS";
+  username: string | null;
+  hasPassword: boolean;
+  fromAddress: string;
+  replyTo: string | null;
+}
+
+function EmailTab({ canEdit }: { canEdit: boolean }) {
+  const { toast } = useToast();
+  const [stored, setStored] = useState<SmtpDto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState<SmtpDto | null>(null);
+  const [password, setPassword] = useState("");
+  const [clearPassword, setClearPassword] = useState(false);
+  const [testTo, setTestTo] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const data = await getJson<SmtpDto>("/api/v1/admin/email/settings");
+      setStored(data);
+      setForm(data);
+      setPassword("");
+      setClearPassword(false);
+    } catch (err) {
+      setError(errorMessage(err, "Bir sorun oluştu."));
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (error) return <ErrorState message={error} onRetry={load} />;
+  if (!form || !stored)
+    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+
+  function body() {
+    const f = form as SmtpDto;
+    return {
+      enabled: f.enabled,
+      host: f.host,
+      port: f.port,
+      security: f.security,
+      username: f.username?.trim() ? f.username : null,
+      ...(password ? { password } : {}),
+      ...(clearPassword && !password ? { clearPassword: true } : {}),
+      fromAddress: f.fromAddress,
+      replyTo: f.replyTo?.trim() ? f.replyTo : null,
+    };
+  }
+
+  function update<K extends keyof SmtpDto>(key: K, value: SmtpDto[K]) {
+    setForm((f) => (f ? { ...f, [key]: value } : f));
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      await putJson("/api/v1/admin/email/settings", body(), {
+        csrfCookieName: CSRF_COOKIE_NAME,
+      });
+      toast({ title: "E-posta ayarları kaydedildi." });
+      await load();
+    } catch (err) {
+      const detail =
+        err instanceof ApiError && err.details?.[0]
+          ? `${err.details[0].message}`
+          : errorMessage(err, "E-posta ayarları kaydedilemedi.");
+      toast({ title: detail, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function sendTest() {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const result = await postJson<{ success: boolean; message: string }>(
+        "/api/v1/admin/email/test",
+        { to: testTo, settings: body() },
+        { csrfCookieName: CSRF_COOKIE_NAME },
+      );
+      setTestResult({ ok: result.success, message: result.message });
+    } catch (err) {
+      setTestResult({
+        ok: false,
+        message: errorMessage(err, "Test e-postası gönderilemedi."),
+      });
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  const disabled = !canEdit;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">E-posta (SMTP)</CardTitle>
+      </CardHeader>
+      <CardContent className="max-w-xl space-y-4">
+        <div className="flex items-center justify-between">
+          <Label htmlFor="smtp-enabled" className="font-normal">
+            E-posta gönderimi açık
+          </Label>
+          <Switch
+            id="smtp-enabled"
+            checked={form.enabled}
+            disabled={disabled}
+            onCheckedChange={(v) => update("enabled", v)}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="smtp-host">Sunucu</Label>
+            <Input
+              id="smtp-host"
+              value={form.host}
+              disabled={disabled}
+              onChange={(e) => update("host", e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="smtp-port">Port</Label>
+            <Input
+              id="smtp-port"
+              type="number"
+              min={1}
+              max={65535}
+              value={form.port}
+              disabled={disabled}
+              onChange={(e) => update("port", Number(e.target.value))}
+            />
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="smtp-security">Bağlantı güvenliği</Label>
+          <Select
+            value={form.security}
+            disabled={disabled}
+            onValueChange={(v) => update("security", v as SmtpDto["security"])}
+          >
+            <SelectTrigger id="smtp-security">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="STARTTLS">STARTTLS</SelectItem>
+              <SelectItem value="TLS">TLS (SSL)</SelectItem>
+              <SelectItem value="NONE">Yok (önerilmez)</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="smtp-username">Kullanıcı adı</Label>
+            <Input
+              id="smtp-username"
+              autoComplete="off"
+              value={form.username ?? ""}
+              disabled={disabled}
+              onChange={(e) => update("username", e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="smtp-password">Parola</Label>
+            <Input
+              id="smtp-password"
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              placeholder={
+                stored.hasPassword && !clearPassword
+                  ? "Tanımlı — değiştirmek için yazın"
+                  : ""
+              }
+              disabled={disabled}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            {stored.hasPassword && (
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={clearPassword}
+                  disabled={disabled}
+                  onChange={(e) => setClearPassword(e.target.checked)}
+                />
+                Kayıtlı parolayı sil
+              </label>
+            )}
+          </div>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="smtp-from">Gönderen adresi</Label>
+            <Input
+              id="smtp-from"
+              value={form.fromAddress}
+              placeholder="noreply@sirket.com"
+              disabled={disabled}
+              onChange={(e) => update("fromAddress", e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="smtp-reply">Yanıt adresi (isteğe bağlı)</Label>
+            <Input
+              id="smtp-reply"
+              value={form.replyTo ?? ""}
+              disabled={disabled}
+              onChange={(e) => update("replyTo", e.target.value)}
+            />
+          </div>
+        </div>
+        {canEdit && (
+          <>
+            <Button onClick={save} disabled={saving}>
+              Kaydet
+            </Button>
+            <div className="space-y-2 border-t pt-4">
+              <Label htmlFor="smtp-test-to">Test e-postası</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="smtp-test-to"
+                  type="email"
+                  value={testTo}
+                  placeholder="alici@sirket.com"
+                  onChange={(e) => setTestTo(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={sendTest}
+                  disabled={testing || !testTo}
+                >
+                  {testing ? "Gönderiliyor…" : "Gönder"}
+                </Button>
+              </div>
+              <p className="text-muted-foreground text-xs">
+                Formdaki değerler kaydedilmeden denenir.
+              </p>
+              {testResult && (
+                <p
+                  role="status"
+                  className={
+                    testResult.ok
+                      ? "text-sm text-green-700"
+                      : "text-destructive text-sm"
+                  }
+                >
+                  {testResult.message}
+                </p>
+              )}
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

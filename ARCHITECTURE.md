@@ -32,23 +32,23 @@ Prisma tipleri modül sınırında kalır; dışarıya DTO çıkar.
 
 ### Modüller
 
-| Modül | Sorumluluk | Kaynak |
-| --- | --- | --- |
-| `auth` | Yerel giriş, SAML, LDAP bind, oturum, kilitleme | devralınan + LDAP bind |
-| `authorization` | Rol, izin, grup rolü, geçerli izin hesabı | devralınan, genişletilen |
-| `directory` | AD/LDAP senkronizasyonu | yeni |
-| `audit` | Denetim kaydı, hash zinciri | devralınan |
-| `email`, `notifications` | Outbox, SMTP, bildirim | devralınan |
-| `settings` | Platform adı, logo, SMTP, TLS sertifikası | yeni (TLS devralınan) |
-| `attachments` → `files` | FileStorage, yükleme hattı | devralınan |
-| `catalog` | Kategori, kurs, sürüm, bölüm, ders | yeni |
-| `media` | HLS dönüştürme, oynatma | yeni |
-| `enrollments` | Kayıt, atama, son tarih, hatırlatma | yeni |
-| `progress` | İzleme aralıkları, tamamlama | yeni |
-| `assessments` | Sınav, deneme, durum makinesi | yeni |
-| `certificates` | Kurs sertifikası PDF, doğrulama | yeni |
-| `reports` | Raporlar, CSV/JSON | yeni |
-| `jobs` (`src/jobs`) | PostgreSQL kuyruğu, zamanlayıcı, worker | devralınan |
+| Modül                    | Sorumluluk                                      | Kaynak                   |
+| ------------------------ | ----------------------------------------------- | ------------------------ |
+| `auth`                   | Yerel giriş, SAML, LDAP bind, oturum, kilitleme | devralınan + LDAP bind   |
+| `authorization`          | Rol, izin, grup rolü, geçerli izin hesabı       | devralınan, genişletilen |
+| `directory`              | AD/LDAP senkronizasyonu                         | yeni                     |
+| `audit`                  | Denetim kaydı, hash zinciri                     | devralınan               |
+| `email`, `notifications` | Outbox, SMTP, bildirim                          | devralınan               |
+| `settings`               | Platform adı, logo, SMTP, TLS sertifikası       | yeni (TLS devralınan)    |
+| `attachments` → `files`  | FileStorage, yükleme hattı                      | devralınan               |
+| `catalog`                | Kategori, kurs, sürüm, bölüm, ders              | yeni                     |
+| `media`                  | HLS dönüştürme, oynatma                         | yeni                     |
+| `enrollments`            | Kayıt, atama, son tarih, hatırlatma             | yeni                     |
+| `progress`               | İzleme aralıkları, tamamlama                    | yeni                     |
+| `assessments`            | Sınav, deneme, durum makinesi                   | yeni                     |
+| `certificates`           | Kurs sertifikası PDF, doğrulama                 | yeni                     |
+| `reports`                | Raporlar, CSV/JSON                              | yeni                     |
+| `jobs` (`src/jobs`)      | PostgreSQL kuyruğu, zamanlayıcı, worker         | devralınan               |
 
 Devralınan kodun kaynağı: `social-media-post-approval` deposu, commit `54221fb`. Güvenlik düzeltmeleri iki depoya ayrı uygulanır.
 
@@ -80,7 +80,7 @@ Veri değiştiren her uç nokta: **kimlik doğrula → yetkilendir → Zod ile d
 
 **ADR-011 Sınav durum makinesi.** Katılımcı×bölüm için `LOCKED → OPEN → PASSED | REWATCH`. Tek fonksiyondan geçer (`assessments/state-machine.ts`). Eski deneme ve izleme kayıtları `cycle` numarasıyla saklanır.
 
-**ADR-012 Sır şifreleme.** Veritabanındaki sırlar AES-256-GCM; anahtar `SECRETS_KEY_FILE` dosyasından (32 bayt, base64). Sır API'den geri dönmez.
+**ADR-012 Sır şifreleme.** Veritabanındaki sırlar AES-256-GCM; anahtar `SECRETS_KEY` (veya `SECRETS_KEY_FILE`) ortam değişkeninden, SHA-256 ile 32 bayta türetilir. Sır API'den geri dönmez.
 
 **ADR-013 PDF.** `pdf-lib` + paketlenmiş yazı tipi (Türkçe karakter); QR için `qrcode`. Worker'da üretilir.
 

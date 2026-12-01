@@ -1,10 +1,13 @@
 # DATABASE.md
 
+> **Uygulanan şema `prisma/schema.prisma`'dır.** Bu belge hedef modeli anlatır; F2 sonunda şemada olanlar: kimlik ve yetki (`User`, `Session`, `Role`, `Permission`, `RolePermission`, `UserRole`, `Group`, `UserGroup`, `GroupRole`, `Department`), parola sıfırlama, giriş denemeleri, SAML tekrar koruması, `SystemSetting`, `SmtpSettings`, `BrandAsset`, bildirim, e-posta, iş kuyruğu, `RetentionPolicy/Run`, `AuditLog`. Geri kalanı ilgili fazda eklenir.
+
 PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış migration düzenlenmez. Zaman damgaları `timestamptz`, kimlikler UUID (`gen_random_uuid()`). Eklentiler: `citext`, `unaccent`, `pg_trgm`.
 
 ## Varlıklar
 
 **Kimlik ve yetki**
+
 - `User` — id, email (citext, benzersiz), username, displayName, firstName, lastName, jobTitle, departmentName, managerExternalId, `source` (LOCAL|DIRECTORY), externalId, `status` (ACTIVE|INACTIVE), passwordHash, failedLoginCount, lockedUntil, lastLoginAt, deactivatedAt
 - `Session` — tokenHash (benzersiz), userId, expiresAt, lastSeenAt, ip, userAgent
 - `Role` — key, name, isSystem
@@ -19,11 +22,13 @@ PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış mi
 - `DirectorySyncRun` — startedAt, finishedAt, dryRun, status, summary (jsonb)
 
 **Ayarlar**
+
 - `SystemSetting` — key, value (jsonb), updatedById
 - `SmtpSettings` — tek satır: host, port, security, username, passwordEnc, fromAddress, replyTo, enabled
 - `BrandAsset` — kind (LOGO), storageKey, mime, width, height, sha256
 
 **İçerik**
+
 - `Category`
 - `Course` — id, ownerId, categoryId, status (ACTIVE|ARCHIVED), currentVersionId
 - `CourseInstructor` — courseId, userId
@@ -38,6 +43,7 @@ PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış mi
 - `Choice` — questionId, text, isCorrect
 
 **Öğrenme**
+
 - `Enrollment` — userId, courseId, versionId, source (SELF|ASSIGNED), assignedById, dueAt, status (ACTIVE|COMPLETED|CANCELLED), completedAt; benzersiz (userId, courseId) etkin kayıt için
 - `EnrollmentReminder` — enrollmentId, kind (D7|D1|OVERDUE), sentAt; benzersiz (enrollmentId, kind)
 - `WatchSession` — userId, lessonId, cycle, startedAt, endedAt
@@ -48,6 +54,7 @@ PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış mi
 - `Certificate` — userId, courseId, versionId, number (benzersiz, rastgele), issuedAt, revokedAt, revokeReason, storageKey
 
 **Altyapı**
+
 - `AuditLog` — bigserial, actorId, action, entityType, entityId, metadata, prevHash, hash, createdAt
 - `BackgroundJob`, `JobSchedule`
 - `EmailOutbox`, `Notification`

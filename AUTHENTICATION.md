@@ -2,11 +2,11 @@
 
 ## Giriş yöntemleri
 
-| Yöntem | Kim | Parola nerede |
-| --- | --- | --- |
-| Yerel | `source=LOCAL` kullanıcılar | Argon2id hash, veritabanında |
-| LDAP bind | `source=DIRECTORY` kullanıcılar | Saklanmaz; LMS'ten geçip dizine doğrulatılır |
-| SAML (Entra ID) | `source=DIRECTORY` kullanıcılar | LMS'e hiç gelmez |
+| Yöntem          | Kim                             | Parola nerede                                |
+| --------------- | ------------------------------- | -------------------------------------------- |
+| Yerel           | `source=LOCAL` kullanıcılar     | Argon2id hash, veritabanında                 |
+| LDAP bind       | `source=DIRECTORY` kullanıcılar | Saklanmaz; LMS'ten geçip dizine doğrulatılır |
+| SAML (Entra ID) | `source=DIRECTORY` kullanıcılar | LMS'e hiç gelmez                             |
 
 Her yöntem `AuthMethodSetting` ile açılıp kapanır. Kapalı yöntemle giriş girişimi 403 döner, kullanıcıya genel hata gösterilir. Giriş sayfası yalnızca açık yöntemleri gösterir. Yerel kullanıcı yalnızca yerel yöntemle girer.
 

@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lms
+          POSTGRES_PASSWORD: lms_ci_password
+          POSTGRES_DB: lms_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U lms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      APP_URL: http://localhost:3000
+      DATABASE_URL: postgresql://lms:lms_ci_password@localhost:5432/lms_test?schema=public
+      SESSION_SECRET: ci-session-secret-0123456789abcdef0123456789
+      SECRETS_KEY: ci-secrets-key-0123456789abcdef0123456789abcd
+      STORAGE_PATH: ./data/uploads
+      TLS_CERT_DIR: ./certs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: System packages (ffmpeg, java for keytool)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg default-jre-headless
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Extensions
+        run: PGPASSWORD=lms_ci_password psql -h localhost -U lms -d lms_test -c 'CREATE EXTENSION IF NOT EXISTS citext; CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE EXTENSION IF NOT EXISTS pgcrypto; CREATE EXTENSION IF NOT EXISTS unaccent;'
+      - run: npm test
+      - run: npm run build

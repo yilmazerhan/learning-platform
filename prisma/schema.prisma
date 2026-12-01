@@ -1,0 +1,531 @@
+// Schema of record: DATABASE.md. Keep them in sync.
+//
+// Things Prisma cannot express live in raw-SQL migrations instead of here:
+// partial unique indexes, CHECK constraints, citext/pg_trgm-backed indexes,
+// tsvector generation, and database role grants. See DATABASE.md §9.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =========================================================================
+// Enums
+// =========================================================================
+
+enum AuthProvider {
+  LOCAL
+  LDAP
+  SAML
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+  LOCKED
+  PENDING
+}
+
+enum NotificationType {
+  ASSIGNMENT_CREATED
+  ASSIGNMENT_DUE_SOON
+  ASSIGNMENT_OVERDUE
+  ASSIGNMENT_CANCELLED
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+  SUPPRESSED
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  DEAD
+  CANCELLED
+}
+
+enum JobType {
+  EMAIL_SEND
+  DIRECTORY_SYNC
+  VIDEO_TRANSCODE
+  CERTIFICATE_RENDER
+  ASSIGNMENT_REMINDER
+  TEMP_FILE_CLEANUP
+  SESSION_CLEANUP
+  RETENTION_CLEANUP
+}
+
+enum RetentionTarget {
+  NOTIFICATION
+  EMAIL_LOG
+  AUDIT_LOG
+  BACKGROUND_JOB
+  SESSION
+}
+
+enum SettingType {
+  STRING
+  INT
+  BOOL
+  JSON
+  DURATION_MINUTES
+  TIME_OF_DAY
+}
+
+// =========================================================================
+// 3. Identity and access
+// =========================================================================
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  name        String
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  permissions RolePermission[]
+  users       UserRole[]
+  groups      GroupRole[]
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  description String?
+  category    String
+  action      String   @default("other")
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleId       String @db.Uuid
+  permissionId String @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model UserRole {
+  userId      String   @db.Uuid
+  roleId      String   @db.Uuid
+  grantedById String?  @db.Uuid
+  grantedAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  user      User  @relation("UserRoleUser", fields: [userId], references: [id], onDelete: Cascade)
+  role      Role  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  grantedBy User? @relation("UserRoleGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@index([grantedById])
+}
+
+model Department {
+  id        String    @id @default(uuid()) @db.Uuid
+  key       String    @unique
+  name      String
+  managerId String?   @db.Uuid
+  parentId  String?   @db.Uuid
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  manager  User?        @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
+  parent   Department?  @relation("DepartmentHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Department[] @relation("DepartmentHierarchy")
+
+  users User[] @relation("DepartmentMembers")
+
+  @@index([managerId])
+  @@index([parentId])
+}
+
+model Group {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  members UserGroup[]
+  roles   GroupRole[]
+}
+
+model UserGroup {
+  userId  String   @db.Uuid
+  groupId String   @db.Uuid
+  addedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([userId, groupId])
+  @@index([groupId])
+}
+
+model User {
+  id                 String       @id @default(uuid()) @db.Uuid
+  email              String       @unique @db.Citext
+  displayName        String
+  firstName          String
+  lastName           String
+  jobTitle           String?
+  departmentId       String?      @db.Uuid
+  status             UserStatus   @default(ACTIVE)
+  authProvider       AuthProvider
+  externalIdentityId String?
+  passwordHash       String?
+  passwordUpdatedAt  DateTime?    @db.Timestamptz(6)
+  mustChangePassword Boolean      @default(false)
+  failedLoginCount   Int          @default(0)
+  lockedUntil        DateTime?    @db.Timestamptz(6)
+  timezone           String?
+  lastLoginAt        DateTime?    @db.Timestamptz(6)
+  createdAt          DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime     @updatedAt @db.Timestamptz(6)
+  deletedAt          DateTime?    @db.Timestamptz(6)
+
+  department Department? @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: SetNull)
+
+  managedDepartments      Department[]             @relation("DepartmentManager")
+  roles                   UserRole[]               @relation("UserRoleUser")
+  rolesGranted            UserRole[]               @relation("UserRoleGrantedBy")
+  groups                  UserGroup[]
+  sessions                Session[]
+  passwordResetTokens     PasswordResetToken[]
+  loginAttempts           LoginAttempt[]
+  notifications           Notification[]           @relation("NotificationRecipient")
+  notificationsCaused     Notification[]           @relation("NotificationActor")
+  notificationPreferences NotificationPreference[]
+  emailLogs               EmailLog[]
+  emailTemplateEdits      EmailTemplate[]          @relation("EmailTemplateUpdatedBy")
+  retentionPolicyEdits    RetentionPolicy[]        @relation("RetentionPolicyUpdatedBy")
+  auditLogEntries         AuditLog[]               @relation("AuditLogActor")
+  systemSettingEdits      SystemSetting[]          @relation("SystemSettingUpdatedBy")
+
+  @@index([status])
+  @@index([departmentId])
+}
+
+model Session {
+  id               String       @id @default(uuid()) @db.Uuid
+  userId           String       @db.Uuid
+  tokenHash        String       @unique
+  createdAt        DateTime     @default(now()) @db.Timestamptz(6)
+  lastSeenAt       DateTime     @default(now()) @db.Timestamptz(6)
+  expiresAt        DateTime     @db.Timestamptz(6)
+  revokedAt        DateTime?    @db.Timestamptz(6)
+  revokedReason    String?
+  ipAddress        String?      @db.Inet
+  userAgent        String?
+  authProvider     AuthProvider
+  samlSessionIndex String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  tokenHash   String    @unique
+  expiresAt   DateTime  @db.Timestamptz(6)
+  usedAt      DateTime? @db.Timestamptz(6)
+  requestedIp String?   @db.Inet
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model LoginAttempt {
+  id         BigInt   @id @default(autoincrement())
+  email      String
+  userId     String?  @db.Uuid
+  successful Boolean
+  ipAddress  String?  @db.Inet
+  userAgent  String?
+  reason     String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([email, createdAt(sort: Desc)])
+  @@index([ipAddress, createdAt(sort: Desc)])
+  @@index([userId])
+}
+
+model SamlReplayGuard {
+  assertionId  String   @id
+  notOnOrAfter DateTime @db.Timestamptz(6)
+  consumedAt   DateTime @default(now()) @db.Timestamptz(6)
+}
+
+// =========================================================================
+// 4. Content
+// =========================================================================
+
+// =========================================================================
+// 5. Branding and SMTP settings
+// =========================================================================
+
+// =========================================================================
+// 6. Collaboration and delivery
+// =========================================================================
+
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  recipientId String           @db.Uuid
+  type        NotificationType
+  title       String
+  body        String
+  entityType  String
+  entityId    String
+  actorId     String?          @db.Uuid
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+  readAt      DateTime?        @db.Timestamptz(6)
+  emailJobId  BigInt?
+
+  recipient User  @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([recipientId, readAt, createdAt(sort: Desc)])
+  @@index([actorId])
+}
+
+/// Per-user, per-type in-app/email opt-out — API.md's `GET/PATCH
+/// /notifications/preferences` ("preferences for in-app and email per
+/// notification type," UI_UX_SPEC.md §6). Absence of a row means both
+/// defaults (`true`/`true`) apply — writeNotification and the future
+/// email queue only need to check for an explicit `false`.
+model NotificationPreference {
+  userId       String           @db.Uuid
+  type         NotificationType
+  inAppEnabled Boolean          @default(true)
+  emailEnabled Boolean          @default(true)
+  updatedAt    DateTime         @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, type])
+}
+
+model EmailTemplate {
+  id              String   @id @default(uuid()) @db.Uuid
+  key             String   @unique
+  name            String
+  subjectTemplate String
+  bodyTemplate    String
+  isHtml          Boolean  @default(true)
+  locale          String   @default("tr")
+  isActive        Boolean  @default(true)
+  updatedById     String?  @db.Uuid
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  updatedBy User? @relation("EmailTemplateUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+}
+
+model EmailLog {
+  id             BigInt      @id @default(autoincrement())
+  templateKey    String
+  toAddress      String
+  ccAddress      String?
+  subject        String
+  status         EmailStatus @default(QUEUED)
+  attempts       Int         @default(0)
+  lastError      String?
+  jobId          BigInt?
+  userId         String?     @db.Uuid
+  idempotencyKey String?     @unique
+  queuedAt       DateTime    @default(now()) @db.Timestamptz(6)
+  sentAt         DateTime?   @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, queuedAt])
+  @@index([toAddress, queuedAt])
+  @@index([userId])
+}
+
+// =========================================================================
+// 7. Operations
+// =========================================================================
+
+model BackgroundJob {
+  id             BigInt    @id @default(autoincrement())
+  type           JobType
+  payload        Json
+  status         JobStatus @default(PENDING)
+  priority       Int       @default(0)
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(5)
+  scheduledAt    DateTime  @default(now()) @db.Timestamptz(6)
+  startedAt      DateTime? @db.Timestamptz(6)
+  completedAt    DateTime? @db.Timestamptz(6)
+  lockedBy       String?
+  lockedAt       DateTime? @db.Timestamptz(6)
+  lastError      String?
+  idempotencyKey String?   @unique
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@index([status, scheduledAt, priority])
+  @@index([status, lockedAt])
+}
+
+model JobSchedule {
+  id               String    @id @default(uuid()) @db.Uuid
+  key              String    @unique
+  jobType          JobType
+  cronExpression   String
+  timezone         String    @default("UTC")
+  payload          Json?
+  isEnabled        Boolean   @default(true)
+  lastEnqueuedSlot String?
+  lastRunAt        DateTime? @db.Timestamptz(6)
+  nextRunAt        DateTime? @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(6)
+}
+
+model RetentionPolicy {
+  id            String          @id @default(uuid()) @db.Uuid
+  target        RetentionTarget @unique
+  retentionDays Int
+  isEnabled     Boolean         @default(true)
+  dryRun        Boolean         @default(true)
+  lastRunAt     DateTime?       @db.Timestamptz(6)
+  description   String?
+  updatedById   String?         @db.Uuid
+  createdAt     DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime        @updatedAt @db.Timestamptz(6)
+
+  updatedBy User? @relation("RetentionPolicyUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+}
+
+model RetentionRun {
+  id             BigInt          @id @default(autoincrement())
+  target         RetentionTarget
+  dryRun         Boolean
+  startedAt      DateTime        @default(now()) @db.Timestamptz(6)
+  finishedAt     DateTime?       @db.Timestamptz(6)
+  candidateCount Int             @default(0)
+  deletedCount   Int             @default(0)
+  skippedCount   Int             @default(0)
+  freedBytes     BigInt?
+  error          String?
+  details        Json?
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  actorId    String?  @db.Uuid
+  actorEmail String?
+  action     String
+  entityType String
+  entityId   String?
+  ipAddress  String?  @db.Inet
+  userAgent  String?
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  actor User? @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([entityType, entityId, createdAt(sort: Desc)])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+}
+
+model SystemSetting {
+  key         String      @id
+  value       String?
+  type        SettingType
+  category    String
+  description String?
+  isSecret    Boolean     @default(false)
+  updatedById String?     @db.Uuid
+  updatedAt   DateTime    @updatedAt @db.Timestamptz(6)
+
+  updatedBy User? @relation("SystemSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+}
+
+enum SmtpSecurity {
+  NONE
+  STARTTLS
+  TLS
+}
+
+/// Single-row table (id is always 1). Passwords are AES-256-GCM encrypted
+/// and never returned by any API.
+model SmtpSettings {
+  id          Int          @id @default(1)
+  enabled     Boolean      @default(false)
+  host        String       @default("")
+  port        Int          @default(587)
+  security    SmtpSecurity @default(STARTTLS)
+  username    String?
+  passwordEnc String?
+  fromAddress String       @default("")
+  replyTo     String?
+  updatedById String?      @db.Uuid
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(6)
+}
+
+enum BrandAssetKind {
+  LOGO
+}
+
+model BrandAsset {
+  kind        BrandAssetKind @id
+  storageKey  String
+  mime        String
+  width       Int
+  height      Int
+  sha256      String
+  updatedById String?        @db.Uuid
+  updatedAt   DateTime       @updatedAt @db.Timestamptz(6)
+}
+
+model GroupRole {
+  groupId     String   @db.Uuid
+  roleId      String   @db.Uuid
+  grantedById String?  @db.Uuid
+  grantedAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  role  Role  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, roleId])
+  @@index([roleId])
+}

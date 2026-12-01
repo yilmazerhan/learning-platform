@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1 tamamlandı. F2 sürüyor.
+**Durum:** F1 ve F2 tamamlandı. F3 sürüyor.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -27,13 +27,13 @@ geçildiği, sertifikanın kime ne zaman verildiği kanıtlanabilir olmalı.
 
 ### Kullanıcı rolleri
 
-| Rol               | Kaynak   | Ne yapar                                                                                                  |
-| ----------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| Katılımcı         | Doküman  | Kursları izler, bölüm sonu sınavlarına girer, sertifikasını indirir.                                     |
-| Eğitmen           | Doküman  | Kurs, bölüm, video ve sınav oluşturur. Yalnızca kendi kurslarını düzenler ve kendi kurslarının raporlarını görür. |
-| Admin             | Doküman  | Kullanıcı, grup, rol ve yetki yönetimi, AD/LDAP senkronizasyonu, eğitim ataması, tüm kurslar ve raporlar, sistem ayarları. |
-| Yönetici          | Öneri    | Ekibinin eğitim durumunu görür, hatırlatma gönderir (F20).                                                |
-| Eğitim Yöneticisi | Öneri    | Kursları yayına onaylar, kurala göre otomatik atamaları yönetir, kurum geneli raporları alır (F7, F19).   |
+| Rol               | Kaynak  | Ne yapar                                                                                                                   |
+| ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Katılımcı         | Doküman | Kursları izler, bölüm sonu sınavlarına girer, sertifikasını indirir.                                                       |
+| Eğitmen           | Doküman | Kurs, bölüm, video ve sınav oluşturur. Yalnızca kendi kurslarını düzenler ve kendi kurslarının raporlarını görür.          |
+| Admin             | Doküman | Kullanıcı, grup, rol ve yetki yönetimi, AD/LDAP senkronizasyonu, eğitim ataması, tüm kurslar ve raporlar, sistem ayarları. |
+| Yönetici          | Öneri   | Ekibinin eğitim durumunu görür, hatırlatma gönderir (F20).                                                                 |
+| Eğitim Yöneticisi | Öneri   | Kursları yayına onaylar, kurala göre otomatik atamaları yönetir, kurum geneli raporları alır (F7, F19).                    |
 
 Roller veridir. Bir rol, ekran bazında görüntüleme, düzenleme ve silme
 izinlerinden oluşan bir kümedir ve yönetim ekranındaki matristen düzenlenir.
@@ -94,24 +94,24 @@ iki ürünün sürüm döngülerini birbirine bağlar. Bedeli şu: bir güvenlik
 düzeltmesi iki depoya ayrı ayrı uygulanmalı. Bunu yönetmek için devralınan her
 modülün kaynak commit'i (`54221fb`) `ARCHITECTURE.md`'de kayıt altına alınır.
 
-| Eski modül / klasör                                  | Bu projede                                                                                                         |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `auth` (yerel giriş, SAML, oturum, kilitleme)        | Aynen devralınır. Üçüncü giriş yöntemi olarak LDAP bind F3'te eklenir.                                                        |
-| `authorization` (Role, Permission, RolePermission)   | Devralınır. Model dokümanın ekran × işlem matrisini zaten karşılıyor: izin anahtarları `course.view`, `course.edit`, `course.delete` biçiminde, kategori alanı ekranı temsil ediyor. Eklenecekler: matrisi yönetimden düzenleyen ekran (F2) ve rolün gruba da verilebilmesi (F3). |
-| `audit`                                              | Devralınır. Uygulamanın veritabanı rolü bu tabloda güncelleme ve silme yapamıyor. Dokümanın "manipülasyona kapalı" şartı için F14'te hash zinciri eklenir. |
-| `email` (outbox + SMTP)                              | Devralınır; yeni şablonlar eklenir. SMTP ayarları ortam değişkenlerinden veritabanına taşınır ve ayarlar sayfasından düzenlenir (F2). |
-| `notifications`                                      | Aynen devralınır.                                                                                                  |
-| `src/jobs` (PostgreSQL kuyruğu, zamanlayıcı, worker) | Devralınır; video işleri için ayrı, eşzamanlılığı sınırlı bir `media` kuyruğu eklenir.                            |
-| `attachments` (FileStorage, yükleme hattı, ffprobe)  | Devralınır; büyük video için parçalı ve devam ettirilebilir yükleme eklenir (F5).                                  |
-| `administration`                                     | Kullanıcı, rol, grup, departman, ayarlar, e-posta, işler ve denetim ekranları devralınır. `Group` ve `UserGroup` modelleri, dizinden gelen gruplar için kaynak ve kalıcı kimlik alanlarıyla genişletilir (F3).                          |
-| `retention`                                          | Çerçeve devralınır, politikalar yeniden tanımlanır (F13).                                                          |
-| `reports`                                            | CSV dışa aktarma ve formül enjeksiyonu koruması devralınır; raporların kendisi yeni yazılır (F12).                 |
-| `certificates` (TLS sertifika yönetimi)              | Devralınır ve **`tls` olarak yeniden adlandırılır**. `certificates` adı kurs sertifikalarına ayrılır. Ayarlar sayfasının SSL sekmesi olur (F2). |
-| `src/server` (Zod yapılandırma, Pino logger), CSP    | Aynen devralınır.                                                                                                  |
-| `Dockerfile`, `docker-compose*`, `nginx/`, `systemd/`, `scripts/` | Devralınır ve uyarlanır (F17).                                                                        |
-| `approvals`                                          | Kod alınmaz. "Tek durum makinesi, ikinci kod yolu yok" kalıbı kurs yayın akışında (F7) ve sınav deneme kuralında (F10) kullanılır. |
-| `sla`, `digest`, `comments`                          | Kod alınmaz; kalıpları son tarih hatırlatmaları (F19) ve soru-cevap (F22) için örnek alınır.                       |
-| `posts`                                              | Alınmaz.                                                                                                           |
+| Eski modül / klasör                                               | Bu projede                                                                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth` (yerel giriş, SAML, oturum, kilitleme)                     | Aynen devralınır. Üçüncü giriş yöntemi olarak LDAP bind F3'te eklenir.                                                                                                                                                                                                            |
+| `authorization` (Role, Permission, RolePermission)                | Devralınır. Model dokümanın ekran × işlem matrisini zaten karşılıyor: izin anahtarları `course.view`, `course.edit`, `course.delete` biçiminde, kategori alanı ekranı temsil ediyor. Eklenecekler: matrisi yönetimden düzenleyen ekran (F2) ve rolün gruba da verilebilmesi (F3). |
+| `audit`                                                           | Devralınır. Uygulamanın veritabanı rolü bu tabloda güncelleme ve silme yapamıyor. Dokümanın "manipülasyona kapalı" şartı için F14'te hash zinciri eklenir.                                                                                                                        |
+| `email` (outbox + SMTP)                                           | Devralınır; yeni şablonlar eklenir. SMTP ayarları ortam değişkenlerinden veritabanına taşınır ve ayarlar sayfasından düzenlenir (F2).                                                                                                                                             |
+| `notifications`                                                   | Aynen devralınır.                                                                                                                                                                                                                                                                 |
+| `src/jobs` (PostgreSQL kuyruğu, zamanlayıcı, worker)              | Devralınır; video işleri için ayrı, eşzamanlılığı sınırlı bir `media` kuyruğu eklenir.                                                                                                                                                                                            |
+| `attachments` (FileStorage, yükleme hattı, ffprobe)               | Devralınır; büyük video için parçalı ve devam ettirilebilir yükleme eklenir (F5).                                                                                                                                                                                                 |
+| `administration`                                                  | Kullanıcı, rol, grup, departman, ayarlar, e-posta, işler ve denetim ekranları devralınır. `Group` ve `UserGroup` modelleri, dizinden gelen gruplar için kaynak ve kalıcı kimlik alanlarıyla genişletilir (F3).                                                                    |
+| `retention`                                                       | Çerçeve devralınır, politikalar yeniden tanımlanır (F13).                                                                                                                                                                                                                         |
+| `reports`                                                         | CSV dışa aktarma ve formül enjeksiyonu koruması devralınır; raporların kendisi yeni yazılır (F12).                                                                                                                                                                                |
+| `certificates` (TLS sertifika yönetimi)                           | Devralınır ve **`tls` olarak yeniden adlandırılır**. `certificates` adı kurs sertifikalarına ayrılır. Ayarlar sayfasının SSL sekmesi olur (F2).                                                                                                                                   |
+| `src/server` (Zod yapılandırma, Pino logger), CSP                 | Aynen devralınır.                                                                                                                                                                                                                                                                 |
+| `Dockerfile`, `docker-compose*`, `nginx/`, `systemd/`, `scripts/` | Devralınır ve uyarlanır (F17).                                                                                                                                                                                                                                                    |
+| `approvals`                                                       | Kod alınmaz. "Tek durum makinesi, ikinci kod yolu yok" kalıbı kurs yayın akışında (F7) ve sınav deneme kuralında (F10) kullanılır.                                                                                                                                                |
+| `sla`, `digest`, `comments`                                       | Kod alınmaz; kalıpları son tarih hatırlatmaları (F19) ve soru-cevap (F22) için örnek alınır.                                                                                                                                                                                      |
+| `posts`                                                           | Alınmaz.                                                                                                                                                                                                                                                                          |
 
 Mevcut projede olmayan ve sıfırdan yazılacak iki altyapı parçası var: AD/LDAP
 senkronizasyonu (F3) ve CI hattı (F2).
@@ -168,12 +168,12 @@ yalnızca gerekenler gelir. Sunucu türleri farklı şema kullandığı için
 öznitelik eşlemesi yapılandırılabilir; AD ve OpenLDAP için hazır varsayılanlar
 gelir:
 
-| Ne               | Active Directory                                                                 | Genel LDAP                                            |
-| ---------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Kalıcı kimlik    | `objectGUID`                                                                     | `entryUUID` ([RFC 4530](https://www.rfc-editor.org/rfc/rfc4530)) |
-| Kullanıcı adı    | `sAMAccountName` veya `userPrincipalName`                                        | `uid`                                                 |
-| Grup üyeliği     | `member`; iç içe gruplar `LDAP_MATCHING_RULE_IN_CHAIN` ile tek sorguda çözülür    | `member`, `uniqueMember` veya `memberUid`; yalnızca doğrudan üyelik |
-| Devre dışı hesap | Varsayılan kullanıcı filtresi `userAccountControl` bitiyle devre dışı hesapları dışarıda bırakır | Kullanıcı filtresiyle tanımlanır          |
+| Ne               | Active Directory                                                                                 | Genel LDAP                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Kalıcı kimlik    | `objectGUID`                                                                                     | `entryUUID` ([RFC 4530](https://www.rfc-editor.org/rfc/rfc4530))    |
+| Kullanıcı adı    | `sAMAccountName` veya `userPrincipalName`                                                        | `uid`                                                               |
+| Grup üyeliği     | `member`; iç içe gruplar `LDAP_MATCHING_RULE_IN_CHAIN` ile tek sorguda çözülür                   | `member`, `uniqueMember` veya `memberUid`; yalnızca doğrudan üyelik |
+| Devre dışı hesap | Varsayılan kullanıcı filtresi `userAccountControl` bitiyle devre dışı hesapları dışarıda bırakır | Kullanıcı filtresiyle tanımlanır                                    |
 
 AD'deki iki eşleşme kuralı Microsoft'un
 [arama filtresi sözdizimi](https://learn.microsoft.com/en-us/windows/win32/adsi/search-filter-syntax)
@@ -202,15 +202,15 @@ yerine rol üzerinden gitme kararı §5.4/A15'te.
 
 **Yeni modüller.**
 
-| Modül          | Sorumluluk                                                                     |
-| -------------- | ------------------------------------------------------------------------------ |
-| `directory`    | AD/LDAP senkronizasyonu, kullanıcı ve grup içe aktarma, departman, yönetici    |
-| `catalog`      | Kategori, kurs, kurs sürümü, bölüm, ders                                       |
-| `media`        | Video dönüştürme (HLS), oturumla yetkilendirilen oynatma listesi ve bölütler   |
-| `enrollments`  | Kurs kaydı, eğitim ataması, son tarih ve hatırlatmalar                         |
-| `progress`     | İzleme aralıkları, izleme oturumları, video ve kurs tamamlama hesabı           |
-| `assessments`  | Bölüm sınavı, soru, deneme, deneme kuralı durum makinesi                       |
-| `certificates` | Sertifika PDF'i, QR kodu, doğrulama, iptal                                     |
+| Modül          | Sorumluluk                                                                   |
+| -------------- | ---------------------------------------------------------------------------- |
+| `directory`    | AD/LDAP senkronizasyonu, kullanıcı ve grup içe aktarma, departman, yönetici  |
+| `catalog`      | Kategori, kurs, kurs sürümü, bölüm, ders                                     |
+| `media`        | Video dönüştürme (HLS), oturumla yetkilendirilen oynatma listesi ve bölütler |
+| `enrollments`  | Kurs kaydı, eğitim ataması, son tarih ve hatırlatmalar                       |
+| `progress`     | İzleme aralıkları, izleme oturumları, video ve kurs tamamlama hesabı         |
+| `assessments`  | Bölüm sınavı, soru, deneme, deneme kuralı durum makinesi                     |
+| `certificates` | Sertifika PDF'i, QR kodu, doğrulama, iptal                                   |
 
 Önerilen eklemeler onaylanırsa `discussions` (F22) ve `paths` (F21) modülleri
 gelir. Eğitim ataması ayrı bir modül değil; `enrollments` içinde
@@ -317,18 +317,18 @@ izlenir.
 
 ### 5.1 Udemy'deki temel işlevlerin karşılığı
 
-| Udemy'de                                     | Bu platformda                                                         | Faz      |
-| -------------------------------------------- | --------------------------------------------------------------------- | -------- |
-| Kurs kataloğu, kategoriler, arama, filtreler | Aynı; görünürlük departman/grup bazında kısıtlanabilir                | F8       |
-| Kurs tanıtım sayfası                         | Ne öğreneceksiniz, müfredat, süre, eğitmen                            | F8       |
-| Bölüm/ders yapısı                            | Bölümde sıralı videolar ve bölüm sonu sınavı                          | F4       |
-| Video oynatıcı                               | Kalite seçimi, hız, altyazı, klavye kısayolları, kaldığı yerden devam | F6       |
-| İlerleme ve "öğrenmeye devam et"             | Aynı, sunucuda hesaplanır                                             | F9       |
-| Sınavlar                                     | Bölüm sonu sınavı, geçme yüzdesi, deneme hakkı, yeniden izleme kuralı | F10      |
-| Tamamlama sertifikası                        | PDF, benzersiz numara, QR kodu, doğrulama sayfası                     | F11      |
-| Eğitmen paneli                               | Kurs oluşturucu, kendi kurslarının raporları                          | F4, F12  |
-| Soru-cevap, duyurular, notlar, puanlar       | Öneri                                                                 | F22      |
-| Ödevler                                      | Öneri                                                                 | F27      |
+| Udemy'de                                     | Bu platformda                                                         | Faz     |
+| -------------------------------------------- | --------------------------------------------------------------------- | ------- |
+| Kurs kataloğu, kategoriler, arama, filtreler | Aynı; görünürlük departman/grup bazında kısıtlanabilir                | F8      |
+| Kurs tanıtım sayfası                         | Ne öğreneceksiniz, müfredat, süre, eğitmen                            | F8      |
+| Bölüm/ders yapısı                            | Bölümde sıralı videolar ve bölüm sonu sınavı                          | F4      |
+| Video oynatıcı                               | Kalite seçimi, hız, altyazı, klavye kısayolları, kaldığı yerden devam | F6      |
+| İlerleme ve "öğrenmeye devam et"             | Aynı, sunucuda hesaplanır                                             | F9      |
+| Sınavlar                                     | Bölüm sonu sınavı, geçme yüzdesi, deneme hakkı, yeniden izleme kuralı | F10     |
+| Tamamlama sertifikası                        | PDF, benzersiz numara, QR kodu, doğrulama sayfası                     | F11     |
+| Eğitmen paneli                               | Kurs oluşturucu, kendi kurslarının raporları                          | F4, F12 |
+| Soru-cevap, duyurular, notlar, puanlar       | Öneri                                                                 | F22     |
+| Ödevler                                      | Öneri                                                                 | F27     |
 
 ### 5.2 Kurum içi kullanım için önerdiğim eklemeler
 
@@ -337,25 +337,25 @@ düşündüğüm maddeler. "MVP'ye aldım" diye işaretlenenler ya bir doküman
 isteğinin uygulama biçimi ya da mimari bir gereklilik; diğerleri ürün sahibinin
 onayını bekliyor.
 
-| #  | Ekleme                                    | Neden                                                                                                                                                                                                                       | Önerim             | Faz |
-| -- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --- |
-| 1  | Kurs sürümleri                            | Kurs yayındayken düzenlenirse, devam eden sınav denemeleri ve verilmiş sertifikalar hangi içeriğe dayandığını kaybeder.                                                                                                    | MVP'ye aldım       | F7  |
-| 2  | Denetim kaydında hash zinciri             | Dokümanın "dışarıdan manipülasyona kapalı log" isteğinin uygulaması. Veritabanı yöneticisi bir satırı değiştirse bile zincir kırılır ve tespit edilir.                                                                      | MVP'ye aldım       | F14 |
-| 3  | Oturumla yetkilendirilen video ve filigran | Dokümanın "view-only, token doğrulama" isteğinin on-prem karşılığı.                                                                                                                                                         | MVP'ye aldım       | F6  |
-| 4  | KVKK araçları                             | Aydınlatma metni onayı, saklama süreleri, anonimleştirme, kişinin kendi verisini dışa aktarması ([6698 sayılı Kanun](https://www.mevzuat.gov.tr/mevzuatmetin/1.5.6698.pdf), md. 7, 10, 11). Dokümanın KVKK maddesinin uygulaması. | MVP'ye aldım | F13 |
-| 5  | Erişilebilirlik                           | WCAG 2.2 AA hedefi ([W3C](https://www.w3.org/TR/WCAG22/)), WebVTT altyazı ([W3C](https://www.w3.org/TR/webvtt1/)), klavyeyle tam kullanılabilen oynatıcı.                                                                 | MVP'ye aldım       | F6, F18 |
-| 6  | Kurala göre atama, yöneticiye bildirim    | Atama, son tarih ve hatırlatma artık MVP'de (F8). Bunun üstüne: gecikmede yöneticiye bildirim; gruba, departmana veya yeni işe girenlere kuralla otomatik atama (gruba sonradan katılan da atanır).                       | Pilota al          | F19 |
-| 7  | Periyodik yenileme                        | Bilgi güvenliği, KVKK ve İSG eğitimleri aralıklarla tekrarlanır. İSG eğitimini sağlamak 6331 sayılı Kanun'un 17. maddesiyle işverenin yükümlülüğü ([ÇSGB](https://csgb.gov.tr/Media/fldk2co0/6331_isgkanunu_tr.pdf)).    | Pilota al          | F19 |
-| 8  | Kurs yayın onayı                          | Şirket adına yayımlanan içerik bir kontrolden geçer: eğitmen gönderir, eğitim yöneticisi onaylar veya düzeltme ister.                                                                                                      | Pilota al          | F7  |
-| 9  | Yönetici ve eğitmen panoları              | Yönetici ekibinin eksik eğitimlerini, eğitmen kendi kursunda takılan katılımcıları (ör. yeniden izleme döngüsünde kalanları) görür.                                                                                        | Pilota al          | F20 |
-| 10 | Öğrenme yolları                           | İşe başlama gibi sıralı kurs setleri, ön koşullar.                                                                                                                                                                          | Pilot sonrası      | F21 |
-| 11 | Soru-cevap, duyurular, notlar, puanlar    | Udemy deneyiminin etkileşim tarafı.                                                                                                                                                                                         | Pilot sonrası      | F22 |
-| 12 | SCORM 1.2 / 2004                          | Dışarıdan satın alınan hazır eğitimler çoğunlukla SCORM paketi olarak gelir. Çalışma zamanı: [scorm-again](https://github.com/jcputney/scorm-again) (MIT).                                                                | Soru (§10)         | F24 |
-| 13 | Sınıf içi eğitimler                       | Kontenjan, bekleme listesi, `.ics` davet, yoklama.                                                                                                                                                                          | Pilot sonrası      | F25 |
-| 14 | Eğitim pasaportu                          | Platform dışı eğitimlerin belgeyle kaydı; çalışan başına yıllık eğitim saati.                                                                                                                                               | Pilot sonrası      | F26 |
-| 15 | Ödevler                                   | Dosya teslimi ve eğitmen puanlaması.                                                                                                                                                                                        | Pilot sonrası      | F27 |
-| 16 | Eğitim değerlendirme anketleri            | Kurs sonu memnuniyet anketi, ön test/son test. Kirkpatrick modelinin ilk iki seviyesi ([Training Industry](https://trainingindustry.com/wiki/evaluation/the-kirkpatrick-model/)).                                        | Pilot sonrası      | F28 |
-| 17 | Yetkinlik matrisi ve rozetler             | Kurs ↔ yetkinlik, pozisyon ↔ gerekli yetkinlik eşlemesi ve açık raporu. Liderlik tablosu varsayılan olarak kapalı.                                                                                                         | Pilot sonrası      | F29 |
+| #   | Ekleme                                     | Neden                                                                                                                                                                                                                             | Önerim        | Faz     |
+| --- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------- |
+| 1   | Kurs sürümleri                             | Kurs yayındayken düzenlenirse, devam eden sınav denemeleri ve verilmiş sertifikalar hangi içeriğe dayandığını kaybeder.                                                                                                           | MVP'ye aldım  | F7      |
+| 2   | Denetim kaydında hash zinciri              | Dokümanın "dışarıdan manipülasyona kapalı log" isteğinin uygulaması. Veritabanı yöneticisi bir satırı değiştirse bile zincir kırılır ve tespit edilir.                                                                            | MVP'ye aldım  | F14     |
+| 3   | Oturumla yetkilendirilen video ve filigran | Dokümanın "view-only, token doğrulama" isteğinin on-prem karşılığı.                                                                                                                                                               | MVP'ye aldım  | F6      |
+| 4   | KVKK araçları                              | Aydınlatma metni onayı, saklama süreleri, anonimleştirme, kişinin kendi verisini dışa aktarması ([6698 sayılı Kanun](https://www.mevzuat.gov.tr/mevzuatmetin/1.5.6698.pdf), md. 7, 10, 11). Dokümanın KVKK maddesinin uygulaması. | MVP'ye aldım  | F13     |
+| 5   | Erişilebilirlik                            | WCAG 2.2 AA hedefi ([W3C](https://www.w3.org/TR/WCAG22/)), WebVTT altyazı ([W3C](https://www.w3.org/TR/webvtt1/)), klavyeyle tam kullanılabilen oynatıcı.                                                                         | MVP'ye aldım  | F6, F18 |
+| 6   | Kurala göre atama, yöneticiye bildirim     | Atama, son tarih ve hatırlatma artık MVP'de (F8). Bunun üstüne: gecikmede yöneticiye bildirim; gruba, departmana veya yeni işe girenlere kuralla otomatik atama (gruba sonradan katılan da atanır).                               | Pilota al     | F19     |
+| 7   | Periyodik yenileme                         | Bilgi güvenliği, KVKK ve İSG eğitimleri aralıklarla tekrarlanır. İSG eğitimini sağlamak 6331 sayılı Kanun'un 17. maddesiyle işverenin yükümlülüğü ([ÇSGB](https://csgb.gov.tr/Media/fldk2co0/6331_isgkanunu_tr.pdf)).             | Pilota al     | F19     |
+| 8   | Kurs yayın onayı                           | Şirket adına yayımlanan içerik bir kontrolden geçer: eğitmen gönderir, eğitim yöneticisi onaylar veya düzeltme ister.                                                                                                             | Pilota al     | F7      |
+| 9   | Yönetici ve eğitmen panoları               | Yönetici ekibinin eksik eğitimlerini, eğitmen kendi kursunda takılan katılımcıları (ör. yeniden izleme döngüsünde kalanları) görür.                                                                                               | Pilota al     | F20     |
+| 10  | Öğrenme yolları                            | İşe başlama gibi sıralı kurs setleri, ön koşullar.                                                                                                                                                                                | Pilot sonrası | F21     |
+| 11  | Soru-cevap, duyurular, notlar, puanlar     | Udemy deneyiminin etkileşim tarafı.                                                                                                                                                                                               | Pilot sonrası | F22     |
+| 12  | SCORM 1.2 / 2004                           | Dışarıdan satın alınan hazır eğitimler çoğunlukla SCORM paketi olarak gelir. Çalışma zamanı: [scorm-again](https://github.com/jcputney/scorm-again) (MIT).                                                                        | Soru (§10)    | F24     |
+| 13  | Sınıf içi eğitimler                        | Kontenjan, bekleme listesi, `.ics` davet, yoklama.                                                                                                                                                                                | Pilot sonrası | F25     |
+| 14  | Eğitim pasaportu                           | Platform dışı eğitimlerin belgeyle kaydı; çalışan başına yıllık eğitim saati.                                                                                                                                                     | Pilot sonrası | F26     |
+| 15  | Ödevler                                    | Dosya teslimi ve eğitmen puanlaması.                                                                                                                                                                                              | Pilot sonrası | F27     |
+| 16  | Eğitim değerlendirme anketleri             | Kurs sonu memnuniyet anketi, ön test/son test. Kirkpatrick modelinin ilk iki seviyesi ([Training Industry](https://trainingindustry.com/wiki/evaluation/the-kirkpatrick-model/)).                                                 | Pilot sonrası | F28     |
+| 17  | Yetkinlik matrisi ve rozetler              | Kurs ↔ yetkinlik, pozisyon ↔ gerekli yetkinlik eşlemesi ve açık raporu. Liderlik tablosu varsayılan olarak kapalı.                                                                                                                | Pilot sonrası | F29     |
 
 ### 5.3 İstek dokümanındaki maddeler
 
@@ -363,63 +363,63 @@ Her satır dokümandaki bir isteği ve plandaki karşılığını gösterir. "TC
 numaraları dokümandaki test senaryolarıdır; her biri ilgili fazda otomatik
 bir teste dönüşür.
 
-| #   | İstek (doküman)                                                                           | Plandaki karşılığı                                                                           | Faz           |
-| --- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------- |
-| D1  | Türkçe arayüz                                                                             | Arayüz tek dilli, Türkçe                                                                     | Tümü          |
-| D2  | Admin manuel kullanıcı ekler ve siler                                                     | Yerel hesap oluşturma; silme yerine pasifleştirme (A9)                                       | F3            |
-| D3  | AD/LDAP ile periyodik ve talep üzerine kullanıcı/grup senkronizasyonu                     | Zamanlanmış + talep üzerine senkronizasyon, kuru çalıştırma önizlemesi (TC2)                | F3            |
-| D4  | AD grupları rollere otomatik eşlenir                                                      | Dizinden alınan gruba rol verilir; üyeler rolü gruptan alır (Ü8)                             | F3            |
-| D5  | LDAP bağlantısında LDAPS ve imzalama                                                      | LDAPS (636) veya StartTLS; DC'deki imzalama ve kanal bağlama ayarlarıyla kabul testi         | F3            |
-| D6  | AD kullanıcılarının parolası LMS'te saklanmaz                                             | Entra ID SAML ve LDAP bind; ikisinde de parola saklanmaz (A6)                                | F2, F3        |
-| D7  | Ekran bazında görüntüle / düzenle / sil yetkileri; rol-izin matrisi                       | Devralınan RBAC + matris düzenleme ekranı; rol kullanıcıya veya gruba verilir                | F2            |
-| D8  | Yetki kontrolü hem arayüzde hem API'de (TC3, TC9)                                         | Menü yetkiye göre şekillenir; asıl kontrol her istekte sunucuda                             | F2, F14       |
-| D9  | Eğitmen yalnızca kendi kurslarını düzenler, kendi kurslarının raporlarını görür           | Kaynak bazlı yetki kuralı                                                                    | F4, F12       |
-| D10 | Kurs: başlık, açıklama, tarih, eğitmen, geçme yüzdesi; düzenlenir, gerekirse silinir (TC4) | Kurs modeli; kaydı olan kurs silinmez, arşivlenir                                           | F4            |
-| D11 | Bölümler sıralanır, eklenip çıkarılır                                                     | Kurs oluşturucu                                                                              | F4            |
-| D12 | Bölümde bir veya birden fazla video; başlık, açıklama, süre                               | Video dersi; süre `ffprobe`'dan otomatik                                                     | F4, F5        |
-| D13 | Video LMS sunucusunda (HLS/DASH) veya OneDrive/SharePoint'te                              | Yalnızca LMS sunucusuna yükleme → HLS. SharePoint yok (A7)                                   | F5            |
-| D14 | Yalnızca izleme; indirme ve paylaşımı önleme, token doğrulama                             | Her bölüt isteği oturumla yetkilendirilir, indirme düğmesi yok, filigran                     | F6            |
-| D15 | İleri atlatma sınırlı; izleme süresi ve oranıyla hile kontrolü                            | İleri sarma varsayılan kapalı; sunucuda aralık birleştirme ve gerçek süre kontrolü           | F6, F9        |
-| D16 | Bölümdeki tüm videolar %100 izlenmeden sınav açılmaz (TC5)                                | Durum makinesi: KİLİTLİ → AÇIK                                                               | F9, F10       |
-| D17 | Bölüm sonu sınavı; çoktan seçmeli; soru, şıklar, doğru cevap                              | Tek seçim, çoklu seçim, doğru/yanlış                                                         | F10           |
-| D18 | Sınav geçme yüzdesini eğitmen ayarlar (ör. %80)                                           | Kurs düzeyinde varsayılan, sınav bazında değer (A13)                                        | F10           |
-| D19 | Deneme hakkı varsayılan 3 (1 + 2), yönetici değiştirebilir                                | Sistem varsayılanı ve sınav bazında değer; değiştirme yetkisi Admin'de                      | F10           |
-| D20 | Hak bitince bölüm videoları yeniden izlenir, hak sıfırlanır (TC6)                         | Durum makinesi: YENİDEN_İZLEME (A1)                                                          | F10           |
-| D21 | Puan hesaplanıp kaydedilir                                                                | Puan sunucuda hesaplanır; istemciden gelen puan kabul edilmez (A8)                           | F10           |
-| D22 | Tüm bölüm sınavları geçilince otomatik PDF sertifika (TC7)                                | Worker'da üretim                                                                             | F11           |
-| D23 | Sertifikada ad, eğitim adı, tarih, benzersiz numara; isteğe bağlı QR / doğrulama          | QR kodu ve iç ağ doğrulama sayfası dâhil                                                     | F11           |
-| D24 | Katılımcı sertifikasını indirir; Admin/Eğitmen kullanıcıların sertifikalarını görür       | İndirme yalnızca sahibine; görüntüleme Admin'e (tümü) ve Eğitmen'e (kendi kursları)          | F11           |
-| D25 | Hangi video ne zaman izlendi, sınav denemeleri, puanlar, tekrarlar, sertifika tarihi (TC8) | İzleme oturumları ve deneme kayıtları; kullanıcı ilerleme raporu                             | F9, F10, F12  |
-| D26 | Raporlar CSV ve JSON olarak dışa aktarılır; grafikler                                     | İkisi de; formül enjeksiyonu korumalı CSV                                                    | F12           |
-| D27 | Kritik işlemler, başarısız girişler ve güvenlik olayları denetim kaydında                 | Devralınan denetim kaydı + güvenlik olayları                                                 | F2, F14       |
-| D28 | Loglar manipülasyona kapalı; parola ve token loglanmaz                                    | Yalnızca eklemeye açık tablo + hash zinciri; maskeleme                                       | F14           |
-| D29 | Loglar SIEM'e aktarılabilir                                                               | JSON log, journald/syslog yönlendirme belgesi                                                | F17           |
-| D30 | Tüm trafik TLS; veritabanı bağlantısı şifreli                                             | Nginx TLS, PostgreSQL TLS, LDAPS, SMTP STARTTLS                                              | F17           |
-| D31 | Önemli kişisel veri alanları AES-256 ile korunur                                          | Sırlar AES-256-GCM; kişisel alanların kapsamı A11'de                                         | F2, F13       |
-| D32 | Güçlü parola politikası, süreli yenileme                                                  | Devralınan parola politikası; süreli yenileme A10'da                                         | F14           |
-| D33 | En az ayrıcalık; tahmin edilemez kimlikler                                                | Varsayılan rol en dar yetkili; birincil anahtarlar UUID                                      | F2            |
-| D34 | SSO güvenliği: callback kontrolü, CSRF koruması, token ömrü                               | Devralınan SAML: RelayState doğrulama, tekrar oynatma koruması, oturum süresi                | F2            |
-| D35 | Şifreli ve düzenli yedekler                                                               | Veritabanı ve video yedekleri şifreli                                                        | F16           |
-| D36 | Oran sınırlama; WAF, güvenlik duvarı, IDS/IPS                                             | Uygulamada oran sınırlama; altyapı önlemleri için kurulum belgesinde öneri                   | F14, F17      |
-| D37 | KVKK: silmede kişisel veri silinir veya anonimleştirilir (TC9)                            | Saklama süresi sonunda anonimleştirme                                                        | F13           |
-| D38 | Geliştirme, test, üretim ortamları ayrı; CI/CD                                            | Ortam bazlı yapılandırma; GitHub Actions ile CI                                              | F2, F17       |
-| D39 | Eşzamanlı kullanıcı yükünde kararlılık (TC10)                                             | Yük testi ve boyutlandırma                                                                   | F15           |
+| #   | İstek (doküman)                                                                            | Plandaki karşılığı                                                                   | Faz          |
+| --- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------ |
+| D1  | Türkçe arayüz                                                                              | Arayüz tek dilli, Türkçe                                                             | Tümü         |
+| D2  | Admin manuel kullanıcı ekler ve siler                                                      | Yerel hesap oluşturma; silme yerine pasifleştirme (A9)                               | F3           |
+| D3  | AD/LDAP ile periyodik ve talep üzerine kullanıcı/grup senkronizasyonu                      | Zamanlanmış + talep üzerine senkronizasyon, kuru çalıştırma önizlemesi (TC2)         | F3           |
+| D4  | AD grupları rollere otomatik eşlenir                                                       | Dizinden alınan gruba rol verilir; üyeler rolü gruptan alır (Ü8)                     | F3           |
+| D5  | LDAP bağlantısında LDAPS ve imzalama                                                       | LDAPS (636) veya StartTLS; DC'deki imzalama ve kanal bağlama ayarlarıyla kabul testi | F3           |
+| D6  | AD kullanıcılarının parolası LMS'te saklanmaz                                              | Entra ID SAML ve LDAP bind; ikisinde de parola saklanmaz (A6)                        | F2, F3       |
+| D7  | Ekran bazında görüntüle / düzenle / sil yetkileri; rol-izin matrisi                        | Devralınan RBAC + matris düzenleme ekranı; rol kullanıcıya veya gruba verilir        | F2           |
+| D8  | Yetki kontrolü hem arayüzde hem API'de (TC3, TC9)                                          | Menü yetkiye göre şekillenir; asıl kontrol her istekte sunucuda                      | F2, F14      |
+| D9  | Eğitmen yalnızca kendi kurslarını düzenler, kendi kurslarının raporlarını görür            | Kaynak bazlı yetki kuralı                                                            | F4, F12      |
+| D10 | Kurs: başlık, açıklama, tarih, eğitmen, geçme yüzdesi; düzenlenir, gerekirse silinir (TC4) | Kurs modeli; kaydı olan kurs silinmez, arşivlenir                                    | F4           |
+| D11 | Bölümler sıralanır, eklenip çıkarılır                                                      | Kurs oluşturucu                                                                      | F4           |
+| D12 | Bölümde bir veya birden fazla video; başlık, açıklama, süre                                | Video dersi; süre `ffprobe`'dan otomatik                                             | F4, F5       |
+| D13 | Video LMS sunucusunda (HLS/DASH) veya OneDrive/SharePoint'te                               | Yalnızca LMS sunucusuna yükleme → HLS. SharePoint yok (A7)                           | F5           |
+| D14 | Yalnızca izleme; indirme ve paylaşımı önleme, token doğrulama                              | Her bölüt isteği oturumla yetkilendirilir, indirme düğmesi yok, filigran             | F6           |
+| D15 | İleri atlatma sınırlı; izleme süresi ve oranıyla hile kontrolü                             | İleri sarma varsayılan kapalı; sunucuda aralık birleştirme ve gerçek süre kontrolü   | F6, F9       |
+| D16 | Bölümdeki tüm videolar %100 izlenmeden sınav açılmaz (TC5)                                 | Durum makinesi: KİLİTLİ → AÇIK                                                       | F9, F10      |
+| D17 | Bölüm sonu sınavı; çoktan seçmeli; soru, şıklar, doğru cevap                               | Tek seçim, çoklu seçim, doğru/yanlış                                                 | F10          |
+| D18 | Sınav geçme yüzdesini eğitmen ayarlar (ör. %80)                                            | Kurs düzeyinde varsayılan, sınav bazında değer (A13)                                 | F10          |
+| D19 | Deneme hakkı varsayılan 3 (1 + 2), yönetici değiştirebilir                                 | Sistem varsayılanı ve sınav bazında değer; değiştirme yetkisi Admin'de               | F10          |
+| D20 | Hak bitince bölüm videoları yeniden izlenir, hak sıfırlanır (TC6)                          | Durum makinesi: YENİDEN_İZLEME (A1)                                                  | F10          |
+| D21 | Puan hesaplanıp kaydedilir                                                                 | Puan sunucuda hesaplanır; istemciden gelen puan kabul edilmez (A8)                   | F10          |
+| D22 | Tüm bölüm sınavları geçilince otomatik PDF sertifika (TC7)                                 | Worker'da üretim                                                                     | F11          |
+| D23 | Sertifikada ad, eğitim adı, tarih, benzersiz numara; isteğe bağlı QR / doğrulama           | QR kodu ve iç ağ doğrulama sayfası dâhil                                             | F11          |
+| D24 | Katılımcı sertifikasını indirir; Admin/Eğitmen kullanıcıların sertifikalarını görür        | İndirme yalnızca sahibine; görüntüleme Admin'e (tümü) ve Eğitmen'e (kendi kursları)  | F11          |
+| D25 | Hangi video ne zaman izlendi, sınav denemeleri, puanlar, tekrarlar, sertifika tarihi (TC8) | İzleme oturumları ve deneme kayıtları; kullanıcı ilerleme raporu                     | F9, F10, F12 |
+| D26 | Raporlar CSV ve JSON olarak dışa aktarılır; grafikler                                      | İkisi de; formül enjeksiyonu korumalı CSV                                            | F12          |
+| D27 | Kritik işlemler, başarısız girişler ve güvenlik olayları denetim kaydında                  | Devralınan denetim kaydı + güvenlik olayları                                         | F2, F14      |
+| D28 | Loglar manipülasyona kapalı; parola ve token loglanmaz                                     | Yalnızca eklemeye açık tablo + hash zinciri; maskeleme                               | F14          |
+| D29 | Loglar SIEM'e aktarılabilir                                                                | JSON log, journald/syslog yönlendirme belgesi                                        | F17          |
+| D30 | Tüm trafik TLS; veritabanı bağlantısı şifreli                                              | Nginx TLS, PostgreSQL TLS, LDAPS, SMTP STARTTLS                                      | F17          |
+| D31 | Önemli kişisel veri alanları AES-256 ile korunur                                           | Sırlar AES-256-GCM; kişisel alanların kapsamı A11'de                                 | F2, F13      |
+| D32 | Güçlü parola politikası, süreli yenileme                                                   | Devralınan parola politikası; süreli yenileme A10'da                                 | F14          |
+| D33 | En az ayrıcalık; tahmin edilemez kimlikler                                                 | Varsayılan rol en dar yetkili; birincil anahtarlar UUID                              | F2           |
+| D34 | SSO güvenliği: callback kontrolü, CSRF koruması, token ömrü                                | Devralınan SAML: RelayState doğrulama, tekrar oynatma koruması, oturum süresi        | F2           |
+| D35 | Şifreli ve düzenli yedekler                                                                | Veritabanı ve video yedekleri şifreli                                                | F16          |
+| D36 | Oran sınırlama; WAF, güvenlik duvarı, IDS/IPS                                              | Uygulamada oran sınırlama; altyapı önlemleri için kurulum belgesinde öneri           | F14, F17     |
+| D37 | KVKK: silmede kişisel veri silinir veya anonimleştirilir (TC9)                             | Saklama süresi sonunda anonimleştirme                                                | F13          |
+| D38 | Geliştirme, test, üretim ortamları ayrı; CI/CD                                             | Ortam bazlı yapılandırma; GitHub Actions ile CI                                      | F2, F17      |
+| D39 | Eşzamanlı kullanıcı yükünde kararlılık (TC10)                                              | Yük testi ve boyutlandırma                                                           | F15          |
 
 #### Ürün sahibinin sonradan verdiği kararlar
 
-| #  | Karar (1 Aralık 2026)                                                     | Plana etkisi                                                                                                         | Faz          |
-| -- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------ |
-| Ü1 | Yeniden izleme 3 başarısızlıktan sonra                                    | A1 kapandı                                                                                                           | F10          |
-| Ü2 | Giriş yöntemleri: Entra ID SAML, LDAP bind ve yerel hesap; üçü de olmalı  | A6 kapandı; LDAP bind MVP'ye girdi                                                                                   | F3           |
-| Ü3 | SharePoint/OneDrive olmayacak                                             | A7 kapandı; Microsoft Graph entegrasyon listesinden çıktı, F23 kaldırıldı                                           | —            |
-| Ü4 | Kişilere eğitim ataması yapılabilmeli                                     | Yeni MVP kapsamı                                                                                                     | F8, F12      |
-| Ü5 | 150 çalışan; aynı anda en fazla 10 kişi video izler                       | Video teslimi sadeleşti: imzalı bağlantı ve Nginx `secure_link` yerine her istek oturumla yetkilendiriliyor; kapasite hesabı güncellendi | F6, F15, §8 |
-| Ü6 | Atamalara son tarih ve hatırlatma eklensin                                | F19'un bu kısmı MVP'ye taşındı                                                                                       | F8, F12      |
-| Ü7 | Admin dışında yetki verilen kullanıcılar da atama yapabilsin              | "Eğitim atama" izni bir role konur; rol kullanıcıya veya gruba verilir                                               | F2, F8       |
-| Ü8 | Kullanıcılar ve gruplar AD'den veya LDAP sunucusundan içe aktarılır; yetki kullanıcıya veya gruba tanımlanabilir | Dizin senkronizasyonu genel LDAP'ı da kapsıyor; yetki modeline gruba rol verme eklendi (A15) | F2, F3 |
-| Ü9 | TypeScript altyapısıyla devam                                             | Yığın kesinleşti                                                                                                     | —            |
-| Ü10 | Logo, isim, SSL sertifikası ve e-posta yapılandırmasının yönetildiği bir ayarlar sayfası | F2'ye eklendi; SMTP ayarları veritabanına taşındı; sırların şifrelenmesi F13'ten F2'ye alındı | F2 |
-| Ü11 | SSL sertifikası için JKS yeterli | PEM ve PFX desteği eklenmeyecek; devralınan yükleyici olduğu gibi kalıyor | F2 |
+| #   | Karar (1 Aralık 2026)                                                                                            | Plana etkisi                                                                                                                             | Faz         |
+| --- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| Ü1  | Yeniden izleme 3 başarısızlıktan sonra                                                                           | A1 kapandı                                                                                                                               | F10         |
+| Ü2  | Giriş yöntemleri: Entra ID SAML, LDAP bind ve yerel hesap; üçü de olmalı                                         | A6 kapandı; LDAP bind MVP'ye girdi                                                                                                       | F3          |
+| Ü3  | SharePoint/OneDrive olmayacak                                                                                    | A7 kapandı; Microsoft Graph entegrasyon listesinden çıktı, F23 kaldırıldı                                                                | —           |
+| Ü4  | Kişilere eğitim ataması yapılabilmeli                                                                            | Yeni MVP kapsamı                                                                                                                         | F8, F12     |
+| Ü5  | 150 çalışan; aynı anda en fazla 10 kişi video izler                                                              | Video teslimi sadeleşti: imzalı bağlantı ve Nginx `secure_link` yerine her istek oturumla yetkilendiriliyor; kapasite hesabı güncellendi | F6, F15, §8 |
+| Ü6  | Atamalara son tarih ve hatırlatma eklensin                                                                       | F19'un bu kısmı MVP'ye taşındı                                                                                                           | F8, F12     |
+| Ü7  | Admin dışında yetki verilen kullanıcılar da atama yapabilsin                                                     | "Eğitim atama" izni bir role konur; rol kullanıcıya veya gruba verilir                                                                   | F2, F8      |
+| Ü8  | Kullanıcılar ve gruplar AD'den veya LDAP sunucusundan içe aktarılır; yetki kullanıcıya veya gruba tanımlanabilir | Dizin senkronizasyonu genel LDAP'ı da kapsıyor; yetki modeline gruba rol verme eklendi (A15)                                             | F2, F3      |
+| Ü9  | TypeScript altyapısıyla devam                                                                                    | Yığın kesinleşti                                                                                                                         | —           |
+| Ü10 | Logo, isim, SSL sertifikası ve e-posta yapılandırmasının yönetildiği bir ayarlar sayfası                         | F2'ye eklendi; SMTP ayarları veritabanına taşındı; sırların şifrelenmesi F13'ten F2'ye alındı                                            | F2          |
+| Ü11 | SSL sertifikası için JKS yeterli                                                                                 | PEM ve PFX desteği eklenmeyecek; devralınan yükleyici olduğu gibi kalıyor                                                                | F2          |
 
 ### 5.4 Dokümanla ayrıştığımız noktalar ve karar gerekenler
 
@@ -586,37 +586,37 @@ Boyut göreli iş miktarıdır: **S** küçük, **M** orta, **L** büyük.
 
 ## 7. Fazlar
 
-| Kilometre taşı                   | Faz | Ad                                                           | Boyut | Kapsam |
-| -------------------------------- | --- | ------------------------------------------------------------ | ----- | ------ |
-| K0 · Temel                       | F1  | Mimari kararlar ve doküman seti                              | M     | MVP    |
-|                                  | F2  | İskelet, altyapı devralma, yetki modeli, ayarlar sayfası, CI | L     | MVP    |
-|                                  | F3  | AD/LDAP senkronizasyonu, kullanıcı ve grup yönetimi, giriş yöntemleri | L | MVP |
-| K1 · İçerik üretimi              | F4  | Kurs, bölüm ve video modeli; kurs oluşturucu                 | L     | MVP    |
-|                                  | F5  | Video işleme hattı                                           | L     | MVP    |
-|                                  | F6  | Video oynatma ve güvenli teslim                              | M     | MVP    |
-|                                  | F7  | Kurs sürümleri ve yayın akışı                                | M     | MVP + öneri |
-| K2 · Öğrenme ve ölçme            | F8  | Katalog, kayıt ve eğitim ataması                             | L     | MVP    |
-|                                  | F9  | Öğrenme ekranı ve izleme takibi                              | L     | MVP    |
-|                                  | F10 | Bölüm sonu sınavları ve deneme kuralı                        | L     | MVP    |
-|                                  | F11 | Sertifikalar                                                 | M     | MVP    |
-|                                  | F12 | Raporlar ve aktivite kayıtları                               | M     | MVP    |
-| K3 · Üretime hazırlık ve pilot   | F13 | KVKK, veri saklama ve şifreleme                              | M     | MVP    |
-|                                  | F14 | Güvenlik sıkılaştırma ve denetim kaydı bütünlüğü             | M     | MVP    |
-|                                  | F15 | Performans ve kapasite                                       | S     | MVP    |
-|                                  | F16 | Şifreli yedekleme ve geri yükleme                            | S     | MVP    |
-|                                  | F17 | Dağıtım, TLS ve log yönlendirme                              | M     | MVP    |
-|                                  | F18 | Uçtan uca test, son UX cilası, pilot                         | M     | MVP    |
-| K4 · Önerilen eklemeler          | F19 | Kurala göre atama, yöneticiye bildirim, yenileme             | L     | Öneri  |
-|                                  | F20 | Yönetici ve eğitmen panoları                                 | M     | Öneri  |
-|                                  | F21 | Öğrenme yolları                                              | M     | Öneri  |
-|                                  | F22 | Soru-cevap, duyurular, notlar, puanlar                       | M     | Öneri  |
-|                                  | F23 | Kaldırıldı (SharePoint, Ü3)                                  | —     | —      |
-|                                  | F24 | SCORM 1.2 / 2004                                             | L     | Öneri  |
-|                                  | F25 | Sınıf içi eğitimler                                          | M     | Öneri  |
-|                                  | F26 | Eğitim pasaportu                                             | M     | Öneri  |
-|                                  | F27 | Ödevler                                                      | M     | Öneri  |
-|                                  | F28 | Eğitim değerlendirme anketleri                               | S     | Öneri  |
-|                                  | F29 | Yetkinlik matrisi ve rozetler                                | M     | Öneri  |
+| Kilometre taşı                 | Faz | Ad                                                                    | Boyut | Kapsam      |
+| ------------------------------ | --- | --------------------------------------------------------------------- | ----- | ----------- |
+| K0 · Temel                     | F1  | Mimari kararlar ve doküman seti                                       | M     | MVP         |
+|                                | F2  | İskelet, altyapı devralma, yetki modeli, ayarlar sayfası, CI          | L     | MVP         |
+|                                | F3  | AD/LDAP senkronizasyonu, kullanıcı ve grup yönetimi, giriş yöntemleri | L     | MVP         |
+| K1 · İçerik üretimi            | F4  | Kurs, bölüm ve video modeli; kurs oluşturucu                          | L     | MVP         |
+|                                | F5  | Video işleme hattı                                                    | L     | MVP         |
+|                                | F6  | Video oynatma ve güvenli teslim                                       | M     | MVP         |
+|                                | F7  | Kurs sürümleri ve yayın akışı                                         | M     | MVP + öneri |
+| K2 · Öğrenme ve ölçme          | F8  | Katalog, kayıt ve eğitim ataması                                      | L     | MVP         |
+|                                | F9  | Öğrenme ekranı ve izleme takibi                                       | L     | MVP         |
+|                                | F10 | Bölüm sonu sınavları ve deneme kuralı                                 | L     | MVP         |
+|                                | F11 | Sertifikalar                                                          | M     | MVP         |
+|                                | F12 | Raporlar ve aktivite kayıtları                                        | M     | MVP         |
+| K3 · Üretime hazırlık ve pilot | F13 | KVKK, veri saklama ve şifreleme                                       | M     | MVP         |
+|                                | F14 | Güvenlik sıkılaştırma ve denetim kaydı bütünlüğü                      | M     | MVP         |
+|                                | F15 | Performans ve kapasite                                                | S     | MVP         |
+|                                | F16 | Şifreli yedekleme ve geri yükleme                                     | S     | MVP         |
+|                                | F17 | Dağıtım, TLS ve log yönlendirme                                       | M     | MVP         |
+|                                | F18 | Uçtan uca test, son UX cilası, pilot                                  | M     | MVP         |
+| K4 · Önerilen eklemeler        | F19 | Kurala göre atama, yöneticiye bildirim, yenileme                      | L     | Öneri       |
+|                                | F20 | Yönetici ve eğitmen panoları                                          | M     | Öneri       |
+|                                | F21 | Öğrenme yolları                                                       | M     | Öneri       |
+|                                | F22 | Soru-cevap, duyurular, notlar, puanlar                                | M     | Öneri       |
+|                                | F23 | Kaldırıldı (SharePoint, Ü3)                                           | —     | —           |
+|                                | F24 | SCORM 1.2 / 2004                                                      | L     | Öneri       |
+|                                | F25 | Sınıf içi eğitimler                                                   | M     | Öneri       |
+|                                | F26 | Eğitim pasaportu                                                      | M     | Öneri       |
+|                                | F27 | Ödevler                                                               | M     | Öneri       |
+|                                | F28 | Eğitim değerlendirme anketleri                                        | S     | Öneri       |
+|                                | F29 | Yetkinlik matrisi ve rozetler                                         | M     | Öneri       |
 
 **MVP = K0 + K1 + K2 + K3**: dokümanın istediği her şey; ürün sahibinin
 sonradan eklediği atama, son tarih, hatırlatma ve gruba yetki verme; bunların
@@ -627,14 +627,14 @@ yönetici ekibinin durumunu ancak rapor indirerek görebilir.
 
 **Dokümandaki aşamaların karşılığı:**
 
-| Dokümandaki aşama                                 | Doküman süresi | Plandaki fazlar | Not                                                                                                             |
-| ------------------------------------------------- | -------------- | --------------- | --------------------------------------------------------------------------------------------------------------- |
-| 1 · Gereksinim analizi ve mimari                  | 2 hafta        | F1              |                                                                                                                 |
+| Dokümandaki aşama                                 | Doküman süresi | Plandaki fazlar | Not                                                                                                                    |
+| ------------------------------------------------- | -------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 1 · Gereksinim analizi ve mimari                  | 2 hafta        | F1              |                                                                                                                        |
 | 2 · Kullanıcı yönetimi, AD/LDAP, kimlik doğrulama | 3 hafta        | F2, F3          | Kimlik doğrulama, oturum, RBAC ve denetim kaydı devralınıyor; asıl yeni iş AD/LDAP senkronizasyonu ve gruba rol verme. |
-| 3 · Kurs, bölüm, video; SharePoint prototipi      | 2 hafta        | F4–F7           | HLS dönüştürme dokümanın tahmininde yok; SharePoint kapsam dışı (A7).                                           |
-| 4 · Quiz ve sertifika                             | 2 hafta        | F8–F11          | Katalog ve öğrenme ekranı dokümanda ayrı bir aşama değil; burada sınavın ön koşulu olduğu için bu aşamada.      |
-| 5 · Raporlama ve loglama                          | 1,5 hafta      | F12             | Log bütünlüğü F14'te.                                                                                           |
-| 6 · Test, güvenlik, üretime hazırlık              | 2 hafta        | F13–F18         |                                                                                                                 |
+| 3 · Kurs, bölüm, video; SharePoint prototipi      | 2 hafta        | F4–F7           | HLS dönüştürme dokümanın tahmininde yok; SharePoint kapsam dışı (A7).                                                  |
+| 4 · Quiz ve sertifika                             | 2 hafta        | F8–F11          | Katalog ve öğrenme ekranı dokümanda ayrı bir aşama değil; burada sınavın ön koşulu olduğu için bu aşamada.             |
+| 5 · Raporlama ve loglama                          | 1,5 hafta      | F12             | Log bütünlüğü F14'te.                                                                                                  |
+| 6 · Test, güvenlik, üretime hazırlık              | 2 hafta        | F13–F18         |                                                                                                                        |
 
 ---
 
@@ -645,6 +645,7 @@ yönetici ekibinin durumunu ancak rapor indirerek görebilir.
 **Hedef:** Kod yazmadan önce her önemli kararın yazılı olması.
 
 **Kapsam:**
+
 - `ARCHITECTURE.md` (katmanlar, modüller, ADR'ler, devralınan modüllerin kaynak commit'i), `DATABASE.md`, `AUTHENTICATION.md`, `API.md`, `UI_UX_SPEC.md` (iki ana ekran: kurs oluşturucu ve öğrenme ekranı), `SECURITY.md`, `CONFIGURATION.md`, `DEPLOYMENT.md`, `BACKUP_RESTORE.md`
 - ADR'ler: HLS ve kalite merdiveni, oturumla yetkilendirilen video teslimi, parçalı yükleme protokolü, kurs sürüm modeli, sınav durum makinesi, ilerleme hesabı, JWT yerine sunucu oturumu, üç giriş yöntemi ve kullanıcı kaynağı modeli, yetki modeli (rolün kullanıcıya ve gruba verilmesi), dizin öznitelik eşlemesi, LDAP kütüphanesi, PDF ve QR kütüphanesi, şifreleme kapsamı, devralma yöntemi
 - `API.md`: dokümandaki uç noktaların karşılığı, A8'deki düzeltmelerle
@@ -658,6 +659,7 @@ verilmiş veya varsayılan kabul edilmiş.
 **Hedef:** Giriş yapılabilen, yetki modeli çalışan, CI'ı yeşil, boş ama sağlam bir uygulama.
 
 **Kapsam:**
+
 - §3'teki modüllerin kopyalanması; gönderiye özgü kodun temizlenmesi; `certificates` → `tls`
 - Ekran × işlem izinleri: her ekran için görüntüle, düzenle, sil anahtarları; ekrana bağlı olmayan "eğitim atama" izni (Ü7)
 - Rol × izin matrisini düzenleyen yönetim ekranı
@@ -674,12 +676,12 @@ verilmiş veya varsayılan kabul edilmiş.
 Admin'de. Her değişiklik eski ve yeni değeriyle denetim kaydına yazılır
 (parolalar hariç).
 
-| Sekme          | İçerik                                                                                                                                                                                                                                                                                         |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Genel          | Platform adı. Üst menüde, tarayıcı sekmesinde, giriş sayfasında, e-postalarda ve sertifika PDF'inde (F11) kullanılır. Kurulumdaki `APP_NAME` yalnızca ilk değerdir.                                                                                                                          |
-| Logo           | PNG, JPEG veya WebP yükleme; SVG reddedilir, çünkü içinde betik taşıyabilir. Devralınan yükleme hattından geçer: uzantı ve gerçek içerik kontrolü, Sharp ile yeniden kodlama, meta veri temizliği, boyut sınırı. Üst menüde, giriş sayfasında, e-postalarda ve sertifika PDF'inde görünür. E-postada gömülü ek olarak gider; alıcının LMS sunucusuna erişmesi gerekmez. Logo yoksa platform adı yazıyla gösterilir. |
+| Sekme           | İçerik                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Genel           | Platform adı. Üst menüde, tarayıcı sekmesinde, giriş sayfasında, e-postalarda ve sertifika PDF'inde (F11) kullanılır. Kurulumdaki `APP_NAME` yalnızca ilk değerdir.                                                                                                                                                                                                                                                                                                           |
+| Logo            | PNG, JPEG veya WebP yükleme; SVG reddedilir, çünkü içinde betik taşıyabilir. Devralınan yükleme hattından geçer: uzantı ve gerçek içerik kontrolü, Sharp ile yeniden kodlama, meta veri temizliği, boyut sınırı. Üst menüde, giriş sayfasında, e-postalarda ve sertifika PDF'inde görünür. E-postada gömülü ek olarak gider; alıcının LMS sunucusuna erişmesi gerekmez. Logo yoksa platform adı yazıyla gösterilir.                                                           |
 | SSL sertifikası | Mevcut sertifikanın konusu, yayıncısı, geçerlilik tarihleri, parmak izi ve kendinden imzalı olup olmadığı. 30 günden az kaldıysa uyarı. Yeni sertifika yükleme: yalnızca JKS anahtar deposu ve parolası (devralınan, Ü11). Kaydetmeden önce anahtarın sertifikayla eşleştiği, sürenin dolmadığı ve sertifikanın platformun alan adını kapsadığı kontrol edilir. Dosyalar atomik olarak değiştirilir, Nginx yeni sertifikayı açık bağlantıları koparmadan yükler (devralınan). |
-| E-posta        | SMTP sunucusu, port, bağlantı güvenliği (yok, STARTTLS, TLS), kullanıcı adı, parola, gönderen adresi, yanıt adresi, gönderim açık/kapalı. "Test e-postası gönder" düğmesi, girilen ayarları kaydetmeden önce dener. Parola şifreli saklanır ve ekrana hiçbir zaman geri gelmez; yalnızca "tanımlı" bilgisi görünür, değiştirmek için yeniden girilir. |
+| E-posta         | SMTP sunucusu, port, bağlantı güvenliği (yok, STARTTLS, TLS), kullanıcı adı, parola, gönderen adresi, yanıt adresi, gönderim açık/kapalı. "Test e-postası gönder" düğmesi, girilen ayarları kaydetmeden önce dener. Parola şifreli saklanır ve ekrana hiçbir zaman geri gelmez; yalnızca "tanımlı" bilgisi görünür, değiştirmek için yeniden girilir.                                                                                                                         |
 
 Eski projede SMTP ayarları ortam değişkenlerinden okunuyor ve ekranda yalnızca
 görüntüleniyordu. Burada veritabanına taşınıyor; ortam değişkenleri yalnızca
@@ -699,6 +701,27 @@ bağlantıları koparmadan yeniliyor; yanlış SMTP ayarıyla test e-postası
 anlaşılır bir hata veriyor; SMTP parolası hiçbir API yanıtında ve logda yok,
 veritabanında şifreli; Katılımcı ayarlar sayfasını API'den de açamıyor.
 
+**Faz raporu (F2).** Eski projeden devralınan altyapı çalışır hâlde: giriş (yerel
+ve SAML), oturum, yetki, denetim kaydı, e-posta/bildirim, iş kuyruğu, TLS
+yükleme, yönetim ekranları. Yeni: yetki kataloğu ekran × görüntüle/düzenle/sil
+biçiminde, rolün gruba verilmesi (`GroupRole`) ve kullanıcının geçerli
+izinlerinin kaynağını gösteren `explainPermissions`; sır şifreleme
+(`src/server/secrets.ts`); ayarlar sayfası (Genel, Logo, SSL, E-posta) ve
+altındaki API'ler; SMTP ayarlarının veritabanına taşınması; GitHub Actions CI.
+Testler: 180 birim/entegrasyon + 6 uçtan uca (axe dâhil) geçiyor; `lint`,
+`typecheck`, `format:check`, `build` temiz.
+
+Kararlar ve sapmalar:
+
+- Roller: `PARTICIPANT`, `INSTRUCTOR`, `ADMIN` (anahtarlar İngilizce, adlar Türkçe).
+- `certificates` → `tls`; `attachments` → `files` (yalnızca depolama; video hattı F5'te).
+- Gönderi, onay, yorum, SLA, özet, saklama ve rapor modülleri alınmadı. Saklama F13'te, raporlar F12'de yeniden yazılacak. `RetentionPolicy`/`RetentionRun` tabloları şemada duruyor, F13'e kadar kullanılmıyor.
+- `AuditLog` hash zinciri F14'te; `User.source`/`externalId` ve `Group` kaynak alanları F3'te.
+- TLS yüklemesine anahtar eşleşmesi, süre ve alan adı kontrolü eklendi.
+- Yönetim ekranlarının (Kullanıcılar, Gruplar, İşler...) iç metinleri henüz İngilizce; F18'deki metin geçişinde Türkçeleşecek. Giriş, parola sıfırlama, menü ve ayarlar sayfası Türkçe.
+- CSP satır içi stil özniteliği uyarıları geliştirme konsolunda görünüyor ve işlevi bozmuyor (Select, Tabs doğrulandı); CSP gevşetilmedi.
+- Dağıtım betikleri, systemd ve Nginx dosyaları hâlâ eski adlarla; F17'de uyarlanacak.
+
 #### F3 · AD/LDAP senkronizasyonu, kullanıcı ve grup yönetimi, giriş yöntemleri — L
 
 **Hedef:** Dizindeki kullanıcıların ve grupların LMS'te olması, gruba verilen
@@ -706,6 +729,7 @@ yetkinin üyelere geçmesi, dizinde kapatılan hesabın LMS'te de kapanması, ü
 giriş yönteminin de çalışması.
 
 **Kapsam:**
+
 - Admin'in elle kullanıcı eklemesi, düzenlemesi, pasifleştirmesi (TC1)
 - Dizin bağlantısı yönetim ekranından: sunucu türü (AD veya LDAP), LDAPS/StartTLS, servis hesabı, kullanıcı ve grup için arama tabanı ve filtre; "bağlantıyı test et" düğmesi
 - Öznitelik eşlemesi; AD ve OpenLDAP için hazır varsayılanlar (§4)
@@ -739,6 +763,7 @@ ve kanal bağlama ayarlarıyla.
 **Hedef:** Eğitmenin uçtan uca bir kurs taslağı hazırlayabilmesi.
 
 **Kapsam:**
+
 - Varlıklar: `Category`, `Course` (başlık, açıklama, eğitmen, oluşturma tarihi, geçme yüzdesi, kapak, kazanımlar, seviye), `CourseVersion`, `Section`, `Lesson`, bölüm sınavı yeri
 - Ders türleri: video; öneri olarak makale ve PDF
 - Kurs oluşturucu: bölüm ekleme, çıkarma, sürükle-bırak sıralama; bölüme video ekleme ve sıralama; katılımcı gözüyle önizleme
@@ -755,6 +780,7 @@ düzenleyemiyor; kayıtlı katılımcısı olan kurs silinemiyor, arşivleniyor.
 **Hedef:** Yüklenen her videonun güvenle, arka planda HLS'e dönüşmesi.
 
 **Kapsam:**
+
 - Parçalı ve devam ettirilebilir yükleme; boyut ve süre sınırları yapılandırmayla
 - `ffprobe` doğrulaması; bozuk veya desteklenmeyen dosya reddedilir; süre otomatik okunur
 - Worker'da FFmpeg ile HLS dönüştürme; kapak karesi
@@ -772,6 +798,7 @@ dönüştürme süresi referans sunucuda ölçülüp `DEPLOYMENT.md`'ye yazılm�
 **Hedef:** Hızlı, erişilebilir, yetkisiz erişime kapalı oynatma.
 
 **Kapsam:**
+
 - Oynatıcı: hls.js, kalite seçimi, oynatma hızı (üst sınır yapılandırmayla), altyazı, klavye kısayolları, tam ekran, kaldığı yerden devam
 - İzlenen en uzak noktanın ötesine atlama engeli (varsayılan açık, kurs bazında kapatılabilir)
 - Oynatma listesi ve bölüt uç noktaları: her istekte oturum ve kurs kaydı kontrolü, dosyanın diskten akıtılması
@@ -788,6 +815,7 @@ senaryosu geçiyor.
 **Hedef:** Yayındaki içeriğin değişmemesi ve her değişikliğin izlenebilmesi.
 
 **Kapsam:**
+
 - Yayındaki sürüm değişmez; düzenleme yeni bir taslak sürüm açar; sınav soruları sürüme dâhil
 - Değişmeyen derslerde ilerlemenin yeni sürüme taşınması
 - Durum makinesi. Yayın onayı (öneri §5.2/8) kabul edilirse: `DRAFT → IN_REVIEW → CHANGES_REQUESTED | APPROVED → PUBLISHED → ARCHIVED`. Edilmezse: `DRAFT → PUBLISHED → ARCHIVED`, eğitmen kendisi yayımlar. Her iki durumda da tek bir durum makinesi.
@@ -804,6 +832,7 @@ testi var ve her geçiş denetim kaydında.
 #### F8 · Katalog, kayıt ve eğitim ataması — L
 
 **Kapsam:**
+
 - Ana sayfa: bana atanan eğitimler, devam eden kurslar, yeni kurslar
 - Kategori sayfaları, filtreler, kurs tanıtım sayfası, Türkçe tam metin arama
 - Kursa kendi isteğiyle kayıt (A12)
@@ -826,6 +855,7 @@ tamamlanmış veya iptal edilmiş atamaya hatırlatma gitmiyor.
 Ürünün ana ekranı; tasarımı `UI_UX_SPEC.md`'de ayrıntılı olarak tanımlanır.
 
 **Kapsam:**
+
 - Öğrenme ekranı: solda müfredat ve ilerleme, ortada ders içeriği, altta genel bakış ve kaynaklar sekmeleri; bölüm sınavının kilitli/açık/yeniden izleme durumu müfredatta görünür
 - İzleme sinyali, aralık birleştirme, gerçek süre kontrolü, %100 kuralı (§4)
 - İzleme oturumlarının kaydı (video, başlangıç, bitiş, izlenen aralık)
@@ -839,6 +869,7 @@ kaybolmuyor; iki sekmede aynı kurs açıkken ilerleme bozulmuyor.
 #### F10 · Bölüm sonu sınavları ve deneme kuralı — L
 
 **Kapsam:**
+
 - Soru türleri: tek seçim, çoklu seçim, doğru/yanlış
 - Soru ve şık sırasını karıştırma seçeneği
 - Geçme yüzdesi (eğitmen); azami deneme sayısı (varsayılan 3; sistem varsayılanını ve sınav bazında değeri yalnızca Admin değiştirir)
@@ -854,6 +885,7 @@ gönderilemiyor; yeniden izleme tamamlanmadan yeni deneme açılamıyor.
 #### F11 · Sertifikalar — M
 
 **Kapsam:**
+
 - Tüm bölüm sınavları geçilince (sınavı olmayan bölümde tüm videolar izlenince) worker'da otomatik üretim
 - İçerik: ad soyad, eğitim adı, veriliş tarihi, benzersiz numara, QR kodu
 - Yönetimden düzenlenen şablon (logo, imza görseli, metin)
@@ -869,6 +901,7 @@ görünüyor.
 #### F12 · Raporlar ve aktivite kayıtları — M
 
 **Kapsam:**
+
 - Kullanıcı ilerleme raporu: kurs, bölüm, izlenen videolar ve zamanları, sınav denemeleri, puanlar, döngü sayısı, sertifika tarihi
 - Kurs raporu: kayıt, tamamlama, bölüm bazında takılma noktaları, "kaçıncı denemede geçti" dağılımı
 - Sertifika raporu: kim, hangi sertifikayı, ne zaman
@@ -1041,23 +1074,23 @@ dönüştürme ölçümüne göre belirlenir.
 
 ## 9. Risk kaydı
 
-| Risk                                                                                    | Önlem                                                                                                                                         |
-| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dokümandaki belirsizlikler (A12, A13) yanlış yorumlanır                                 | Her biri için yazılı varsayılan; F1 sonunda ürün sahibinin onayı.                                                                             |
-| Dizindeki departman, unvan ve yönetici alanlarının boş veya tutarsız olması             | F3'te kuru çalıştırma raporu eksik alanları gösterir; raporlar boş departmanı ayrı kategori olarak işler.                                     |
-| Domain controller'larda zorunlu LDAP imzalama ve kanal bağlama ayarları ([Microsoft Learn](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/ldap-signing)) | LDAPS ile bağlanılır; F3'te müşterinin DC ayarlarıyla kabul testi.                                                                              |
-| Katılımcının yeniden izleme döngüsünde takılı kalması                                    | Döngü sayısı raporda; F20 onaylanırsa eğitmen panosunda uyarı.                                                                                |
-| Video dönüştürmenin web isteklerini yavaşlatması                                        | Dönüştürme yalnızca worker'da, tek eşzamanlı işle; boyutlandırma belgesi.                                                                     |
-| Şube/VPN kullanıcılarında bağlantı kalitesi                                             | HLS uyarlamalı akış düşük kaliteye iner.                                                                                                      |
-| Ekran kaydının engellenememesi                                                          | Filigran; sınır ürün sahibine açıkça söylendi.                                                                                                |
-| AD dışındaki LDAP sunucularının farklı şema kullanması                                  | Yapılandırılabilir öznitelik eşlemesi; AD ve OpenLDAP için hazır varsayılanlar; ikisiyle de CI testi (F3).                                    |
-| Gruba verilen yetkilerde kimin neyi neden görebildiğinin karışması                      | Yasaklama kuralı yok, izin yalnızca eklenir; kullanıcı sayfasında her iznin hangi rol ve gruptan geldiği görünür.                             |
-| LMS'e yapılan hatalı LDAP bind denemelerinin dizindeki hesabı kilitlemesi               | LMS kilitleme eşiği dizin sunucusununkinin altında; F3'te testli.                                                                             |
-| LDAP bind'in Entra çok faktörlü doğrulamasını atlaması                                  | Ayrı ayarla açılır; yalnızca gerektiğinde açılması önerilir (A6).                                                                             |
-| Mevzuata bağlı eğitimlerin (ör. İSG) çevrim içi verilebilme koşulları                   | Hangi eğitimlerin platformdan verileceği İSG uzmanı ve hukukla teyit edilir.                                                                  |
-| Devralınan kodun iki depoda ayrışması                                                   | Kaynak commit kaydı; güvenlik düzeltmeleri iki depoya birlikte uygulanır.                                                                     |
-| Kapsamın yapay zekâ, ödeme veya dış pazaryerine kayması                                 | Üçü de kapsam dışı; böyle bir istek görev değil, şartname değişikliğidir.                                                                     |
-| İnternetsiz ortamda `npm install`                                                       | İmaj, kayıt defterine erişimi olan bir makinede üretilip taşınır.                                                                             |
+| Risk                                                                                                                                                                      | Önlem                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Dokümandaki belirsizlikler (A12, A13) yanlış yorumlanır                                                                                                                   | Her biri için yazılı varsayılan; F1 sonunda ürün sahibinin onayı.                                                 |
+| Dizindeki departman, unvan ve yönetici alanlarının boş veya tutarsız olması                                                                                               | F3'te kuru çalıştırma raporu eksik alanları gösterir; raporlar boş departmanı ayrı kategori olarak işler.         |
+| Domain controller'larda zorunlu LDAP imzalama ve kanal bağlama ayarları ([Microsoft Learn](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/ldap-signing)) | LDAPS ile bağlanılır; F3'te müşterinin DC ayarlarıyla kabul testi.                                                |
+| Katılımcının yeniden izleme döngüsünde takılı kalması                                                                                                                     | Döngü sayısı raporda; F20 onaylanırsa eğitmen panosunda uyarı.                                                    |
+| Video dönüştürmenin web isteklerini yavaşlatması                                                                                                                          | Dönüştürme yalnızca worker'da, tek eşzamanlı işle; boyutlandırma belgesi.                                         |
+| Şube/VPN kullanıcılarında bağlantı kalitesi                                                                                                                               | HLS uyarlamalı akış düşük kaliteye iner.                                                                          |
+| Ekran kaydının engellenememesi                                                                                                                                            | Filigran; sınır ürün sahibine açıkça söylendi.                                                                    |
+| AD dışındaki LDAP sunucularının farklı şema kullanması                                                                                                                    | Yapılandırılabilir öznitelik eşlemesi; AD ve OpenLDAP için hazır varsayılanlar; ikisiyle de CI testi (F3).        |
+| Gruba verilen yetkilerde kimin neyi neden görebildiğinin karışması                                                                                                        | Yasaklama kuralı yok, izin yalnızca eklenir; kullanıcı sayfasında her iznin hangi rol ve gruptan geldiği görünür. |
+| LMS'e yapılan hatalı LDAP bind denemelerinin dizindeki hesabı kilitlemesi                                                                                                 | LMS kilitleme eşiği dizin sunucusununkinin altında; F3'te testli.                                                 |
+| LDAP bind'in Entra çok faktörlü doğrulamasını atlaması                                                                                                                    | Ayrı ayarla açılır; yalnızca gerektiğinde açılması önerilir (A6).                                                 |
+| Mevzuata bağlı eğitimlerin (ör. İSG) çevrim içi verilebilme koşulları                                                                                                     | Hangi eğitimlerin platformdan verileceği İSG uzmanı ve hukukla teyit edilir.                                      |
+| Devralınan kodun iki depoda ayrışması                                                                                                                                     | Kaynak commit kaydı; güvenlik düzeltmeleri iki depoya birlikte uygulanır.                                         |
+| Kapsamın yapay zekâ, ödeme veya dış pazaryerine kayması                                                                                                                   | Üçü de kapsam dışı; böyle bir istek görev değil, şartname değişikliğidir.                                         |
+| İnternetsiz ortamda `npm install`                                                                                                                                         | İmaj, kayıt defterine erişimi olan bir makinede üretilip taşınır.                                                 |
 
 ---
 

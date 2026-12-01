@@ -50,10 +50,10 @@ Mimari: **modüler monolit**. Mikroservis yok.
 
 ## Kod yazmadan önce oku
 
-| Doküman                                            | Ne belirler                                       |
-| -------------------------------------------------- | ------------------------------------------------- |
+| Doküman                                            | Ne belirler                                        |
+| -------------------------------------------------- | -------------------------------------------------- |
 | [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) | Kapsam, faz sırası, bitiş kriterleri, açık sorular |
-| [docs/istek-dokumani.md](./docs/istek-dokumani.md) | Ürün sahibinin istekleri (değiştirilmez)          |
+| [docs/istek-dokumani.md](./docs/istek-dokumani.md) | Ürün sahibinin istekleri (değiştirilmez)           |
 
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Katmanlar, modüller, ADR'ler |
 | [DATABASE.md](./DATABASE.md) | Varlıklar, kısıtlar, indeksler |
