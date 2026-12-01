@@ -30,6 +30,7 @@ const ADMIN_CATEGORIES = new Set([
   "roles",
   "groups",
   "departments",
+  "directory",
   "settings",
   "jobs",
   "audit",

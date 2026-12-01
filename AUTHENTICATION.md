@@ -20,7 +20,7 @@ Yerel: N başarısız denemede süreli kilit. LDAP bind: LMS eşiği dizinin eş
 
 ## LDAP bind akışı
 
-1. Servis hesabıyla kullanıcı adı üzerinden `userFilter` ile kullanıcı DN'si bulunur (tek sonuç değilse ret).
+1. Servis hesabıyla kullanıcı adı (RFC 4515 ile kaçışlanmış) üzerinden `userFilter` ile kullanıcı DN'si bulunur; tek sonuç değilse ve bulunan nesnenin kalıcı kimliği LMS'in bildiğiyle aynı değilse ret (yeniden kullanılan kullanıcı adına karşı).
 2. Kullanıcının kendi DN'si ve parolasıyla LDAPS üzerinden bind denenir. Boş parola reddedilir (anonim bind tuzağı).
 3. Başarılıysa kullanıcı `externalId` ile eşleşir, `ACTIVE` değilse ret. Parola hiçbir yerde saklanmaz veya loglanmaz.
 
@@ -35,3 +35,11 @@ Yerel: N başarısız denemede süreli kilit. LDAP bind: LMS eşiği dizinin eş
 ## Parola politikası
 
 Uzunluk ≥ 12, yaygın parola listesi kontrolü, süreli yenileme **yok** (NIST SP 800-63B-4). Ele geçirilme belirtisinde zorunlu değişim.
+
+## Dizin erişilemezse
+
+Dizin ulaşılamazsa giriş 503 `LOGIN_UNAVAILABLE` döner ve başarısız deneme olarak **sayılmaz**: parola hakkında bir şey bilinmiyor.
+
+## SAML ve dizin kullanıcısı
+
+Dizinden gelen bir kullanıcı SAML ile de girebilir. Profil dizine ait olduğu için SAML yalnızca kendi kimliğini (`externalIdentityId`) kaydeder, ad veya unvanı değiştirmez.

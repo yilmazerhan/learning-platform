@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1 ve F2 tamamlandı. F3 sürüyor.
+**Durum:** F1, F2 ve F3 tamamlandı. F4 sürüyor.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -722,7 +722,7 @@ Kararlar ve sapmalar:
 - CSP satır içi stil özniteliği uyarıları geliştirme konsolunda görünüyor ve işlevi bozmuyor (Select, Tabs doğrulandı); CSP gevşetilmedi.
 - Dağıtım betikleri, systemd ve Nginx dosyaları hâlâ eski adlarla; F17'de uyarlanacak.
 
-#### F3 · AD/LDAP senkronizasyonu, kullanıcı ve grup yönetimi, giriş yöntemleri — L
+#### F3 · AD/LDAP senkronizasyonu, kullanıcı ve grup yönetimi, giriş yöntemleri — L — **tamamlandı**
 
 **Hedef:** Dizindeki kullanıcıların ve grupların LMS'te olması, gruba verilen
 yetkinin üyelere geçmesi, dizinde kapatılan hesabın LMS'te de kapanması, üç
@@ -757,6 +757,28 @@ ve kanal bağlama ayarlarıyla.
 ---
 
 ### K1 · İçerik üretimi
+
+**Faz raporu (F3).** Dizin modülü (`src/modules/directory`): bağlantı ayarları
+(bind parolası şifreli, hiç geri dönmez), bağlantı testi, kuru çalıştırma ve
+gerçek senkronizasyon, geçmiş, zamanlanmış iş. Giriş tek akışta birleşti:
+kullanıcının `source` alanı parolayı yerel Argon2id ile mi yoksa dizine bind ile
+mi doğrulayacağını belirler; üç yöntem yönetimden açılıp kapanıyor ve kapalı
+yöntem API'de de reddediliyor. Gruba rol verme, kullanıcının geçerli
+yetkilerinin kaynağıyla birlikte gösterilmesi ve yönetimde "Dizin ve giriş"
+bölümü tamam.
+
+Testler: toplam 225 birim/entegrasyon (içinde **gerçek bir OpenLDAP sunucusuna**
+karşı 30 test: bağlantı, senkronizasyon, giriş) ve 10 uçtan uca test geçiyor.
+
+Kararlar ve sapmalar:
+
+- İç içe gruplar AD'nin `IN_CHAIN` kuralıyla değil istemci tarafında çözülüyor. Bu, aynı kodun AD'de ve OpenLDAP'ta çalışmasını ve gerçek sunucuyla test edilmesini sağlıyor (ADR-006 güncellendi). AD'nin `member;range` sayfalaması (1500+ üye) uygulandı ama yalnızca birim düzeyinde doğrulanabildi.
+- **Gerçek bir Active Directory'ye karşı test yapılamadı.** Bu ortamda Samba AD DC yok. AD'ye özgü parçalar (`objectGUID` bayt sırası, `userAccountControl` filtresi, `sAMAccountName`, `member;range`) birim testleriyle ve sentetik girdilerle kapsanıyor; müşterinin AD'sinde kabul testi hâlâ gerekli (risk kaydında).
+- Senkronizasyon güvenlik durdurması: aktif dizin kullanıcılarının yarısından fazlası sonuçta yoksa (en az 10 kullanıcı varken) hiçbir şey değiştirilmez.
+- Parolalı bir yerel hesapla aynı e-postaya sahip dizin kaydı **bağlanmaz**, uyarı olarak raporlanır; parolasız hesap (SAML ile oluşmuş) bağlanır. Dizinde yeniden oluşturulup yeni kimlik alan, eskiden senkronizasyonun pasifleştirdiği hesap aynı kişi sayılıp yeniden bağlanır.
+- Dizin erişilemezse giriş 503 döner ve başarısız deneme sayılmaz.
+- LMS kilitleme eşiği LDAP kullanıcıları için ayrı (`LDAP_LOCKOUT_THRESHOLD`, 3).
+- Yönetici hesabı gibi yerel hesaplar dizin kapalıyken de girebilir; "en az bir yöntem açık kalmalı" kuralı kilitlenmeyi önler.
 
 #### F4 · Kurs, bölüm ve video modeli; kurs oluşturucu — L
 
@@ -1078,6 +1100,7 @@ dönüştürme ölçümüne göre belirlenir.
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Dokümandaki belirsizlikler (A12, A13) yanlış yorumlanır                                                                                                                   | Her biri için yazılı varsayılan; F1 sonunda ürün sahibinin onayı.                                                 |
 | Dizindeki departman, unvan ve yönetici alanlarının boş veya tutarsız olması                                                                                               | F3'te kuru çalıştırma raporu eksik alanları gösterir; raporlar boş departmanı ayrı kategori olarak işler.         |
+| Gerçek AD'ye karşı otomatik test yok (yalnızca OpenLDAP)                                                                                                                  | AD'ye özgü mantık birim testlerinde; müşterinin AD'sinde kabul testi F3 kapanışının parçası olarak yapılmalı.     |
 | Domain controller'larda zorunlu LDAP imzalama ve kanal bağlama ayarları ([Microsoft Learn](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/ldap-signing)) | LDAPS ile bağlanılır; F3'te müşterinin DC ayarlarıyla kabul testi.                                                |
 | Katılımcının yeniden izleme döngüsünde takılı kalması                                                                                                                     | Döngü sayısı raporda; F20 onaylanırsa eğitmen panosunda uyarı.                                                    |
 | Video dönüştürmenin web isteklerini yavaşlatması                                                                                                                          | Dönüştürme yalnızca worker'da, tek eşzamanlı işle; boyutlandırma belgesi.                                         |

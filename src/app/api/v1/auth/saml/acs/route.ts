@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isMethodUsable } from "@/modules/auth/methods";
 import { config } from "@/server/config";
 import {
   SESSION_COOKIE_NAME,
@@ -19,7 +20,7 @@ import { getClientIp, getUserAgent } from "@/server/http/request-context";
  * timestamps, InResponseTo, replay).
  */
 export async function POST(request: NextRequest) {
-  if (!config.AUTH_SAML_ENABLED) {
+  if (!(await isMethodUsable("SAML"))) {
     return NextResponse.redirect(
       new URL("/login?error=saml_disabled", config.APP_URL),
     );

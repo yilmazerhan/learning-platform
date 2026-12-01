@@ -28,6 +28,20 @@ const logger = createLogger("http");
 
 export class NotFoundError extends Error {}
 
+/** A request that is well-formed but conflicts with current state — maps to 409 with its own code. */
+export class ConflictError extends Error {
+  constructor(
+    message: string,
+    public readonly code:
+      | "DIRECTORY_BUSY"
+      | "SYNC_SAFETY_STOP"
+      | "LAST_AUTH_METHOD"
+      | "INVALID_TRANSITION" = "INVALID_TRANSITION",
+  ) {
+    super(message);
+  }
+}
+
 /** A blocked workflow-state transition — maps to API.md's 409 codes. */
 export class WorkflowError extends Error {
   constructor(
@@ -250,6 +264,9 @@ export function protectedHandler<TInput = undefined, TResource = undefined>(
       }
       if (err instanceof NotFoundError) {
         return jsonError(404, "NOT_FOUND", err.message || "Not found.");
+      }
+      if (err instanceof ConflictError) {
+        return jsonError(409, err.code, err.message);
       }
       if (err instanceof WorkflowError) {
         return jsonError(409, err.code, err.message);

@@ -62,13 +62,13 @@ Veri değiştiren her uç nokta: **kimlik doğrula → yetkilendir → Zod ile d
 
 **ADR-002 Sunucu tarafı oturum, JWT yok.** Dizinde devre dışı bırakılan kullanıcının oturumu anında düşer. Çerez HttpOnly, SameSite=Lax. (Plan A3)
 
-**ADR-003 Üç giriş yöntemi.** SAML, LDAP bind, yerel. Her biri `AuthMethodSetting` ile açılıp kapanır; kapalı yöntem API'de de reddedilir.
+**ADR-003 Üç giriş yöntemi.** SAML, LDAP bind, yerel. Her biri `AuthMethodSetting` ile açılıp kapanır; kapalı yöntem API'de de reddedilir. Bir yöntemin _kullanılabilir_ olması için ayrıca yapılandırılmış olması gerekir (LDAP için açık dizin bağlantısı, SAML için ortam ayarları). En az bir yöntem kullanılabilir kalmalıdır. Parolayı hangi yöntemin doğrulayacağını kullanıcının `source` alanı belirler.
 
 **ADR-004 Kullanıcı kaynağı.** `User.source` = `LOCAL | DIRECTORY`. Dizin kullanıcısının kalıcı kimliği `externalId` (AD `objectGUID`, LDAP `entryUUID`).
 
 **ADR-005 Yetki modeli.** İzin = `kaynak.işlem` (`course.view`, `course.edit`, `course.delete`, `enrollment.assign`...). Rol izin kümesidir; rol kullanıcıya veya gruba verilir. Geçerli izin = doğrudan roller ∪ grup rolleri. Yasaklama yok. (Plan A15)
 
-**ADR-006 Dizin senkronizasyonu.** `ldapts` ile LDAPS/StartTLS, salt okunur servis hesabı, yapılandırılabilir öznitelik eşlemesi. AD'de iç içe grup `1.2.840.113556.1.4.1941` ile; genel LDAP'ta yalnızca doğrudan üyelik. Gruplar LMS'te salt okunur.
+**ADR-006 Dizin senkronizasyonu.** `ldapts` ile LDAPS/StartTLS, salt okunur servis hesabı, yapılandırılabilir öznitelik eşlemesi (AD ve OpenLDAP için hazır varsayılanlar). Kullanıcılar kalıcı kimlikle (`objectGUID` / `entryUUID`) eşlenir, ada göre değil. İç içe gruplar AD'nin `IN_CHAIN` kuralıyla değil **istemci tarafında** çözülür: aynı kod hem AD'de hem OpenLDAP'ta çalışır ve gerçek bir sunucuya karşı test edilebilir. Dizinden kaybolan kullanıcı silinmez, pasifleşir; `%50`'den fazlasının kaybolması senkronizasyonu güvenlik gerekçesiyle durdurur. Gruplar LMS'te salt okunurdur. Aynı kod yolu kuru çalıştırmayı (transaction geri alınır) ve gerçek çalıştırmayı sürer.
 
 **ADR-007 Video: HLS, FFmpeg worker'da.** Kalite merdiveni yapılandırılır (varsayılan 360/720/1080). Oynatma listesi ve her bölüt uygulamadan, oturum ve kayıt kontrolüyle akıtılır. İmzalı bağlantı yok (150 kullanıcı, ≤10 eşzamanlı). `X-Accel-Redirect` ileride eklenebilir.
 

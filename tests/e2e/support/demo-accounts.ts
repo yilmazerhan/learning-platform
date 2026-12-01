@@ -58,7 +58,7 @@ export function resetLoginAttempts(): void {
 
 export async function login(page: Page, email: string, password: string) {
   await page.goto("/login");
-  await page.getByLabel("E-posta").fill(email);
+  await page.getByLabel("E-posta veya kullanıcı adı").fill(email);
   await page.getByLabel("Parola").fill(password);
   await page.getByRole("button", { name: "Giriş yap" }).click();
   await page.waitForURL("/dashboard");

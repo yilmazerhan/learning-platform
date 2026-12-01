@@ -58,7 +58,9 @@ interface UserRow {
   departmentId: string | null;
   departmentName: string | null;
   status: UserStatus;
-  authProvider: "LOCAL" | "SAML";
+  authProvider: "LOCAL" | "LDAP" | "SAML";
+  source: "LOCAL" | "DIRECTORY";
+  username: string | null;
   roleKeys: string[];
   lastLoginAt: string | null;
 }
@@ -397,10 +399,12 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
       ),
     },
     {
-      accessorKey: "authProvider",
-      header: "Sign-in",
+      accessorKey: "source",
+      header: "Kaynak",
       cell: ({ row }) =>
-        row.original.authProvider === "LOCAL" ? "Local" : "Entra ID",
+        row.original.source === "DIRECTORY"
+          ? `Dizin${row.original.username ? ` (${row.original.username})` : ""}`
+          : "Yerel",
     },
   ];
 
@@ -578,9 +582,11 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                     {detailUser.status}
                   </Badge>
                   <Badge variant="outline">
-                    {detailUser.authProvider === "LOCAL"
-                      ? "Local account"
-                      : "Entra ID"}
+                    {detailUser.source === "DIRECTORY"
+                      ? "Dizin hesabı"
+                      : detailUser.authProvider === "LOCAL"
+                        ? "Yerel hesap"
+                        : "Entra ID"}
                   </Badge>
                   {detailUser.lastLoginAt && (
                     <span className="text-muted-foreground text-xs">
@@ -592,7 +598,13 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                   )}
                 </div>
 
-                {canManage && (
+                {detailUser.source === "DIRECTORY" && (
+                  <p className="text-muted-foreground text-sm">
+                    Profil bilgileri dizinden geliyor ve yalnızca dizinde
+                    değiştirilebilir. Roller ve hesap durumu buradan yönetilir.
+                  </p>
+                )}
+                {canManage && detailUser.source === "LOCAL" && (
                   <form
                     onSubmit={editForm.handleSubmit(onEditSubmit)}
                     className="space-y-3"
@@ -644,6 +656,8 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                     </Button>
                   </form>
                 )}
+
+                <EffectivePermissions userId={detailUser.id} />
 
                 {canManage && (
                   <div className="space-y-2 border-t pt-4">
@@ -858,6 +872,59 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+interface PermissionSource {
+  permission: string;
+  roleKey: string;
+  via:
+    { kind: "direct" } | { kind: "group"; groupId: string; groupName: string };
+}
+
+/** Every permission this person effectively has, and which role (direct or through which group) grants it. */
+function EffectivePermissions({ userId }: { userId: string }) {
+  const [sources, setSources] = useState<PermissionSource[] | null>(null);
+
+  useEffect(() => {
+    setSources(null);
+    getJson<PermissionSource[]>(`/api/v1/users/${userId}/permissions`)
+      .then(setSources)
+      .catch(() => setSources([]));
+  }, [userId]);
+
+  const byPermission = new Map<string, string[]>();
+  for (const src of sources ?? []) {
+    const label =
+      src.via.kind === "direct"
+        ? `${src.roleKey} (doğrudan)`
+        : `${src.roleKey} (${src.via.groupName} grubu)`;
+    byPermission.set(src.permission, [
+      ...(byPermission.get(src.permission) ?? []),
+      label,
+    ]);
+  }
+
+  return (
+    <div className="space-y-2 border-t pt-4">
+      <h3 className="text-sm font-semibold">Geçerli yetkiler</h3>
+      {sources === null ? (
+        <p className="text-muted-foreground text-sm">Yükleniyor…</p>
+      ) : byPermission.size === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          Bu kullanıcının hiçbir yetkisi yok.
+        </p>
+      ) : (
+        <ul className="space-y-1 text-sm">
+          {[...byPermission.entries()].map(([permission, from]) => (
+            <li key={permission}>
+              <code className="text-xs">{permission}</code>{" "}
+              <span className="text-muted-foreground">— {from.join(", ")}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

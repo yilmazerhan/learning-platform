@@ -64,6 +64,20 @@ export const PERMISSIONS = [
     description: "Edit departments",
   },
   {
+    key: "DIRECTORY_VIEW",
+    category: "directory",
+    action: "view",
+    description:
+      "View the directory connection, sync history and login methods",
+  },
+  {
+    key: "DIRECTORY_EDIT",
+    category: "directory",
+    action: "edit",
+    description:
+      "Edit the directory connection, run syncs, switch login methods",
+  },
+  {
     key: "SETTINGS_VIEW",
     category: "settings",
     action: "view",

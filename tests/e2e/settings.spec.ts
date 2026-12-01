@@ -13,7 +13,9 @@ test.describe("login", () => {
   }) => {
     await page.goto("/login");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await page.getByLabel("E-posta").fill("admin@example.local");
+    await page
+      .getByLabel("E-posta veya kullanıcı adı")
+      .fill("admin@example.local");
     await page.getByLabel("Parola").fill("wrong-password");
     await page.getByRole("button", { name: "Giriş yap" }).click();
     await expect(page.getByRole("alert")).toBeVisible();
@@ -83,6 +85,67 @@ test.describe("settings page", () => {
     await login(page, "admin@example.local", password);
     await page.goto("/admin");
     await page.getByRole("tab", { name: "Ayarlar" }).click();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  });
+});
+
+test.describe("directory and login methods page", () => {
+  test("an admin sees the three login methods, local is on, and the sync tab explains the preview", async ({
+    page,
+  }) => {
+    await login(page, "admin@example.local", password);
+    await page.goto("/admin");
+    await page.getByRole("tab", { name: "Dizin ve giriş" }).click();
+    await expect(page.getByLabel("Yerel hesap")).toBeChecked();
+    await expect(page.getByLabel("LDAP ile giriş")).toBeVisible();
+    await expect(page.getByLabel("Entra ID (SAML)")).toBeVisible();
+    await page.getByRole("tab", { name: "Senkronizasyon" }).click();
+    await expect(
+      page.getByRole("button", { name: "Önizle (kuru çalıştırma)" }),
+    ).toBeVisible();
+  });
+
+  test("the last usable login method cannot be switched off", async ({
+    page,
+  }) => {
+    await login(page, "admin@example.local", password);
+    const csrf = (await page.context().cookies()).find(
+      (c) => c.name === "ca_csrf",
+    )?.value;
+    const methods = await page.request.get("/api/v1/admin/auth-methods");
+    const state = (await methods.json()).data;
+    test.skip(
+      state.ldap.available || state.saml.available,
+      "Another method is usable here; the guard only applies when local is the last one.",
+    );
+    const response = await page.request.put("/api/v1/admin/auth-methods", {
+      headers: { "x-csrf-token": csrf ?? "" },
+      data: { method: "LOCAL", enabled: false },
+    });
+    expect(response.status()).toBe(409);
+    expect((await response.json()).error.code).toBe("LAST_AUTH_METHOD");
+  });
+
+  test("a participant cannot read or change directory settings", async ({
+    page,
+  }) => {
+    await login(page, "john.doe@example.local", password);
+    expect(
+      (await page.request.get("/api/v1/admin/directory/connection")).status(),
+    ).toBe(403);
+    expect(
+      (await page.request.get("/api/v1/admin/auth-methods")).status(),
+    ).toBe(403);
+  });
+
+  test("the directory page has no accessibility violations", async ({
+    page,
+  }) => {
+    await login(page, "admin@example.local", password);
+    await page.goto("/admin");
+    await page.getByRole("tab", { name: "Dizin ve giriş" }).click();
+    await page.getByRole("tab", { name: "Dizin bağlantısı" }).click();
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });

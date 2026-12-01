@@ -25,6 +25,11 @@ export type ApiErrorCode =
   | "CSRF_FAILED"
   | "ACCOUNT_LOCKED"
   | "PROVIDER_MISMATCH"
+  | "AUTH_METHOD_DISABLED"
+  | "LOGIN_UNAVAILABLE"
+  | "DIRECTORY_BUSY"
+  | "SYNC_SAFETY_STOP"
+  | "LAST_AUTH_METHOD"
   | "INTERNAL_ERROR";
 
 export function jsonSuccess<T>(

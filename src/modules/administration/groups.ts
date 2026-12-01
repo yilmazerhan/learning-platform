@@ -1,12 +1,11 @@
 /**
- * Group administration — API.md's `/api/v1/groups`. Groups double as
- * approval targets (`isApprovalGroup`, DATABASE.md §3) — deactivating one
- * doesn't touch existing `ApprovalAssignment.assigneeGroupId` rows, it
- * only stops new routing from picking it (that check lives in
- * `route-resolution.ts`, unchanged by this module).
+ * Group administration. Groups come in two kinds: LOCAL groups are fully
+ * edited here; DIRECTORY groups are imported and owned by the directory
+ * sync (name and members are read-only here), but a role can be granted to
+ * either kind. A role granted to a group reaches every member.
  */
 import { prisma } from "@/server/db";
-import { NotFoundError } from "@/server/http/handler";
+import { NotFoundError, ConflictError } from "@/server/http/handler";
 import { writeAudit } from "@/modules/audit";
 import type { GroupInput, UpdateGroupInput } from "./validation";
 
@@ -17,6 +16,8 @@ export interface GroupDto {
   description: string | null;
   isActive: boolean;
   memberCount: number;
+  source: "LOCAL" | "DIRECTORY";
+  roleKeys: string[];
 }
 
 export interface GroupMemberDto {
@@ -25,10 +26,21 @@ export interface GroupMemberDto {
   email: string;
 }
 
+function assertLocal(group: { source: string }) {
+  if (group.source === "DIRECTORY") {
+    throw new ConflictError(
+      "Bu grup dizinden içe aktarılıyor; üyeleri ve adı yalnızca dizinde değiştirilebilir.",
+    );
+  }
+}
+
 async function toGroupDto(groupId: string): Promise<GroupDto> {
   const group = await prisma.group.findUniqueOrThrow({
     where: { id: groupId },
-    include: { _count: { select: { members: true } } },
+    include: {
+      _count: { select: { members: true } },
+      roles: { include: { role: { select: { key: true } } } },
+    },
   });
   return {
     id: group.id,
@@ -37,6 +49,8 @@ async function toGroupDto(groupId: string): Promise<GroupDto> {
     description: group.description,
     isActive: group.isActive,
     memberCount: group._count.members,
+    source: group.source,
+    roleKeys: group.roles.map((r) => r.role.key),
   };
 }
 
@@ -72,6 +86,7 @@ export async function updateGroup(
 ): Promise<GroupDto> {
   const existing = await prisma.group.findUnique({ where: { id } });
   if (!existing) throw new NotFoundError();
+  assertLocal(existing);
 
   await prisma.$transaction(async (tx) => {
     await tx.group.update({ where: { id }, data: input });
@@ -108,6 +123,7 @@ export async function addGroupMember(
     prisma.user.findUnique({ where: { id: userId } }),
   ]);
   if (!group || !user) throw new NotFoundError();
+  assertLocal(group);
 
   await prisma.$transaction(async (tx) => {
     await tx.userGroup.upsert({
@@ -133,6 +149,9 @@ export async function removeGroupMember(
   userId: string,
   actorId: string,
 ): Promise<void> {
+  const group = await prisma.group.findUnique({ where: { id: groupId } });
+  if (!group) throw new NotFoundError();
+  assertLocal(group);
   await prisma.$transaction(async (tx) => {
     await tx.userGroup.deleteMany({ where: { groupId, userId } });
     await writeAudit(
@@ -146,4 +165,47 @@ export async function removeGroupMember(
       tx,
     );
   });
+}
+
+/** Replaces the set of roles granted to a group (works for local and directory groups alike). */
+export async function setGroupRoles(
+  groupId: string,
+  roleKeys: string[],
+  actorId: string,
+): Promise<GroupDto> {
+  const group = await prisma.group.findUnique({ where: { id: groupId } });
+  if (!group) throw new NotFoundError();
+  const roles = await prisma.role.findMany({
+    where: { key: { in: roleKeys } },
+  });
+  if (roles.length !== new Set(roleKeys).size)
+    throw new NotFoundError("Rol bulunamadı.");
+
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.groupRole.findMany({
+      where: { groupId },
+      select: { role: { select: { key: true } } },
+    });
+    await tx.groupRole.deleteMany({ where: { groupId } });
+    if (roles.length) {
+      await tx.groupRole.createMany({
+        data: roles.map((r) => ({
+          groupId,
+          roleId: r.id,
+          grantedById: actorId,
+        })),
+      });
+    }
+    await writeAudit(
+      {
+        actorId,
+        action: "GROUP_ROLES_SET",
+        entityType: "Group",
+        entityId: groupId,
+        metadata: { before: before.map((b) => b.role.key), after: roleKeys },
+      },
+      tx,
+    );
+  });
+  return toGroupDto(groupId);
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { config } from "@/server/config";
+import { getAuthMethods } from "@/modules/auth/methods";
 import { getLogoInfo, getPlatformName } from "@/modules/branding";
 import { Brand } from "@/components/app/brand";
 import { LoginForm } from "./login-form";
@@ -12,7 +12,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function LoginPage() {
-  const [name, logo] = await Promise.all([getPlatformName(), getLogoInfo()]);
+  const [name, logo, methods] = await Promise.all([
+    getPlatformName(),
+    getLogoInfo(),
+    getAuthMethods(),
+  ]);
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <div className="w-full max-w-sm space-y-6">
@@ -33,7 +37,10 @@ export default async function LoginPage() {
             Devam etmek için giriş yapın
           </p>
         </div>
-        <LoginForm samlEnabled={config.AUTH_SAML_ENABLED} />
+        <LoginForm
+          passwordEnabled={methods.local || methods.ldap}
+          samlEnabled={methods.saml}
+        />
       </div>
     </main>
   );

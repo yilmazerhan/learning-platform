@@ -7,12 +7,14 @@
  */
 export { hashPassword, verifyPassword, needsRehash } from "./password";
 export { checkPasswordPolicy } from "./password-policy";
-export { loginLocal, type LoginInput } from "./login";
+export { login, type LoginInput, type LoginResult } from "./login";
 export { requestPasswordReset, completePasswordReset } from "./password-reset";
 export { changePassword } from "./password-change";
 export {
   InvalidCredentialsError,
   ProviderMismatchError,
+  AuthMethodDisabledError,
+  LoginUnavailableError,
   AccountLockedError,
   RateLimitedError,
   PasswordPolicyError,

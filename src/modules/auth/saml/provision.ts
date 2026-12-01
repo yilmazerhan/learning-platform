@@ -50,13 +50,11 @@ export async function provisionOrLinkUser(
   attrs: MappedSamlAttributes,
 ): Promise<User> {
   const byExternalId = await prisma.user.findFirst({
-    where: {
-      authProvider: "SAML",
-      externalIdentityId: attrs.externalIdentityId,
-    },
+    where: { externalIdentityId: attrs.externalIdentityId },
   });
   if (byExternalId) {
     assertActive(byExternalId);
+    if (byExternalId.source === "DIRECTORY") return byExternalId;
     return prisma.user.update({
       where: { id: byExternalId.id },
       data: profileUpdateData(attrs),
@@ -67,6 +65,16 @@ export async function provisionOrLinkUser(
     where: { email: attrs.email },
   });
   if (byEmail) {
+    // A directory-imported user may sign in through SAML as well; the
+    // directory owns their profile, so only the SAML identity is recorded.
+    if (byEmail.source === "DIRECTORY") {
+      assertActive(byEmail);
+      return prisma.user.update({
+        where: { id: byEmail.id },
+        data: { externalIdentityId: attrs.externalIdentityId },
+      });
+    }
+
     if (byEmail.authProvider === "SAML") {
       assertActive(byEmail);
       return prisma.user.update({

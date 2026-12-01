@@ -37,6 +37,7 @@ export {
   listGroupMembers,
   addGroupMember,
   removeGroupMember,
+  setGroupRoles,
   type GroupDto,
   type GroupMemberDto,
 } from "./groups";

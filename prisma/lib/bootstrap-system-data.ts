@@ -224,6 +224,17 @@ export async function bootstrapSystemData(prisma: PrismaClient) {
     });
   }
 
+  // First install only. All three switches start on; a method is actually
+  // usable only when it is also configured (SAML environment, directory
+  // connection), so a fresh install shows just the local form.
+  for (const method of ["LOCAL", "LDAP", "SAML"] as const) {
+    await prisma.authMethodSetting.upsert({
+      where: { method },
+      create: { method, enabled: true },
+      update: {},
+    });
+  }
+
   // First install only: environment SMTP_* values seed the row; after
   // that Administration -> Ayarlar -> E-posta owns it.
   await prisma.smtpSettings.upsert({

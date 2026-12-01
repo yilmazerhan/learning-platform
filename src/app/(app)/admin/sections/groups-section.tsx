@@ -30,6 +30,7 @@ import {
   getJson,
   patchJson,
   postJson,
+  putJson,
 } from "@/lib/api-client";
 import { UserPicker } from "../user-picker";
 
@@ -40,6 +41,8 @@ interface GroupDto {
   description: string | null;
   isActive: boolean;
   memberCount: number;
+  source: "LOCAL" | "DIRECTORY";
+  roleKeys: string[];
 }
 
 interface GroupMemberDto {
@@ -55,7 +58,7 @@ const groupFormSchema = z.object({
 });
 type GroupFormValues = z.infer<typeof groupFormSchema>;
 
-export function GroupsSection() {
+export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
   const { toast } = useToast();
   const [groups, setGroups] = useState<GroupDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +69,7 @@ export function GroupsSection() {
   const [editGroup, setEditGroup] = useState<GroupDto | null>(null);
   const [editIsActive, setEditIsActive] = useState(true);
 
+  const [rolesGroup, setRolesGroup] = useState<GroupDto | null>(null);
   const [membersGroup, setMembersGroup] = useState<GroupDto | null>(null);
   const [members, setMembers] = useState<GroupMemberDto[] | null>(null);
 
@@ -233,7 +237,34 @@ export function GroupsSection() {
         </button>
       ),
     },
-    { accessorKey: "key", header: "Key" },
+    {
+      accessorKey: "source",
+      header: "Kaynak",
+      cell: ({ row }) => (
+        <Badge
+          variant={
+            row.original.source === "DIRECTORY" ? "default" : "secondary"
+          }
+        >
+          {row.original.source === "DIRECTORY" ? "Dizin" : "Yerel"}
+        </Badge>
+      ),
+    },
+    {
+      id: "roles",
+      header: "Roller",
+      cell: ({ row }) => (
+        <button
+          type="button"
+          className="hover:underline"
+          onClick={() => setRolesGroup(row.original)}
+        >
+          {row.original.roleKeys.length === 0
+            ? "Rol ver"
+            : row.original.roleKeys.join(", ")}
+        </button>
+      ),
+    },
     {
       accessorKey: "isActive",
       header: "Status",
@@ -351,13 +382,28 @@ export function GroupsSection() {
                 className="space-y-4 px-4 pb-4"
                 noValidate
               >
+                {editGroup.source === "DIRECTORY" && (
+                  <p className="text-muted-foreground text-sm">
+                    Bu grup dizinden içe aktarılıyor. Ad, açıklama ve üyeler
+                    yalnızca dizinde değiştirilebilir; buradan rol
+                    verebilirsiniz.
+                  </p>
+                )}
                 <div className="space-y-1.5">
                   <Label htmlFor="edit-group-key">Key</Label>
-                  <Input id="edit-group-key" {...editForm.register("key")} />
+                  <Input
+                    id="edit-group-key"
+                    disabled={editGroup.source === "DIRECTORY"}
+                    {...editForm.register("key")}
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="edit-group-name">Name</Label>
-                  <Input id="edit-group-name" {...editForm.register("name")} />
+                  <Input
+                    id="edit-group-name"
+                    disabled={editGroup.source === "DIRECTORY"}
+                    {...editForm.register("name")}
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="edit-group-description">Description</Label>
@@ -379,7 +425,10 @@ export function GroupsSection() {
                 <Button
                   type="submit"
                   className="w-full"
-                  disabled={editForm.formState.isSubmitting}
+                  disabled={
+                    editForm.formState.isSubmitting ||
+                    editGroup.source === "DIRECTORY"
+                  }
                 >
                   Save changes
                 </Button>
@@ -403,10 +452,16 @@ export function GroupsSection() {
                 </SheetDescription>
               </SheetHeader>
               <div className="space-y-4 px-4 pb-4">
-                <UserPicker
-                  placeholder="Search users to add…"
-                  onSelect={(u) => handleAddMember(u.id)}
-                />
+                {membersGroup.source === "DIRECTORY" ? (
+                  <p className="text-muted-foreground text-sm">
+                    Üyelik dizinden geliyor ve burada değiştirilemez.
+                  </p>
+                ) : (
+                  <UserPicker
+                    placeholder="Search users to add…"
+                    onSelect={(u) => handleAddMember(u.id)}
+                  />
+                )}
                 {members === null ? (
                   <p className="text-muted-foreground text-sm">Loading…</p>
                 ) : members.length === 0 ? (
@@ -424,14 +479,16 @@ export function GroupsSection() {
                             {m.email}
                           </span>
                         </span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleRemoveMember(m.userId)}
-                        >
-                          Remove
-                        </Button>
+                        {membersGroup.source === "LOCAL" && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleRemoveMember(m.userId)}
+                          >
+                            Remove
+                          </Button>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -441,6 +498,130 @@ export function GroupsSection() {
           )}
         </SheetContent>
       </Sheet>
+      <GroupRolesSheet
+        group={rolesGroup}
+        canEdit={canEditRoles}
+        onClose={() => setRolesGroup(null)}
+        onSaved={(updated) => {
+          setGroups((prev) =>
+            prev ? prev.map((g) => (g.id === updated.id ? updated : g)) : prev,
+          );
+          setRolesGroup(null);
+        }}
+      />
     </div>
+  );
+}
+
+interface RoleOption {
+  id: string;
+  key: string;
+  name: string;
+  isSystem: boolean;
+}
+
+/** Roles granted to a group reach every member; the member list's own page shows where each permission comes from. */
+function GroupRolesSheet({
+  group,
+  canEdit,
+  onClose,
+  onSaved,
+}: {
+  group: GroupDto | null;
+  canEdit: boolean;
+  onClose: () => void;
+  onSaved: (group: GroupDto) => void;
+}) {
+  const { toast } = useToast();
+  const [roles, setRoles] = useState<RoleOption[] | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!group) return;
+    setSelected(new Set(group.roleKeys));
+    getJson<RoleOption[]>("/api/v1/admin/roles")
+      .then(setRoles)
+      .catch(() => setRoles([]));
+  }, [group]);
+
+  async function save() {
+    if (!group) return;
+    setSaving(true);
+    try {
+      const updated = await putJson<GroupDto>(
+        `/api/v1/groups/${group.id}/roles`,
+        { roleKeys: [...selected] },
+        { csrfCookieName: CSRF_COOKIE_NAME },
+      );
+      toast({ title: "Roller kaydedildi." });
+      onSaved(updated);
+    } catch (err) {
+      toast({
+        title: err instanceof ApiError ? err.message : "Roller kaydedilemedi.",
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Sheet open={group !== null} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        {group && (
+          <>
+            <SheetHeader>
+              <SheetTitle>{group.name} — roller</SheetTitle>
+              <SheetDescription>
+                Seçilen roller bu grubun tüm üyelerine verilir. Üye gruptan
+                çıkınca bu yetkileri kaybeder.
+              </SheetDescription>
+            </SheetHeader>
+            <div className="space-y-3 px-4 pb-4">
+              {roles === null ? (
+                <p className="text-muted-foreground text-sm">Yükleniyor…</p>
+              ) : (
+                <ul className="space-y-2">
+                  {roles.map((r) => (
+                    <li key={r.key} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        id={`group-role-${r.key}`}
+                        checked={selected.has(r.key)}
+                        disabled={!canEdit}
+                        onChange={(e) =>
+                          setSelected((prev) => {
+                            const next = new Set(prev);
+                            if (e.target.checked) next.add(r.key);
+                            else next.delete(r.key);
+                            return next;
+                          })
+                        }
+                      />
+                      <Label
+                        htmlFor={`group-role-${r.key}`}
+                        className="font-normal"
+                      >
+                        {r.name}
+                      </Label>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canEdit ? (
+                <Button className="w-full" onClick={save} disabled={saving}>
+                  Kaydet
+                </Button>
+              ) : (
+                <p className="text-muted-foreground text-xs">
+                  Rol vermek için rol düzenleme yetkisi gerekir.
+                </p>
+              )}
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }

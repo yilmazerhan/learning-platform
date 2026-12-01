@@ -1,22 +1,37 @@
 /**
- * Local login — AUTHENTICATION.md §2. Rate limiting and lockout are
- * durable (PostgreSQL), so they survive a process restart and are shared
- * across replicas.
+ * Password login — AUTHENTICATION.md. One entry point for both password
+ * methods: a user's `source` decides how the password is checked (local
+ * Argon2id hash, or a bind against the directory). Rate limiting and
+ * lockout are durable (PostgreSQL), so they survive a restart and are
+ * shared across replicas.
+ *
+ * LMS's lockout threshold for directory users is deliberately lower than
+ * the directory's own, so repeated wrong passwords typed into LMS lock the
+ * LMS account first and never lock the person's directory account.
  */
 import { prisma } from "@/server/db";
 import { config } from "@/server/config";
 import { writeAudit } from "@/modules/audit";
 import type { User } from "@/generated/prisma/client";
+import {
+  bindAsUser,
+  DirectoryUnavailableError,
+  loadConnectionConfig,
+} from "@/modules/directory";
+import { getAuthMethods } from "@/modules/auth/methods";
 import { hashPassword, needsRehash, verifyPassword } from "./password";
 import {
   AccountLockedError,
+  AuthMethodDisabledError,
+  LoginUnavailableError,
   InvalidCredentialsError,
   ProviderMismatchError,
   RateLimitedError,
 } from "./errors";
 
 export interface LoginInput {
-  email: string;
+  /** E-mail address or directory username. */
+  identifier: string;
   password: string;
   ipAddress?: string | null;
   userAgent?: string | null;
@@ -74,14 +89,21 @@ async function isRateLimited(
   );
 }
 
-export async function loginLocal(input: LoginInput): Promise<User> {
-  const email = input.email.trim().toLowerCase();
+export interface LoginResult {
+  user: User;
+  method: "LOCAL" | "LDAP";
+}
+
+export async function login(input: LoginInput): Promise<LoginResult> {
+  const email = input.identifier.trim().toLowerCase();
 
   if (await isRateLimited(email, input.ipAddress)) {
     throw new RateLimitedError();
   }
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findFirst({
+    where: { OR: [{ email }, { username: email }] },
+  });
 
   if (!user) {
     await verifyPassword(await getDummyHash(), input.password);
@@ -95,7 +117,11 @@ export async function loginLocal(input: LoginInput): Promise<User> {
     throw new InvalidCredentialsError();
   }
 
-  if (user.authProvider !== "LOCAL") {
+  const isDirectory = user.source === "DIRECTORY";
+
+  // A local-source account that signs in through a corporate identity (SAML
+  // JIT) has no password here at all.
+  if (!isDirectory && user.authProvider !== "LOCAL") {
     await recordAttempt({
       email,
       userId: user.id,
@@ -107,11 +133,24 @@ export async function loginLocal(input: LoginInput): Promise<User> {
     throw new ProviderMismatchError();
   }
 
+  const methods = await getAuthMethods();
+  if (isDirectory ? !methods.ldap : !methods.local) {
+    await recordAttempt({
+      email,
+      userId: user.id,
+      successful: false,
+      reason: "METHOD_DISABLED",
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+    });
+    throw new AuthMethodDisabledError();
+  }
+
   if (
     user.status === "DISABLED" ||
     user.status === "LOCKED" ||
     user.deletedAt ||
-    !user.passwordHash
+    (!isDirectory && !user.passwordHash)
   ) {
     await recordAttempt({
       email,
@@ -136,11 +175,40 @@ export async function loginLocal(input: LoginInput): Promise<User> {
     throw new AccountLockedError(user.lockedUntil);
   }
 
-  const passwordOk = await verifyPassword(user.passwordHash, input.password);
+  let passwordOk: boolean;
+  if (isDirectory) {
+    if (!user.username || !user.externalId) {
+      passwordOk = false;
+    } else {
+      try {
+        const outcome = await bindAsUser(
+          await loadConnectionConfig(),
+          user.username,
+          user.externalId,
+          input.password,
+        );
+        passwordOk = outcome.ok;
+      } catch (error) {
+        if (error instanceof DirectoryUnavailableError) {
+          // Nothing is known about the password: not a failed attempt.
+          throw new LoginUnavailableError();
+        }
+        throw error;
+      }
+    }
+  } else {
+    passwordOk = await verifyPassword(
+      user.passwordHash as string,
+      input.password,
+    );
+  }
 
   if (!passwordOk) {
     const failedLoginCount = user.failedLoginCount + 1;
-    const justLocked = failedLoginCount >= config.LOCKOUT_THRESHOLD;
+    const threshold = isDirectory
+      ? config.LDAP_LOCKOUT_THRESHOLD
+      : config.LOCKOUT_THRESHOLD;
+    const justLocked = failedLoginCount >= threshold;
     const lockedUntil = justLocked
       ? new Date(Date.now() + config.LOCKOUT_DURATION_MINUTES * 60_000)
       : null;
@@ -186,7 +254,7 @@ export async function loginLocal(input: LoginInput): Promise<User> {
     lockedUntil: null,
     lastLoginAt: new Date(),
   };
-  if (needsRehash(user.passwordHash)) {
+  if (!isDirectory && user.passwordHash && needsRehash(user.passwordHash)) {
     updateData.passwordHash = await hashPassword(input.password);
   }
 
@@ -212,5 +280,5 @@ export async function loginLocal(input: LoginInput): Promise<User> {
     userAgent: input.userAgent,
   });
 
-  return updated;
+  return { user: updated, method: isDirectory ? "LDAP" : "LOCAL" };
 }

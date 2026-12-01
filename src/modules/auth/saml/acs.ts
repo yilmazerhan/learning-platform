@@ -21,7 +21,7 @@ import {
 } from "./signature-check";
 import { tryConsumeAssertion } from "./replay-guard";
 import { SamlDisabledError, SamlRejectedError } from "./errors";
-import { config } from "@/server/config";
+import { isMethodUsable } from "@/modules/auth/methods";
 
 export interface SamlAcsInput {
   samlResponse: string;
@@ -53,7 +53,7 @@ async function auditRejection(
 export async function processSamlAcs(
   input: SamlAcsInput,
 ): Promise<SamlAcsResult> {
-  if (!config.AUTH_SAML_ENABLED) {
+  if (!(await isMethodUsable("SAML"))) {
     throw new SamlDisabledError();
   }
 

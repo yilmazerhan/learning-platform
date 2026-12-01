@@ -7,6 +7,7 @@ import { RolesSection } from "./sections/roles-section";
 import { GroupsSection } from "./sections/groups-section";
 import { DepartmentsSection } from "./sections/departments-section";
 import { SettingsSection } from "./sections/settings-section";
+import { DirectorySection } from "./sections/directory-section";
 import { EmailTemplatesSection } from "./sections/email-templates-section";
 import { NotificationsSection } from "./sections/notifications-section";
 import { JobsSection } from "./sections/jobs-section";
@@ -28,6 +29,8 @@ export interface AdminGrants {
   GROUP_EDIT: boolean;
   DEPARTMENT_VIEW: boolean;
   DEPARTMENT_EDIT: boolean;
+  DIRECTORY_VIEW: boolean;
+  DIRECTORY_EDIT: boolean;
   SETTINGS_VIEW: boolean;
   SETTINGS_EDIT: boolean;
   JOB_VIEW: boolean;
@@ -60,13 +63,19 @@ export function AdminShell({ grants }: { grants: AdminGrants }) {
       value: "groups",
       label: "Gruplar",
       visible: grants.GROUP_VIEW,
-      render: () => <GroupsSection />,
+      render: () => <GroupsSection canEditRoles={grants.ROLE_EDIT} />,
     },
     {
       value: "departments",
       label: "Departmanlar",
       visible: grants.DEPARTMENT_VIEW,
       render: () => <DepartmentsSection />,
+    },
+    {
+      value: "directory",
+      label: "Dizin ve giriş",
+      visible: grants.DIRECTORY_VIEW,
+      render: () => <DirectorySection canEdit={grants.DIRECTORY_EDIT} />,
     },
     {
       value: "settings",

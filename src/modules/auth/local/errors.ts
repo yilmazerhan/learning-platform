@@ -5,6 +5,20 @@ export class InvalidCredentialsError extends Error {
   }
 }
 
+/** The user's login method exists but an administrator has switched it off. */
+export class AuthMethodDisabledError extends Error {
+  constructor() {
+    super("Bu giriş yöntemi şu anda kapalı.");
+  }
+}
+
+/** The directory could not be reached; nothing is known about the password. */
+export class LoginUnavailableError extends Error {
+  constructor() {
+    super("Giriş şu anda yapılamıyor. Lütfen biraz sonra tekrar deneyin.");
+  }
+}
+
 export class ProviderMismatchError extends Error {
   constructor() {
     super("This account signs in with your corporate account.");

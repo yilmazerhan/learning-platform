@@ -9,6 +9,7 @@
  * import as later phases give them a job type.
  */
 import "@/modules/email/jobs";
+import "@/modules/directory/jobs";
 import { config } from "@/server/config";
 import { workerLogger } from "@/server/logger";
 import { pollOnce, recordHeartbeat } from "./queue";

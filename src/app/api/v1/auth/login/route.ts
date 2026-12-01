@@ -9,7 +9,9 @@ import {
 } from "@/server/http/csrf";
 import { getClientIp, getUserAgent } from "@/server/http/request-context";
 import {
-  loginLocal,
+  login,
+  AuthMethodDisabledError,
+  LoginUnavailableError,
   InvalidCredentialsError,
   AccountLockedError,
   ProviderMismatchError,
@@ -21,10 +23,12 @@ import {
   sessionCookieAttributes,
 } from "@/modules/auth/session";
 
-const bodySchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
-});
+const bodySchema = z
+  .object({
+    identifier: z.string().trim().min(1).max(320),
+    password: z.string().min(1).max(1024),
+  })
+  .strict();
 
 export async function POST(request: NextRequest) {
   if (!verifyCsrf(request, { requireToken: false })) {
@@ -49,15 +53,15 @@ export async function POST(request: NextRequest) {
   const userAgent = getUserAgent(request);
 
   try {
-    const user = await loginLocal({
-      email: parsed.data.email,
+    const { user, method } = await login({
+      identifier: parsed.data.identifier,
       password: parsed.data.password,
       ipAddress,
       userAgent,
     });
     const { cookieValue } = await createSession({
       userId: user.id,
-      authProvider: "LOCAL",
+      authProvider: method,
       ipAddress,
       userAgent,
     });
@@ -83,6 +87,12 @@ export async function POST(request: NextRequest) {
     }
     if (err instanceof AccountLockedError) {
       return jsonError(403, "ACCOUNT_LOCKED", err.message);
+    }
+    if (err instanceof AuthMethodDisabledError) {
+      return jsonError(403, "AUTH_METHOD_DISABLED", err.message);
+    }
+    if (err instanceof LoginUnavailableError) {
+      return jsonError(503, "LOGIN_UNAVAILABLE", err.message);
     }
     if (err instanceof ProviderMismatchError) {
       return jsonError(403, "PROVIDER_MISMATCH", err.message);

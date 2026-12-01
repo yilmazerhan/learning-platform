@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { config } from "@/server/config";
+import { isMethodUsable } from "@/modules/auth/methods";
 import { jsonError } from "@/server/http/envelope";
 import { buildLoginRedirectUrl } from "@/modules/auth/saml";
 
 export async function GET(request: NextRequest) {
-  if (!config.AUTH_SAML_ENABLED) {
+  if (!(await isMethodUsable("SAML"))) {
     return jsonError(404, "NOT_FOUND", "SAML sign-in is not enabled.");
   }
 

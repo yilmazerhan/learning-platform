@@ -139,7 +139,6 @@ const envSchema = z
     ARGON2_PARALLELISM: zInt(1, { min: 1 }),
 
     // ---- 4. Authentication providers -----------------------------------
-    AUTH_LOCAL_ENABLED: zBool(true),
     AUTH_SAML_ENABLED: zBool(false),
     SAML_ENTITY_ID: z.string().optional(),
     SAML_ACS_URL: optionalUrl,
@@ -186,6 +185,13 @@ const envSchema = z
       ),
     SAML_ATTR_DEPARTMENT: z.string().default("department"),
     SAML_ATTR_JOB_TITLE: z.string().default("jobtitle"),
+
+    // ---- 4b. Directory (AD / LDAP) -------------------------------------
+    /** Plain `ldap://` without StartTLS sends the bind password unencrypted. Off unless you accept that. */
+    ALLOW_INSECURE_LDAP: zBool(false),
+    LDAP_TLS_REJECT_UNAUTHORIZED: zBool(true),
+    /** Failed LDAP-bind logins before LMS locks the account. Keep it BELOW the directory's own lockout threshold so LMS locks first and the directory account stays usable. */
+    LDAP_LOCKOUT_THRESHOLD: zInt(3, { min: 1 }),
 
     // ---- 5. SMTP / email -------------------------------------------------
     SMTP_HOST: z.string().default(""),

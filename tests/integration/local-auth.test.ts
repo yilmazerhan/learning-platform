@@ -11,7 +11,7 @@ import {
   changePassword,
   completePasswordReset,
   hashPassword,
-  loginLocal,
+  login,
   requestPasswordReset,
 } from "@/modules/auth/local";
 import { createSession, validateSession } from "@/modules/auth/session";
@@ -28,7 +28,7 @@ import {
 /**
  * Exercises AUTHENTICATION.md §2 (local login, lockout, reset, change) and
  * §4 (session death on disable) end to end against the real Postgres test
- * database. loginLocal() rate-limits by email AND by ip — every call here
+ * database. login() rate-limits by email AND by ip — every call here
  * omits ipAddress so unrelated tests (and their unique emails) never share
  * a counter.
  */
@@ -94,18 +94,19 @@ async function makeLocalUser(
   return user;
 }
 
-describe("loginLocal", () => {
+describe("login", () => {
   it("succeeds with the right password, resets counters, records the attempt", async () => {
     const user = await makeLocalUser();
 
-    const result = await loginLocal({
-      email: user.email,
+    const result = await login({
+      identifier: user.email,
       password: VALID_PASSWORD,
     });
 
-    expect(result.id).toBe(user.id);
-    expect(result.failedLoginCount).toBe(0);
-    expect(result.lastLoginAt).not.toBeNull();
+    expect(result.method).toBe("LOCAL");
+    expect(result.user.id).toBe(user.id);
+    expect(result.user.failedLoginCount).toBe(0);
+    expect(result.user.lastLoginAt).not.toBeNull();
 
     const attempt = await prisma.loginAttempt.findFirst({
       where: { email: user.email, successful: true },
@@ -122,7 +123,7 @@ describe("loginLocal", () => {
     const user = await makeLocalUser();
 
     await expect(
-      loginLocal({ email: user.email, password: "wrong-password-entirely" }),
+      login({ identifier: user.email, password: "wrong-password-entirely" }),
     ).rejects.toBeInstanceOf(InvalidCredentialsError);
 
     const updated = await prisma.user.findUniqueOrThrow({
@@ -135,7 +136,7 @@ describe("loginLocal", () => {
     const email = `no-such-user-${randomUUID()}@authtest.local`;
 
     await expect(
-      loginLocal({ email, password: "whatever-12345" }),
+      login({ identifier: email, password: "whatever-12345" }),
     ).rejects.toBeInstanceOf(InvalidCredentialsError);
 
     const attempt = await prisma.loginAttempt.findFirst({
@@ -153,7 +154,7 @@ describe("loginLocal", () => {
     });
 
     await expect(
-      loginLocal({ email: user.email, password: "whatever-12345" }),
+      login({ identifier: user.email, password: "whatever-12345" }),
     ).rejects.toBeInstanceOf(ProviderMismatchError);
   });
 
@@ -161,7 +162,7 @@ describe("loginLocal", () => {
     const user = await makeLocalUser({ status: "DISABLED" });
 
     await expect(
-      loginLocal({ email: user.email, password: VALID_PASSWORD }),
+      login({ identifier: user.email, password: VALID_PASSWORD }),
     ).rejects.toBeInstanceOf(InvalidCredentialsError);
   });
 
@@ -170,12 +171,12 @@ describe("loginLocal", () => {
 
     for (let i = 1; i < config.LOCKOUT_THRESHOLD; i++) {
       await expect(
-        loginLocal({ email: user.email, password: "wrong-password" }),
+        login({ identifier: user.email, password: "wrong-password" }),
       ).rejects.toBeInstanceOf(InvalidCredentialsError);
     }
 
     await expect(
-      loginLocal({ email: user.email, password: "wrong-password" }),
+      login({ identifier: user.email, password: "wrong-password" }),
     ).rejects.toBeInstanceOf(AccountLockedError);
 
     const locked = await prisma.user.findUniqueOrThrow({
@@ -187,7 +188,7 @@ describe("loginLocal", () => {
 
     // The correct password does not bypass an active lock.
     await expect(
-      loginLocal({ email: user.email, password: VALID_PASSWORD }),
+      login({ identifier: user.email, password: VALID_PASSWORD }),
     ).rejects.toBeInstanceOf(AccountLockedError);
 
     const audit = await prisma.auditLog.findFirst({
@@ -293,11 +294,11 @@ describe("password reset", () => {
 
     // Old password no longer works; the new one does.
     await expect(
-      loginLocal({ email: user.email, password: VALID_PASSWORD }),
+      login({ identifier: user.email, password: VALID_PASSWORD }),
     ).rejects.toBeInstanceOf(InvalidCredentialsError);
     await expect(
-      loginLocal({ email: user.email, password: ANOTHER_VALID_PASSWORD }),
-    ).resolves.toMatchObject({ id: user.id });
+      login({ identifier: user.email, password: ANOTHER_VALID_PASSWORD }),
+    ).resolves.toMatchObject({ user: { id: user.id } });
 
     const revokedSession = await prisma.session.findUniqueOrThrow({
       where: { id: oldSession.id },
@@ -414,8 +415,8 @@ describe("changePassword", () => {
     expect(revoked.revokedReason).toBe("PASSWORD_CHANGED");
 
     await expect(
-      loginLocal({ email: user.email, password: ANOTHER_VALID_PASSWORD }),
-    ).resolves.toMatchObject({ id: user.id });
+      login({ identifier: user.email, password: ANOTHER_VALID_PASSWORD }),
+    ).resolves.toMatchObject({ user: { id: user.id } });
   });
 });
 

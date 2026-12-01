@@ -8,7 +8,7 @@ raporlanabilir.
 
 Ödeme altyapısı yoktur, dışarıdan kayıt yoktur, bulut hesabı gerekmez.
 
-> **Durum:** F1 (tasarım dokümanları) ve F2 (iskelet, yetki, ayarlar sayfası, CI) tamam; F3 sürüyor. Faz sırası ve açık sorular için
+> **Durum:** F1 (tasarım), F2 (iskelet, yetki, ayarlar sayfası, CI) ve F3 (AD/LDAP, giriş yöntemleri) tamam; F4 sürüyor. Faz sırası ve açık sorular için
 > [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md).
 
 ## Dokümanlar

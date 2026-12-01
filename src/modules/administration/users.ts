@@ -16,6 +16,7 @@ import type {
 import { prisma } from "@/server/db";
 import { config } from "@/server/config";
 import {
+  ConflictError,
   NotFoundError,
   ProviderMismatchError,
   PasswordPolicyError,
@@ -35,6 +36,8 @@ export interface UserSummaryDto {
   departmentName: string | null;
   status: UserStatus;
   authProvider: AuthProvider;
+  source: "LOCAL" | "DIRECTORY";
+  username: string | null;
   roleKeys: string[];
   lastLoginAt: string | null;
 }
@@ -60,6 +63,8 @@ async function toSummary(
     departmentName: user.department?.name ?? null,
     status: user.status,
     authProvider: user.authProvider,
+    source: user.source,
+    username: user.username,
     roleKeys: user.roles.map((r) => r.role.key),
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
   };
@@ -85,6 +90,7 @@ export async function listUsers(
           OR: [
             { displayName: { contains: filters.q, mode: "insensitive" } },
             { email: { contains: filters.q, mode: "insensitive" } },
+            { username: { contains: filters.q, mode: "insensitive" } },
           ],
         }
       : {}),
@@ -215,6 +221,11 @@ export async function updateUser(
 ): Promise<UserSummaryDto> {
   const existing = await prisma.user.findUnique({ where: { id } });
   if (!existing || existing.deletedAt) throw new NotFoundError();
+  if (existing.source === "DIRECTORY") {
+    throw new ConflictError(
+      "Bu kullanıcı dizinden içe aktarılıyor; profil bilgileri yalnızca dizinde değiştirilebilir.",
+    );
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id }, data: input });

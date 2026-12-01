@@ -34,8 +34,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: System packages (ffmpeg, java for keytool)
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg default-jre-headless
+      - name: System packages (ffmpeg, java for keytool, OpenLDAP for directory tests)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg default-jre-headless slapd ldap-utils
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint

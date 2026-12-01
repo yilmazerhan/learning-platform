@@ -158,13 +158,15 @@ model Department {
 }
 
 model Group {
-  id          String   @id @default(uuid()) @db.Uuid
-  key         String   @unique
+  id          String     @id @default(uuid()) @db.Uuid
+  key         String     @unique
   name        String
   description String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+  isActive    Boolean    @default(true)
+  source      UserSource @default(LOCAL)
+  externalId  String?    @unique
+  createdAt   DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(6)
 
   members UserGroup[]
   roles   GroupRole[]
@@ -182,29 +184,43 @@ model UserGroup {
   @@index([groupId])
 }
 
+enum UserSource {
+  LOCAL
+  DIRECTORY
+}
+
 model User {
-  id                 String       @id @default(uuid()) @db.Uuid
-  email              String       @unique @db.Citext
-  displayName        String
-  firstName          String
-  lastName           String
-  jobTitle           String?
-  departmentId       String?      @db.Uuid
-  status             UserStatus   @default(ACTIVE)
-  authProvider       AuthProvider
-  externalIdentityId String?
-  passwordHash       String?
-  passwordUpdatedAt  DateTime?    @db.Timestamptz(6)
-  mustChangePassword Boolean      @default(false)
-  failedLoginCount   Int          @default(0)
-  lockedUntil        DateTime?    @db.Timestamptz(6)
-  timezone           String?
-  lastLoginAt        DateTime?    @db.Timestamptz(6)
-  createdAt          DateTime     @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime     @updatedAt @db.Timestamptz(6)
-  deletedAt          DateTime?    @db.Timestamptz(6)
+  id                     String       @id @default(uuid()) @db.Uuid
+  email                  String       @unique @db.Citext
+  displayName            String
+  firstName              String
+  lastName               String
+  jobTitle               String?
+  departmentId           String?      @db.Uuid
+  status                 UserStatus   @default(ACTIVE)
+  authProvider           AuthProvider
+  externalIdentityId     String?
+  source                 UserSource   @default(LOCAL)
+  /// Directory's immutable identifier: AD objectGUID or LDAP entryUUID.
+  externalId             String?      @unique
+  username               String?      @unique @db.Citext
+  managerId              String?      @db.Uuid
+  /// Set when directory sync switched the account off; only then may sync switch it back on.
+  directoryDeactivatedAt DateTime?    @db.Timestamptz(6)
+  passwordHash           String?
+  passwordUpdatedAt      DateTime?    @db.Timestamptz(6)
+  mustChangePassword     Boolean      @default(false)
+  failedLoginCount       Int          @default(0)
+  lockedUntil            DateTime?    @db.Timestamptz(6)
+  timezone               String?
+  lastLoginAt            DateTime?    @db.Timestamptz(6)
+  createdAt              DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime     @updatedAt @db.Timestamptz(6)
+  deletedAt              DateTime?    @db.Timestamptz(6)
 
   department Department? @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: SetNull)
+  manager    User?       @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports    User[]      @relation("UserManager")
 
   managedDepartments      Department[]             @relation("DepartmentManager")
   roles                   UserRole[]               @relation("UserRoleUser")
@@ -224,6 +240,7 @@ model User {
 
   @@index([status])
   @@index([departmentId])
+  @@index([managerId])
 }
 
 model Session {
@@ -528,4 +545,65 @@ model GroupRole {
 
   @@id([groupId, roleId])
   @@index([roleId])
+}
+
+enum AuthMethod {
+  LOCAL
+  LDAP
+  SAML
+}
+
+/// Which login methods are switched on. A switched-off method is refused by
+/// the API as well, not only hidden on the login page.
+model AuthMethodSetting {
+  method    AuthMethod @id
+  enabled   Boolean    @default(false)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(6)
+}
+
+enum DirectoryType {
+  AD
+  LDAP
+}
+
+/// Single row (id is always 1). The bind password is AES-256-GCM encrypted
+/// and never returned by any API.
+model DirectoryConnection {
+  id                  Int           @id @default(1)
+  enabled             Boolean       @default(false)
+  type                DirectoryType @default(AD)
+  url                 String        @default("")
+  startTls            Boolean       @default(false)
+  caCertificate       String?
+  bindDn              String        @default("")
+  bindPasswordEnc     String?
+  userBase            String        @default("")
+  userFilter          String        @default("")
+  groupBase           String        @default("")
+  groupFilter         String        @default("")
+  attributeMap        Json          @default("{}")
+  nestedGroups        Boolean       @default(true)
+  syncIntervalMinutes Int           @default(60)
+  updatedById         String?       @db.Uuid
+  updatedAt           DateTime      @updatedAt @db.Timestamptz(6)
+}
+
+enum DirectorySyncStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+model DirectorySyncRun {
+  id         BigInt              @id @default(autoincrement())
+  startedAt  DateTime            @default(now()) @db.Timestamptz(6)
+  finishedAt DateTime?           @db.Timestamptz(6)
+  dryRun     Boolean
+  trigger    String
+  status     DirectorySyncStatus @default(RUNNING)
+  summary    Json?
+  error      String?
+  startedBy  String?             @db.Uuid
+
+  @@index([startedAt(sort: Desc)])
 }
