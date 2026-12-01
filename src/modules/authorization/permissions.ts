@@ -95,6 +95,13 @@ export const PERMISSIONS = [
       "Approve a course version for publishing, or send it back with changes requested",
   },
   {
+    key: "ENROLLMENT_ASSIGN",
+    category: "assignments",
+    action: "edit",
+    description:
+      "Assign courses to people (with a due date) and cancel those assignments",
+  },
+  {
     key: "DIRECTORY_VIEW",
     category: "directory",
     action: "view",

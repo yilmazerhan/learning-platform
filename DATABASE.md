@@ -46,7 +46,7 @@ PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış mi
 **Öğrenme**
 
 - `Enrollment` — userId, courseId, versionId, source (SELF|ASSIGNED), assignedById, dueAt, status (ACTIVE|COMPLETED|CANCELLED), completedAt; benzersiz (userId, courseId) etkin kayıt için
-- `EnrollmentReminder` — enrollmentId, kind (D7|D1|OVERDUE), sentAt; benzersiz (enrollmentId, kind)
+- `EnrollmentReminder` — enrollmentId, kind (FIRST|FINAL|OVERDUE; gün sayıları `REMINDER_FIRST_DAYS`/`REMINDER_FINAL_DAYS`), sentAt; benzersiz (enrollmentId, kind)
 - `WatchSession` — userId, lessonId, cycle, startedAt, endedAt
 - `WatchInterval` — watchSessionId, startSec, endSec
 - `LessonProgress` — userId, lessonId, cycle, coveredSec, completed
@@ -65,7 +65,7 @@ PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış mi
 - `User.email`, `Certificate.number`, `Session.tokenHash` benzersiz
 - Aktif `Enrollment`: (userId, courseId) benzersiz, `status <> 'CANCELLED'`
 - Açık deneme: `QuizAttempt (userId, quizId)` kısmi benzersiz, `submittedAt IS NULL`
-- `Course`/`Lesson` arama: GIN `to_tsvector('turkish', unaccent(...))`, `pg_trgm` başlık indeksi
+- Arama: `tr_norm()` (Türkçe harfleri katlar, aksanı ve büyük/küçük harfi atar; IMMUTABLE) ve `CourseVersion.title` üzerinde `pg_trgm` GIN indeksi
 - `AuditLog`: uygulama rolü yalnızca INSERT/SELECT
 
 ## İki rol modeli

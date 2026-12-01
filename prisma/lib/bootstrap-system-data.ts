@@ -102,6 +102,12 @@ const JOB_SCHEDULES: Array<{
   timezone: string;
 }> = [
   {
+    key: "assignment-reminders",
+    jobType: "ASSIGNMENT_REMINDER",
+    cronExpression: "15 * * * *",
+    timezone: "UTC",
+  },
+  {
     key: "temp-file-cleanup",
     jobType: "TEMP_FILE_CLEANUP",
     cronExpression: "0 * * * *",

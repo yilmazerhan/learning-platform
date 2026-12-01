@@ -43,5 +43,12 @@ export {
   nextStatus,
   type WorkflowAction,
 } from "./workflow";
+export {
+  getCatalogCourse,
+  listCatalog,
+  type CatalogCourseDto,
+  type CatalogDetailDto,
+  type CatalogFilter,
+} from "./browse";
 export * from "./validation";
 export type * from "./types";

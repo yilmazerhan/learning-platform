@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1–F7 tamamlandı. F8 sırada.
+**Durum:** F1–F8 tamamlandı. F9 sırada.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -955,7 +955,7 @@ Kararlar ve sapmalar:
 
 ### K2 · Öğrenme ve ölçme
 
-#### F8 · Katalog, kayıt ve eğitim ataması — L
+#### F8 · Katalog, kayıt ve eğitim ataması — L — **tamamlandı**
 
 **Kapsam:**
 
@@ -975,6 +975,45 @@ yapamıyor; atama izni gruptan gelen kullanıcı atama yapabiliyor, gruptan
 kullanıcıya atama yapılamıyor; atanan kişi bildirimi ve e-postayı alıyor; her
 hatırlatma tam bir kez gidiyor (zamanlayıcı iki kez tetiklense de);
 tamamlanmış veya iptal edilmiş atamaya hatırlatma gitmiyor.
+
+**Faz raporu (F8).** `src/modules/enrollment` (kayıt, atama, hatırlatma,
+görünürlük) ve `catalog/browse.ts` (katalog, arama). Katılımcı ekranları:
+Ana sayfa (bana atananlar, devam edenler, tamamlananlar, yeni kurslar),
+`/catalog` (arama, kategori ve seviye süzgeci), `/catalog/[id]` (kurs sayfası,
+"Kursa kaydol"); yetkililer için `/assignments` (liste, süzgeç, yeni atama
+penceresi, iptal). Kayıt, o an yayında olan sürüme bağlanır; sonradan yayımlanan
+sürüm mevcut kayıtlıyı taşımaz. Atama: kişi veya grup (grup, o anki üyelere
+açılır), isteğe bağlı son tarih, uygulama içi bildirim + e-posta, iptal; her
+atama ve iptal denetim kaydında. Görünürlük kuralı (departman/grup) listede,
+aramada, kurs sayfasında ve kayıtta uygulanır; atama kuralı aşar. Hatırlatma:
+`ASSIGNMENT_REMINDER` işi saatlik çalışır; her aşama `EnrollmentReminder`'a
+benzersiz anahtarla, bildirimle aynı işlemde yazıldığı için tam bir kez gider.
+Kayıtlı katılımcı artık kendi sürümündeki videoları alabiliyor (F6'da bırakılan
+`canAccessVideo` kuralı).
+
+Testler: 36 entegrasyon (Türkçe arama: "is guvenligi", "IŞIK/ışık/ISIK", "ÇALIŞAN",
+"sağlık→sağlığı"; açıklama, kazanım ve ders başlığı eşleşmesi; her kelime
+gerekli; `%`/`_`/`\` düz karakter; başlık sıralaması; kategori/seviye süzgeci;
+grup ve departman kısıtının liste/arama/ayrıntı/kayıtta uygulanması; atamanın
+kuralı aşması ve iptalle kapanması; eş zamanlı kayıt/atama tek kayıt üretir;
+pasif kullanıcıya atama yok; aynı kişiye ikinci atama yok; yetkisiz kullanıcı
+atayamaz; yetki gruptan gelir ve gruptan çıkınca biter; geçmiş tarih ve
+yayında olmayan kurs reddi; iptal ve yeniden atama; tamamlanmış veya
+kendi seçilmiş kayıt iptal edilemez; hatırlatma çizelgesi, üç aşamanın tek
+seferlik gönderimi, üç eş zamanlı zamanlayıcı, tamamlanmış/iptal/pasif/tarihsiz
+kayıtlara gönderilmemesi) ve 3 uçtan uca (arama → kayıt → ana sayfa; atama →
+bildirim → iptal; yetkisiz erişim; axe temiz). Toplam 22 uçtan uca test.
+
+Kararlar ve sapmalar:
+
+- Arama PostgreSQL FTS değil, katlanmış metinde alt dize eşleşmesi: `unaccent` sonrası `ğ→g` olunca Türkçe kök bulucu "sağlığı"yı "sağlık"a indirgeyemiyor (denendi: katlanmış metinde eşleşme yok, katlanmamış metinde var). ASCII yazılmış sorgu ("is guvenligi") ancak katlama ile bulunabildiği için katlama seçildi; beş harften uzun kelimeler son harfsiz de eşleşir (sağlık→sağlığı, güvenlik→güvenliği). Gerçek bir kök bulucu değildir: "kitaplar" sorgusu "kitap"ı bulmaz. Kurs sayısı yüzlerle sınırlı olduğundan başlıkta `pg_trgm` indeksi yeterli.
+- Hatırlatma gün sayıları "sistem ayarı" yerine ortam değişkeni (`REMINDER_FIRST_DAYS`=7, `REMINDER_FINAL_DAYS`=1); ayar sayfası alanı istenirse F13'te taşınır. Atama anında zaten geçmiş olan aşama atlanır (son tarihe 3 gün kala atanan kişiye "7 gün kaldı" gitmez); zamanlayıcı uzun süre kapalı kalırsa yalnızca en son aşama gider.
+- Kendi seçtiği kursa sonradan atama: zaten kayıtlı sayılır ve atanmaz (sebebi "zaten kayıtlı" olarak gösterilir). Kişiyi gerçekten bağlamak istenirse mevcut kaydın atamaya çevrilmesi ayrı bir karar.
+- Tamamlanmış kayıt yeniden atamayı engeller (aynı kişiye aynı kurs ikinci kez atanamaz kuralı); yıllık tekrar eğitimi F19 önerilerinde.
+- Kurs sayfasında "Öğrenmeye başla" bağlantısı yok: öğrenme ekranı F9'da gelecek ve düğme o zaman eklenecek.
+- Atayanın kurs listesi, görünürlük kuralından bağımsız tüm yayındaki kurslardır (atama kuralı aşar); ancak yalnızca `ENROLLMENT_ASSIGN` sahibi görür.
+- Tohum verisinde izin yalnızca Admin rolünde. Başka role vermek için Yönetim > Roller.
+- Kurs oluşturucuda gerçek bir yarış düzeltildi (F4'ten kalma, aralıklı uçtan uca hatası olarak yakalandı): art arda yapılan iki değişiklik (örn. yukarı taşı, sonra başka bölüme taşı) sunucuya ters sırada ulaşıp eskisi kazanabiliyordu. Artık istekler kullanıcının yaptığı sırayla birbiri ardına gönderiliyor ve ekrana yalnızca en yeni yanıt yazılıyor.
 
 #### F9 · Öğrenme ekranı ve izleme takibi — L
 

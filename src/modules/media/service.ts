@@ -3,6 +3,7 @@ import { prisma } from "@/server/db";
 import { NotFoundError } from "@/server/http/handler";
 import { can, type AuthorizedUser } from "@/modules/authorization";
 import { coursesUsingVideo } from "@/modules/catalog";
+import { isEnrolledForVideo } from "@/modules/enrollment";
 import { listSubtitles, type SubtitleDto } from "./subtitles";
 
 export interface VideoDto {
@@ -19,9 +20,8 @@ export interface VideoDto {
 }
 
 /**
- * Who may see a video. Today: its uploader and the instructors of a course
- * that uses it (and admins). Enrolled participants join this rule in F8, when
- * enrollment exists; until then no participant can reach a video.
+ * Who may see a video: its uploader, the instructors of a course that uses it
+ * (and admins), and participants enrolled in a version that contains it.
  */
 export async function canAccessVideo(
   authz: AuthorizedUser,
@@ -29,13 +29,19 @@ export async function canAccessVideo(
 ): Promise<boolean> {
   if (video.uploaderId === authz.id) return true;
   const courses = await coursesUsingVideo(video.id);
-  return courses.some((c) =>
-    can(authz, "COURSE_VIEW", {
-      kind: "course",
-      ownerId: c.ownerId,
-      instructorIds: c.instructorIds,
-    }),
-  );
+  if (
+    courses.some((c) =>
+      can(authz, "COURSE_VIEW", {
+        kind: "course",
+        ownerId: c.ownerId,
+        instructorIds: c.instructorIds,
+      }),
+    )
+  ) {
+    return true;
+  }
+  // A participant sees the videos of the version they are enrolled in.
+  return isEnrolledForVideo(authz.id, video.id);
 }
 
 /** Instructors of a course using the video (or admins) may see its processing state. Anyone else gets 404. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye } from "lucide-react";
@@ -39,10 +39,21 @@ export function CourseBuilder({
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  // Only the newest request may write the screen: an older response that
+  // arrives late would otherwise bring back a layout the user already left.
+  const latest = useRef(0);
+  // Changes are sent one after another, in the order the user made them. Two in
+  // flight at once can reach the server in either order, and the older one would win.
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+
   const load = useCallback(async () => {
     setError(null);
+    const mine = ++latest.current;
     try {
-      setCourse(await getJson<CourseDetailDto>(`/api/v1/courses/${courseId}`));
+      const fresh = await getJson<CourseDetailDto>(
+        `/api/v1/courses/${courseId}`,
+      );
+      if (mine === latest.current) setCourse(fresh);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Bir sorun oluştu.");
     }
@@ -54,8 +65,12 @@ export function CourseBuilder({
 
   /** Runs a mutation that returns the fresh course; on failure shows why and re-syncs from the server. */
   async function run(action: () => Promise<CourseDetailDto>, failure: string) {
+    const mine = ++latest.current;
+    const result = chain.current.then(action);
+    chain.current = result.catch(() => undefined);
     try {
-      setCourse(await action());
+      const next = await result;
+      if (mine === latest.current) setCourse(next);
     } catch (err) {
       toast({
         title: err instanceof ApiError ? err.message : failure,

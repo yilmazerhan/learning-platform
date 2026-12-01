@@ -209,6 +209,10 @@ const envSchema = z
     UPLOAD_MAX_GB: zInt(4, { min: 1, max: 50 }),
     /** true = a course version must be approved by a reviewer before it can be published. */
     COURSE_REVIEW_REQUIRED: zBool(false),
+    /** Days before an assignment's due date for the first reminder. */
+    REMINDER_FIRST_DAYS: zInt(7, { min: 2, max: 60 }),
+    /** Days before the due date for the final reminder. */
+    REMINDER_FINAL_DAYS: zInt(1, { min: 1, max: 30 }),
     /** Fastest playback speed the player offers (also the ceiling for watch tracking). */
     WATCH_MAX_RATE: zInt(2, { min: 1, max: 4 }),
     /** Longest video accepted, in minutes. */

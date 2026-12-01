@@ -108,7 +108,16 @@ test("an instructor publishes, the live version is frozen, and a new version can
   await page
     .getByLabel("Ders başlığı", { exact: true })
     .fill("Tanıtım (güncel)");
-  await page.getByLabel("Ders başlığı", { exact: true }).blur();
+  // Wait for the rename to reach the server before comparing against it.
+  await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        /\/lessons\//.test(r.url()) &&
+        r.request().method() === "PATCH" &&
+        r.ok(),
+    ),
+    page.getByLabel("Ders başlığı", { exact: true }).blur(),
+  ]);
   await expect(page.getByLabel("Ders başlığı", { exact: true })).toHaveValue(
     "Tanıtım (güncel)",
   );

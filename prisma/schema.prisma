@@ -221,13 +221,15 @@ model User {
   updatedAt              DateTime     @updatedAt @db.Timestamptz(6)
   deletedAt              DateTime?    @db.Timestamptz(6)
 
-  department     Department?        @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: SetNull)
-  manager        User?              @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
-  reports        User[]             @relation("UserManager")
-  ownedCourses   Course[]           @relation("CourseOwner")
-  coInstructed   CourseInstructor[]
-  uploadedVideos Video[]            @relation("VideoUploader")
-  uploadSessions UploadSession[]
+  department          Department?        @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: SetNull)
+  manager             User?              @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports             User[]             @relation("UserManager")
+  ownedCourses        Course[]           @relation("CourseOwner")
+  coInstructed        CourseInstructor[]
+  uploadedVideos      Video[]            @relation("VideoUploader")
+  uploadSessions      UploadSession[]
+  enrollments         Enrollment[]       @relation("EnrollmentUser")
+  assignedEnrollments Enrollment[]       @relation("EnrollmentAssigner")
 
   managedDepartments      Department[]             @relation("DepartmentManager")
   roles                   UserRole[]               @relation("UserRoleUser")
@@ -675,6 +677,7 @@ model Course {
   category    Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   instructors CourseInstructor[]
   versions    CourseVersion[]    @relation("CourseVersions")
+  enrollments Enrollment[]
 
   @@index([ownerId])
   @@index([categoryId])
@@ -715,9 +718,10 @@ model CourseVersion {
   createdAt     DateTime            @default(now()) @db.Timestamptz(6)
   updatedAt     DateTime            @updatedAt @db.Timestamptz(6)
 
-  course   Course                 @relation("CourseVersions", fields: [courseId], references: [id], onDelete: Cascade)
-  sections Section[]
-  rules    CourseVisibilityRule[]
+  course      Course                 @relation("CourseVersions", fields: [courseId], references: [id], onDelete: Cascade)
+  sections    Section[]
+  rules       CourseVisibilityRule[]
+  enrollments Enrollment[]
 
   @@unique([courseId, number])
   @@index([status])
@@ -844,4 +848,68 @@ model UploadSession {
 
   @@index([status, expiresAt])
   @@index([userId])
+}
+
+// =========================================================================
+// Enrollment and assignment (F8)
+// =========================================================================
+
+enum EnrollmentSource {
+  SELF
+  ASSIGNED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ReminderKind {
+  FIRST
+  FINAL
+  OVERDUE
+}
+
+/// A person's place in a course, bound to the version that was live when they
+/// joined. At most one non-cancelled row per (user, course): a partial unique
+/// index in the migration, since Prisma cannot express it.
+model Enrollment {
+  id            String           @id @default(uuid()) @db.Uuid
+  userId        String           @db.Uuid
+  courseId      String           @db.Uuid
+  versionId     String           @db.Uuid
+  source        EnrollmentSource
+  assignedById  String?          @db.Uuid
+  dueAt         DateTime?        @db.Timestamptz(6)
+  status        EnrollmentStatus @default(ACTIVE)
+  completedAt   DateTime?        @db.Timestamptz(6)
+  cancelledAt   DateTime?        @db.Timestamptz(6)
+  cancelledById String?          @db.Uuid
+  createdAt     DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime         @updatedAt @db.Timestamptz(6)
+
+  user       User                 @relation("EnrollmentUser", fields: [userId], references: [id], onDelete: Cascade)
+  assignedBy User?                @relation("EnrollmentAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  course     Course               @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  version    CourseVersion        @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  reminders  EnrollmentReminder[]
+
+  @@index([userId, status])
+  @@index([courseId, status])
+  @@index([status, dueAt])
+  @@index([assignedById])
+}
+
+/// One row per reminder actually sent; the unique key is what makes a reminder
+/// go out exactly once however often the scheduler fires.
+model EnrollmentReminder {
+  id           String       @id @default(uuid()) @db.Uuid
+  enrollmentId String       @db.Uuid
+  kind         ReminderKind
+  sentAt       DateTime     @default(now()) @db.Timestamptz(6)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, kind])
 }

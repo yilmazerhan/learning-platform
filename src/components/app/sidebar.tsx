@@ -9,7 +9,9 @@ import {
   Bell,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   LayoutDashboard,
+  Library,
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -29,6 +31,8 @@ import {
  */
 export const NAV_ICONS = {
   dashboard: LayoutDashboard,
+  catalog: Library,
+  assignments: ClipboardList,
   courses: BookOpen,
   notifications: Bell,
   reports: BarChart3,

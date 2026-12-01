@@ -17,6 +17,8 @@ export default defineConfig({
   // cross-spec interference instead of chasing individual races.
   fullyParallel: false,
   workers: 1,
+  // The dev server compiles each page on first visit; long journeys need more than the 30 s default.
+  timeout: 60_000,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
