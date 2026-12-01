@@ -5,13 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  BookOpen,
   Bell,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
-  FileText,
   LayoutDashboard,
-  PlusCircle,
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -31,9 +29,7 @@ import {
  */
 export const NAV_ICONS = {
   dashboard: LayoutDashboard,
-  posts: FileText,
-  create: PlusCircle,
-  approvals: ClipboardCheck,
+  courses: BookOpen,
   notifications: Bell,
   reports: BarChart3,
   admin: ShieldCheck,

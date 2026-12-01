@@ -218,9 +218,11 @@ model User {
   updatedAt              DateTime     @updatedAt @db.Timestamptz(6)
   deletedAt              DateTime?    @db.Timestamptz(6)
 
-  department Department? @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: SetNull)
-  manager    User?       @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
-  reports    User[]      @relation("UserManager")
+  department   Department?        @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: SetNull)
+  manager      User?              @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports      User[]             @relation("UserManager")
+  ownedCourses Course[]           @relation("CourseOwner")
+  coInstructed CourseInstructor[]
 
   managedDepartments      Department[]             @relation("DepartmentManager")
   roles                   UserRole[]               @relation("UserRoleUser")
@@ -606,4 +608,142 @@ model DirectorySyncRun {
   startedBy  String?             @db.Uuid
 
   @@index([startedAt(sort: Desc)])
+}
+
+// =========================================================================
+// Courses (F4). Content lives on a CourseVersion; a published version is
+// immutable (enforced in the catalog module, F7), edits open a new draft.
+// =========================================================================
+
+enum CourseStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum CourseVersionStatus {
+  DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum VisibilityKind {
+  DEPARTMENT
+  GROUP
+}
+
+enum LessonKind {
+  VIDEO
+}
+
+model Category {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  name      String
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  courses Course[]
+}
+
+model Course {
+  id               String       @id @default(uuid()) @db.Uuid
+  ownerId          String       @db.Uuid
+  categoryId       String?      @db.Uuid
+  status           CourseStatus @default(ACTIVE)
+  currentVersionId String?      @unique @db.Uuid
+  createdAt        DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @db.Timestamptz(6)
+
+  owner       User               @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  category    Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  instructors CourseInstructor[]
+  versions    CourseVersion[]    @relation("CourseVersions")
+
+  @@index([ownerId])
+  @@index([categoryId])
+}
+
+model CourseInstructor {
+  courseId String @db.Uuid
+  userId   String @db.Uuid
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, userId])
+  @@index([userId])
+}
+
+model CourseVersion {
+  id          String              @id @default(uuid()) @db.Uuid
+  courseId    String              @db.Uuid
+  number      Int
+  status      CourseVersionStatus @default(DRAFT)
+  title       String
+  description String              @default("")
+  outcomes    Json                @default("[]")
+  level       CourseLevel         @default(BEGINNER)
+  /// Default pass mark for this course's section quizzes (percent).
+  passRate    Int                 @default(80)
+  /// false = visible to everyone; true = only to the rules below.
+  restricted  Boolean             @default(false)
+  coverKey    String?
+  publishedAt DateTime?           @db.Timestamptz(6)
+  createdAt   DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @db.Timestamptz(6)
+
+  course   Course                 @relation("CourseVersions", fields: [courseId], references: [id], onDelete: Cascade)
+  sections Section[]
+  rules    CourseVisibilityRule[]
+
+  @@unique([courseId, number])
+  @@index([status])
+}
+
+model CourseVisibilityRule {
+  id        String         @id @default(uuid()) @db.Uuid
+  versionId String         @db.Uuid
+  kind      VisibilityKind
+  targetId  String         @db.Uuid
+
+  version CourseVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, kind, targetId])
+}
+
+model Section {
+  id        String @id @default(uuid()) @db.Uuid
+  versionId String @db.Uuid
+  position  Int
+  title     String
+
+  version CourseVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@index([versionId, position])
+}
+
+model Lesson {
+  id          String     @id @default(uuid()) @db.Uuid
+  sectionId   String     @db.Uuid
+  /// Stable across versions so progress can carry over to an unchanged lesson.
+  lessonKey   String     @default(uuid()) @db.Uuid
+  position    Int
+  kind        LessonKind @default(VIDEO)
+  title       String
+  description String     @default("")
+
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@index([sectionId, position])
+  @@index([lessonKey])
 }

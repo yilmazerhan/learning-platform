@@ -64,6 +64,30 @@ export const PERMISSIONS = [
     description: "Edit departments",
   },
   {
+    key: "COURSE_VIEW",
+    category: "courses",
+    action: "view",
+    description: "Open the course builder and see the courses you teach",
+  },
+  {
+    key: "COURSE_EDIT",
+    category: "courses",
+    action: "edit",
+    description: "Create courses and edit the ones you own or co-teach",
+  },
+  {
+    key: "COURSE_DELETE",
+    category: "courses",
+    action: "delete",
+    description: "Delete or archive courses you own",
+  },
+  {
+    key: "COURSE_MANAGE_ALL",
+    category: "courses",
+    action: "other",
+    description: "Edit, delete and archive any course, not only your own",
+  },
+  {
     key: "DIRECTORY_VIEW",
     category: "directory",
     action: "view",

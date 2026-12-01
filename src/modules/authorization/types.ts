@@ -16,4 +16,8 @@ export interface AuthorizedUser {
  * policy are grant-only; pass no resource for those. Course ownership
  * policies join this union in the content phase.
  */
-export type PolicyResource = never;
+export type PolicyResource = {
+  kind: "course";
+  ownerId: string;
+  instructorIds: readonly string[];
+};

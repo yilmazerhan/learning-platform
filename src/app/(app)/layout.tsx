@@ -47,6 +47,9 @@ export default async function AppLayout({
 
   const navItems: SidebarNavItem[] = [
     { label: "Ana sayfa", href: "/dashboard", iconId: "dashboard" },
+    ...(authz.permissions.has("COURSE_VIEW")
+      ? [{ label: "Kurslarım", href: "/courses", iconId: "courses" as const }]
+      : []),
     {
       label: "Bildirimler",
       href: "/notifications",

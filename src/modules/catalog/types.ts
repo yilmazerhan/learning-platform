@@ -1,0 +1,79 @@
+export interface LessonDto {
+  id: string;
+  lessonKey: string;
+  position: number;
+  title: string;
+  description: string;
+  kind: "VIDEO";
+}
+
+export interface SectionDto {
+  id: string;
+  position: number;
+  title: string;
+  lessons: LessonDto[];
+}
+
+export interface VisibilityRuleDto {
+  kind: "DEPARTMENT" | "GROUP";
+  targetId: string;
+  label: string;
+}
+
+export interface CourseVersionDto {
+  id: string;
+  number: number;
+  status:
+    | "DRAFT"
+    | "IN_REVIEW"
+    | "CHANGES_REQUESTED"
+    | "APPROVED"
+    | "PUBLISHED"
+    | "ARCHIVED";
+  title: string;
+  description: string;
+  outcomes: string[];
+  level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+  passRate: number;
+  restricted: boolean;
+  rules: VisibilityRuleDto[];
+}
+
+export interface PersonDto {
+  id: string;
+  displayName: string;
+  email: string;
+}
+
+export interface CourseDetailDto {
+  id: string;
+  status: "ACTIVE" | "ARCHIVED";
+  categoryId: string | null;
+  owner: PersonDto;
+  instructors: PersonDto[];
+  version: CourseVersionDto;
+  sections: SectionDto[];
+  /** Whether the version's status allows content changes (drafts only). */
+  editable: boolean;
+  /** Whether the course can still be deleted outright (never published). */
+  deletable: boolean;
+}
+
+export interface CourseSummaryDto {
+  id: string;
+  title: string;
+  status: "ACTIVE" | "ARCHIVED";
+  versionStatus: CourseVersionDto["status"];
+  categoryName: string | null;
+  ownerName: string;
+  sectionCount: number;
+  lessonCount: number;
+  updatedAt: string;
+}
+
+export interface CategoryDto {
+  id: string;
+  key: string;
+  name: string;
+  position: number;
+}

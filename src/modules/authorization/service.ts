@@ -12,13 +12,31 @@ import { PERMISSIONS, type PermissionKey } from "./permissions";
 import type { AuthorizedUser, PolicyResource } from "./types";
 import { ForbiddenError } from "./errors";
 
+const COURSE_SCOPED = new Set<PermissionKey>([
+  "COURSE_VIEW",
+  "COURSE_EDIT",
+  "COURSE_DELETE",
+]);
+
+/**
+ * A grant is necessary but, for course permissions on a concrete course,
+ * not sufficient: an instructor works on their own and co-taught courses,
+ * and only COURSE_MANAGE_ALL (admins) reaches every course.
+ */
 export function can(
   user: AuthorizedUser,
   permission: PermissionKey,
   resource?: PolicyResource,
 ): boolean {
-  void resource; // no resource-scoped policies yet; course ownership joins in F4
-  return user.permissions.has(permission);
+  if (!user.permissions.has(permission)) return false;
+  if (COURSE_SCOPED.has(permission) && resource?.kind === "course") {
+    return (
+      user.permissions.has("COURSE_MANAGE_ALL") ||
+      resource.ownerId === user.id ||
+      resource.instructorIds.includes(user.id)
+    );
+  }
+  return true;
 }
 
 export function assert(

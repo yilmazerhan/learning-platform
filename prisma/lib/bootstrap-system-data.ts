@@ -23,6 +23,9 @@ const PARTICIPANT_PERMISSIONS: PermissionKey[] = [];
 
 const INSTRUCTOR_PERMISSIONS: PermissionKey[] = [
   ...PARTICIPANT_PERMISSIONS,
+  "COURSE_VIEW",
+  "COURSE_EDIT",
+  "COURSE_DELETE",
   "REPORT_VIEW",
 ];
 

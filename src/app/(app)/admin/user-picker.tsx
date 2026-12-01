@@ -20,9 +20,12 @@ export interface UserOption {
 export function UserPicker({
   onSelect,
   placeholder = "Search by name or email…",
+  searchUrl = (q) => `/api/v1/users?q=${encodeURIComponent(q)}&pageSize=8`,
 }: {
   onSelect: (user: UserOption) => void;
   placeholder?: string;
+  /** Where to search. Defaults to the admin user list; the course builder passes the people search its callers may use. */
+  searchUrl?: (query: string) => string;
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<UserOption[] | null>(null);
@@ -37,9 +40,7 @@ export function UserPicker({
     setSearching(true);
     setError(null);
     try {
-      const data = await getJson<UserOption[]>(
-        `/api/v1/users?q=${encodeURIComponent(query.trim())}&pageSize=8`,
-      );
+      const data = await getJson<UserOption[]>(searchUrl(query.trim()));
       setResults(data);
     } catch (err) {
       setError(

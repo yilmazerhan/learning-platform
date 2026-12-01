@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1, F2 ve F3 tamamlandı. F4 sürüyor.
+**Durum:** F1–F4 tamamlandı. F5 sürüyor.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -780,7 +780,7 @@ Kararlar ve sapmalar:
 - LMS kilitleme eşiği LDAP kullanıcıları için ayrı (`LDAP_LOCKOUT_THRESHOLD`, 3).
 - Yönetici hesabı gibi yerel hesaplar dizin kapalıyken de girebilir; "en az bir yöntem açık kalmalı" kuralı kilitlenmeyi önler.
 
-#### F4 · Kurs, bölüm ve video modeli; kurs oluşturucu — L
+#### F4 · Kurs, bölüm ve video modeli; kurs oluşturucu — L — **tamamlandı**
 
 **Hedef:** Eğitmenin uçtan uca bir kurs taslağı hazırlayabilmesi.
 
@@ -796,6 +796,27 @@ Kararlar ve sapmalar:
 
 **Bitti sayılır:** TC4 geçiyor; başka bir eğitmen kursu API'den dahi
 düzenleyemiyor; kayıtlı katılımcısı olan kurs silinemiyor, arşivleniyor.
+
+**Faz raporu (F4).** Katalog modülü (`src/modules/catalog`): kurs, sürüm,
+bölüm, ders, kategori, ortak eğitmen, görünürlük kuralı. Kurs oluşturucu
+ekranı (`/courses/[id]/edit`): sürükle-bırak ve klavyeyle sıralanabilen
+müfredat (`@dnd-kit`, MIT, paketlenir), düğmeyle yukarı/aşağı taşıma, dersi
+başka bölüme taşıma, satır içi başlık düzenleme, kurs bilgileri, görünürlük,
+ortak eğitmenler, "katılımcı gözüyle önizle". Kurslarım listesi, sidebar
+bağlantısı.
+
+Testler: 243 birim/entegrasyon (18'i katalog: sahiplik, IDOR, sıralama,
+bayat istemci, silme/arşivleme) ve 15 uçtan uca (axe dâhil) geçiyor.
+
+Kararlar ve sapmalar:
+
+- Yetki: `COURSE_VIEW/EDIT/DELETE` yalnızca kursun sahibi ve ortak eğitmenleri için geçerli; `COURSE_MANAGE_ALL` (Admin) hepsine erişir. Başkasının kursu API'de 403, sayfada 404.
+- Sürüm durumu `DRAFT` ve `CHANGES_REQUESTED` dışında içerik değiştirilemez (sunucuda zorlanıyor). Durumları değiştiren makine F7'de; şimdilik her kurs taslak başlıyor, testler diğer durumları doğrudan veritabanında kuruyor.
+- Silme kuralı: hiç yayımlanmamış kurs silinir; yayımlanmış kurs arşivlenir. "Kayıtlı katılımcısı varsa silinmez" kuralı kayıt modeli (F8) gelince genişleyecek; o güne kadar yayımlanma ölçütü kullanılıyor.
+- Sıralama tek istekte tüm müfredatı gönderir; eksik veya fazla öğe içeren (bayat) istek 409 ile reddedilir, sessizce içerik silmez.
+- Ders türü şimdilik yalnızca video (makale ve PDF öneriydi, kapsama alınmadı). Derslerde video bağlantısı F5'te eklenecek; oluşturucu "Video eklenmedi" gösteriyor.
+- Kapak görseli alanı (`coverKey`) şemada var ama yükleme arayüzü yok; ayrı bir ihtiyaç doğarsa F8'de eklenir.
+- Bölüm sınavının yeri F10'da `Section`'a bağlanacak `Quiz` modeliyle gelecek.
 
 #### F5 · Video işleme hattı — L
 

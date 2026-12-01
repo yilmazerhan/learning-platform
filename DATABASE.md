@@ -1,6 +1,6 @@
 # DATABASE.md
 
-> **Uygulanan şema `prisma/schema.prisma`'dır.** Bu belge hedef modeli anlatır; F2 sonunda şemada olanlar: kimlik ve yetki (`User`, `Session`, `Role`, `Permission`, `RolePermission`, `UserRole`, `Group`, `UserGroup`, `GroupRole`, `Department`; `User.source/externalId/username/managerId`, `Group.source/externalId`), parola sıfırlama, giriş denemeleri, SAML tekrar koruması, `SystemSetting`, `SmtpSettings`, `BrandAsset`, `AuthMethodSetting`, `DirectoryConnection`, `DirectorySyncRun`, bildirim, e-posta, iş kuyruğu, `RetentionPolicy/Run`, `AuditLog`. Geri kalanı ilgili fazda eklenir.
+> **Uygulanan şema `prisma/schema.prisma`'dır.** Bu belge hedef modeli anlatır; F2 sonunda şemada olanlar: kimlik ve yetki (`User`, `Session`, `Role`, `Permission`, `RolePermission`, `UserRole`, `Group`, `UserGroup`, `GroupRole`, `Department`; `User.source/externalId/username/managerId`, `Group.source/externalId`), `Category`, `Course`, `CourseInstructor`, `CourseVersion`, `CourseVisibilityRule`, `Section`, `Lesson`, parola sıfırlama, giriş denemeleri, SAML tekrar koruması, `SystemSetting`, `SmtpSettings`, `BrandAsset`, `AuthMethodSetting`, `DirectoryConnection`, `DirectorySyncRun`, bildirim, e-posta, iş kuyruğu, `RetentionPolicy/Run`, `AuditLog`. Geri kalanı ilgili fazda eklenir.
 
 PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış migration düzenlenmez. Zaman damgaları `timestamptz`, kimlikler UUID (`gen_random_uuid()`). Eklentiler: `citext`, `unaccent`, `pg_trgm`.
 
