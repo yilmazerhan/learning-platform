@@ -178,7 +178,7 @@ gelir:
 AD'deki iki eşleşme kuralı Microsoft'un
 [arama filtresi sözdizimi](https://learn.microsoft.com/en-us/windows/win32/adsi/search-filter-syntax)
 sayfasında tanımlı. OpenLDAP'ta iç içe grubu sunucu tarafında çözen bir
-karşılık yok; gerekirse LMS'in kendisi çözer (§10, soru 8).
+karşılık yok; gerekirse LMS'in kendisi çözer (§10, soru 7).
 
 Gruplar LMS'te salt okunurdur: üyelikleri dizinden gelir, LMS'te
 değiştirilmez. Ad, soyad, e-posta, departman, unvan ve yönetici de eşlenir.
@@ -419,6 +419,7 @@ bir teste dönüşür.
 | Ü8 | Kullanıcılar ve gruplar AD'den veya LDAP sunucusundan içe aktarılır; yetki kullanıcıya veya gruba tanımlanabilir | Dizin senkronizasyonu genel LDAP'ı da kapsıyor; yetki modeline gruba rol verme eklendi (A15) | F2, F3 |
 | Ü9 | TypeScript altyapısıyla devam                                             | Yığın kesinleşti                                                                                                     | —            |
 | Ü10 | Logo, isim, SSL sertifikası ve e-posta yapılandırmasının yönetildiği bir ayarlar sayfası | F2'ye eklendi; SMTP ayarları veritabanına taşındı; sırların şifrelenmesi F13'ten F2'ye alındı | F2 |
+| Ü11 | SSL sertifikası için JKS yeterli | PEM ve PFX desteği eklenmeyecek; devralınan yükleyici olduğu gibi kalıyor | F2 |
 
 ### 5.4 Dokümanla ayrıştığımız noktalar ve karar gerekenler
 
@@ -677,7 +678,7 @@ Admin'de. Her değişiklik eski ve yeni değeriyle denetim kaydına yazılır
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Genel          | Platform adı. Üst menüde, tarayıcı sekmesinde, giriş sayfasında, e-postalarda ve sertifika PDF'inde (F11) kullanılır. Kurulumdaki `APP_NAME` yalnızca ilk değerdir.                                                                                                                          |
 | Logo           | PNG, JPEG veya WebP yükleme; SVG reddedilir, çünkü içinde betik taşıyabilir. Devralınan yükleme hattından geçer: uzantı ve gerçek içerik kontrolü, Sharp ile yeniden kodlama, meta veri temizliği, boyut sınırı. Üst menüde, giriş sayfasında, e-postalarda ve sertifika PDF'inde görünür. E-postada gömülü ek olarak gider; alıcının LMS sunucusuna erişmesi gerekmez. Logo yoksa platform adı yazıyla gösterilir. |
-| SSL sertifikası | Mevcut sertifikanın konusu, yayıncısı, geçerlilik tarihleri, parmak izi ve kendinden imzalı olup olmadığı. 30 günden az kaldıysa uyarı. Yeni sertifika yükleme (devralınan: JKS anahtar deposu ve parolası). Kaydetmeden önce anahtarın sertifikayla eşleştiği, sürenin dolmadığı ve sertifikanın platformun alan adını kapsadığı kontrol edilir. Dosyalar atomik olarak değiştirilir, Nginx yeni sertifikayı açık bağlantıları koparmadan yükler (devralınan). |
+| SSL sertifikası | Mevcut sertifikanın konusu, yayıncısı, geçerlilik tarihleri, parmak izi ve kendinden imzalı olup olmadığı. 30 günden az kaldıysa uyarı. Yeni sertifika yükleme: yalnızca JKS anahtar deposu ve parolası (devralınan, Ü11). Kaydetmeden önce anahtarın sertifikayla eşleştiği, sürenin dolmadığı ve sertifikanın platformun alan adını kapsadığı kontrol edilir. Dosyalar atomik olarak değiştirilir, Nginx yeni sertifikayı açık bağlantıları koparmadan yükler (devralınan). |
 | E-posta        | SMTP sunucusu, port, bağlantı güvenliği (yok, STARTTLS, TLS), kullanıcı adı, parola, gönderen adresi, yanıt adresi, gönderim açık/kapalı. "Test e-postası gönder" düğmesi, girilen ayarları kaydetmeden önce dener. Parola şifreli saklanır ve ekrana hiçbir zaman geri gelmez; yalnızca "tanımlı" bilgisi görünür, değiştirmek için yeniden girilir. |
 
 Eski projede SMTP ayarları ortam değişkenlerinden okunuyor ve ekranda yalnızca
@@ -1074,19 +1075,17 @@ Karar bekleyenler (varsayılanları §5.4'te):
    olduklarını mı?
 6. **§5.2** · Diğer önerilerden hangileri pilota girsin? Özellikle panolar
    (F20) ve yayın onayı (F7).
-7. **SSL sertifikası formatı** · Devralınan yükleyici JKS anahtar deposu kabul
-   ediyor. PEM (sertifika + özel anahtar dosyası) veya PFX de gerekiyor mu?
 
 Bilgi gerekenler:
 
-8. **Dizin.** Hangi sunucu kullanılacak: AD mi, OpenLDAP/FreeIPA gibi başka
+7. **Dizin.** Hangi sunucu kullanılacak: AD mi, OpenLDAP/FreeIPA gibi başka
    bir LDAP sunucusu mu, ikisi birden mi? Departman, unvan ve yönetici
    alanları dolu mu? Hesap kilitleme eşiği kaç? AD dışında bir sunucuysa iç
    içe grup kullanılıyor mu (varsayılan: orada yalnızca doğrudan üyelik)?
-9. **SCORM.** Satın alınmış SCORM eğitim paketi var mı?
-10. **Mevzuata bağlı eğitimler.** İSG, KVKK, bilgi güvenliği eğitimleri bu
+8. **SCORM.** Satın alınmış SCORM eğitim paketi var mı?
+9. **Mevzuata bağlı eğitimler.** İSG, KVKK, bilgi güvenliği eğitimleri bu
    platformdan mı verilecek?
-11. **Ekip.** Geliştirmeyi kim yapacak, takvim hangi kapasiteye göre çıkarılacak?
+10. **Ekip.** Geliştirmeyi kim yapacak, takvim hangi kapasiteye göre çıkarılacak?
 
 Kapananlar: istek dokümanı okundu; ürüne yapay zekâ özelliği eklenmeyecek
 (doküman istemiyor); arayüz Türkçe; yeniden izleme 3 başarısızlıktan sonra
@@ -1096,7 +1095,8 @@ eşzamanlı izleyici (Ü5); atamada son tarih ve hatırlatma var (Ü6); atama
 yetkisi Admin dışındaki kullanıcılara ve gruplara da verilebilir (Ü7);
 kullanıcılar ve gruplar AD'den veya LDAP sunucusundan gelir, yetki kullanıcıya
 veya gruba verilir (Ü8); TypeScript yığınıyla devam (Ü9); logo, isim, SSL ve
-e-posta ayarları tek bir ayarlar sayfasında (Ü10).
+e-posta ayarları tek bir ayarlar sayfasında (Ü10); SSL sertifikası yalnızca
+JKS olarak yüklenir (Ü11).
 
 ---
 
