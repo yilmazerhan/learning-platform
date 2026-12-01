@@ -99,14 +99,14 @@ modülün kaynak commit'i (`54221fb`) `ARCHITECTURE.md`'de kayıt altına alın�
 | `auth` (yerel giriş, SAML, oturum, kilitleme)        | Aynen devralınır. Üçüncü giriş yöntemi olarak LDAP bind F3'te eklenir.                                                        |
 | `authorization` (Role, Permission, RolePermission)   | Devralınır. Model dokümanın ekran × işlem matrisini zaten karşılıyor: izin anahtarları `course.view`, `course.edit`, `course.delete` biçiminde, kategori alanı ekranı temsil ediyor. Eklenecekler: matrisi yönetimden düzenleyen ekran (F2) ve rolün gruba da verilebilmesi (F3). |
 | `audit`                                              | Devralınır. Uygulamanın veritabanı rolü bu tabloda güncelleme ve silme yapamıyor. Dokümanın "manipülasyona kapalı" şartı için F14'te hash zinciri eklenir. |
-| `email` (outbox + SMTP)                              | Aynen devralınır; yeni şablonlar eklenir.                                                                          |
+| `email` (outbox + SMTP)                              | Devralınır; yeni şablonlar eklenir. SMTP ayarları ortam değişkenlerinden veritabanına taşınır ve ayarlar sayfasından düzenlenir (F2). |
 | `notifications`                                      | Aynen devralınır.                                                                                                  |
 | `src/jobs` (PostgreSQL kuyruğu, zamanlayıcı, worker) | Devralınır; video işleri için ayrı, eşzamanlılığı sınırlı bir `media` kuyruğu eklenir.                            |
 | `attachments` (FileStorage, yükleme hattı, ffprobe)  | Devralınır; büyük video için parçalı ve devam ettirilebilir yükleme eklenir (F5).                                  |
 | `administration`                                     | Kullanıcı, rol, grup, departman, ayarlar, e-posta, işler ve denetim ekranları devralınır. `Group` ve `UserGroup` modelleri, dizinden gelen gruplar için kaynak ve kalıcı kimlik alanlarıyla genişletilir (F3).                          |
 | `retention`                                          | Çerçeve devralınır, politikalar yeniden tanımlanır (F13).                                                          |
 | `reports`                                            | CSV dışa aktarma ve formül enjeksiyonu koruması devralınır; raporların kendisi yeni yazılır (F12).                 |
-| `certificates` (TLS sertifika yönetimi)              | Devralınır ve **`tls` olarak yeniden adlandırılır**. `certificates` adı kurs sertifikalarına ayrılır.              |
+| `certificates` (TLS sertifika yönetimi)              | Devralınır ve **`tls` olarak yeniden adlandırılır**. `certificates` adı kurs sertifikalarına ayrılır. Ayarlar sayfasının SSL sekmesi olur (F2). |
 | `src/server` (Zod yapılandırma, Pino logger), CSP    | Aynen devralınır.                                                                                                  |
 | `Dockerfile`, `docker-compose*`, `nginx/`, `systemd/`, `scripts/` | Devralınır ve uyarlanır (F17).                                                                        |
 | `approvals`                                          | Kod alınmaz. "Tek durum makinesi, ikinci kod yolu yok" kalıbı kurs yayın akışında (F7) ve sınav deneme kuralında (F10) kullanılır. |
@@ -178,7 +178,7 @@ gelir:
 AD'deki iki eşleşme kuralı Microsoft'un
 [arama filtresi sözdizimi](https://learn.microsoft.com/en-us/windows/win32/adsi/search-filter-syntax)
 sayfasında tanımlı. OpenLDAP'ta iç içe grubu sunucu tarafında çözen bir
-karşılık yok; gerekirse LMS'in kendisi çözer (§10, soru 7).
+karşılık yok; gerekirse LMS'in kendisi çözer (§10, soru 8).
 
 Gruplar LMS'te salt okunurdur: üyelikleri dizinden gelir, LMS'te
 değiştirilmez. Ad, soyad, e-posta, departman, unvan ve yönetici de eşlenir.
@@ -395,7 +395,7 @@ bir teste dönüşür.
 | D28 | Loglar manipülasyona kapalı; parola ve token loglanmaz                                    | Yalnızca eklemeye açık tablo + hash zinciri; maskeleme                                       | F14           |
 | D29 | Loglar SIEM'e aktarılabilir                                                               | JSON log, journald/syslog yönlendirme belgesi                                                | F17           |
 | D30 | Tüm trafik TLS; veritabanı bağlantısı şifreli                                             | Nginx TLS, PostgreSQL TLS, LDAPS, SMTP STARTTLS                                              | F17           |
-| D31 | Önemli kişisel veri alanları AES-256 ile korunur                                          | Sırlar AES-256-GCM; kişisel alanların kapsamı A11'de                                         | F13           |
+| D31 | Önemli kişisel veri alanları AES-256 ile korunur                                          | Sırlar AES-256-GCM; kişisel alanların kapsamı A11'de                                         | F2, F13       |
 | D32 | Güçlü parola politikası, süreli yenileme                                                  | Devralınan parola politikası; süreli yenileme A10'da                                         | F14           |
 | D33 | En az ayrıcalık; tahmin edilemez kimlikler                                                | Varsayılan rol en dar yetkili; birincil anahtarlar UUID                                      | F2            |
 | D34 | SSO güvenliği: callback kontrolü, CSRF koruması, token ömrü                               | Devralınan SAML: RelayState doğrulama, tekrar oynatma koruması, oturum süresi                | F2            |
@@ -418,6 +418,7 @@ bir teste dönüşür.
 | Ü7 | Admin dışında yetki verilen kullanıcılar da atama yapabilsin              | "Eğitim atama" izni bir role konur; rol kullanıcıya veya gruba verilir                                               | F2, F8       |
 | Ü8 | Kullanıcılar ve gruplar AD'den veya LDAP sunucusundan içe aktarılır; yetki kullanıcıya veya gruba tanımlanabilir | Dizin senkronizasyonu genel LDAP'ı da kapsıyor; yetki modeline gruba rol verme eklendi (A15) | F2, F3 |
 | Ü9 | TypeScript altyapısıyla devam                                             | Yığın kesinleşti                                                                                                     | —            |
+| Ü10 | Logo, isim, SSL sertifikası ve e-posta yapılandırmasının yönetildiği bir ayarlar sayfası | F2'ye eklendi; SMTP ayarları veritabanına taşındı; sırların şifrelenmesi F13'ten F2'ye alındı | F2 |
 
 ### 5.4 Dokümanla ayrıştığımız noktalar ve karar gerekenler
 
@@ -587,7 +588,7 @@ Boyut göreli iş miktarıdır: **S** küçük, **M** orta, **L** büyük.
 | Kilometre taşı                   | Faz | Ad                                                           | Boyut | Kapsam |
 | -------------------------------- | --- | ------------------------------------------------------------ | ----- | ------ |
 | K0 · Temel                       | F1  | Mimari kararlar ve doküman seti                              | M     | MVP    |
-|                                  | F2  | İskelet, altyapı devralma, yetki modeli, CI                  | L     | MVP    |
+|                                  | F2  | İskelet, altyapı devralma, yetki modeli, ayarlar sayfası, CI | L     | MVP    |
 |                                  | F3  | AD/LDAP senkronizasyonu, kullanıcı ve grup yönetimi, giriş yöntemleri | L | MVP |
 | K1 · İçerik üretimi              | F4  | Kurs, bölüm ve video modeli; kurs oluşturucu                 | L     | MVP    |
 |                                  | F5  | Video işleme hattı                                           | L     | MVP    |
@@ -664,11 +665,38 @@ verilmiş veya varsayılan kabul edilmiş.
 - Türkçe uygulama kabuğu; menü yalnızca görüntüleme izni olan ekranları gösterir
 - CI (GitHub Actions): lint, tip kontrolü, birim testleri, PostgreSQL servis konteyneriyle e2e testleri
 - Geliştirme, test ve üretim yapılandırmalarının ayrılması
+- Veritabanında saklanan sırların (SMTP parolası, F3'teki LDAP servis hesabı parolası, SAML özel anahtarı) AES-256-GCM ile şifrelenmesi; anahtar sunucudaki bir dosyadan okunur. F13'te planlanmıştı, ama F2 ve F3 buna daha önce ihtiyaç duyuyor.
+- Ayarlar sayfası (Ü10), aşağıda
+
+**Ayarlar sayfası.** Yönetim menüsünde dört sekmeli tek bir sayfa. Erişim
+"Ayarlar" ekranının görüntüle ve düzenle izinleriyle; tohum verisinde yalnızca
+Admin'de. Her değişiklik eski ve yeni değeriyle denetim kaydına yazılır
+(parolalar hariç).
+
+| Sekme          | İçerik                                                                                                                                                                                                                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Genel          | Platform adı. Üst menüde, tarayıcı sekmesinde, giriş sayfasında, e-postalarda ve sertifika PDF'inde (F11) kullanılır. Kurulumdaki `APP_NAME` yalnızca ilk değerdir.                                                                                                                          |
+| Logo           | PNG, JPEG veya WebP yükleme; SVG reddedilir, çünkü içinde betik taşıyabilir. Devralınan yükleme hattından geçer: uzantı ve gerçek içerik kontrolü, Sharp ile yeniden kodlama, meta veri temizliği, boyut sınırı. Üst menüde, giriş sayfasında, e-postalarda ve sertifika PDF'inde görünür. E-postada gömülü ek olarak gider; alıcının LMS sunucusuna erişmesi gerekmez. Logo yoksa platform adı yazıyla gösterilir. |
+| SSL sertifikası | Mevcut sertifikanın konusu, yayıncısı, geçerlilik tarihleri, parmak izi ve kendinden imzalı olup olmadığı. 30 günden az kaldıysa uyarı. Yeni sertifika yükleme (devralınan: JKS anahtar deposu ve parolası). Kaydetmeden önce anahtarın sertifikayla eşleştiği, sürenin dolmadığı ve sertifikanın platformun alan adını kapsadığı kontrol edilir. Dosyalar atomik olarak değiştirilir, Nginx yeni sertifikayı açık bağlantıları koparmadan yükler (devralınan). |
+| E-posta        | SMTP sunucusu, port, bağlantı güvenliği (yok, STARTTLS, TLS), kullanıcı adı, parola, gönderen adresi, yanıt adresi, gönderim açık/kapalı. "Test e-postası gönder" düğmesi, girilen ayarları kaydetmeden önce dener. Parola şifreli saklanır ve ekrana hiçbir zaman geri gelmez; yalnızca "tanımlı" bilgisi görünür, değiştirmek için yeniden girilir. |
+
+Eski projede SMTP ayarları ortam değişkenlerinden okunuyor ve ekranda yalnızca
+görüntüleniyordu. Burada veritabanına taşınıyor; ortam değişkenleri yalnızca
+ilk kurulumda başlangıç değeri olarak kullanılıyor. SMTP sunucusunun
+sertifika doğrulamasını kapatma seçeneği bilerek arayüze konmadı; ortam
+değişkeninde kalıyor, çünkü yanlışlıkla kapatılırsa e-posta trafiği araya
+girmeye açık hâle gelir.
 
 **Bitti sayılır:** Devralınan testler bu depoda geçiyor; yerel giriş ve SAML
 (test IdP'si ile) çalışıyor; Katılımcı yönetim ekranının adresine doğrudan
 gidince 403 alıyor (TC3); matristeki değişiklik bir sonraki istekte geçerli ve
-denetim kaydında; CI her push'ta çalışıyor.
+denetim kaydında; CI her push'ta çalışıyor. Ayarlar sayfası için: yeni
+platform adı başlıkta ve e-postada görünüyor; SVG ve uzantısı değiştirilmiş
+dosya reddediliyor; anahtarı uyuşmayan, süresi dolmuş veya alan adını
+kapsamayan sertifika reddediliyor; geçerli sertifika yüklenince Nginx açık
+bağlantıları koparmadan yeniliyor; yanlış SMTP ayarıyla test e-postası
+anlaşılır bir hata veriyor; SMTP parolası hiçbir API yanıtında ve logda yok,
+veritabanında şifreli; Katılımcı ayarlar sayfasını API'den de açamıyor.
 
 #### F3 · AD/LDAP senkronizasyonu, kullanıcı ve grup yönetimi, giriş yöntemleri — L
 
@@ -859,9 +887,9 @@ bir kursun raporunu API'den de alamıyor.
 
 **Kapsam:** İlk girişte aydınlatma metni ve onay kaydı; saklama politikaları;
 pasif kullanıcının kişisel verisinin süre sonunda anonimleştirilmesi (A9);
-kişinin kendi öğrenme kayıtlarını dışa aktarabilmesi; sırların AES-256-GCM ile
-şifrelenmesi, anahtarın dosyadan okunması ve anahtar yenileme prosedürü; A11
-kararına göre alan düzeyinde şifreleme.
+kişinin kendi öğrenme kayıtlarını dışa aktarabilmesi; şifreleme anahtarını
+yenileme prosedürü (sırların şifrelenmesi F2'de geldi); A11 kararına göre
+alan düzeyinde şifreleme.
 
 **Bitti sayılır:** TC9'un KVKK kısmı geçiyor; anonimleştirmeden sonra
 raporlardaki toplamlar değişmiyor; saklama süreleri hukuk ekibiyle teyit
@@ -1046,17 +1074,19 @@ Karar bekleyenler (varsayılanları §5.4'te):
    olduklarını mı?
 6. **§5.2** · Diğer önerilerden hangileri pilota girsin? Özellikle panolar
    (F20) ve yayın onayı (F7).
+7. **SSL sertifikası formatı** · Devralınan yükleyici JKS anahtar deposu kabul
+   ediyor. PEM (sertifika + özel anahtar dosyası) veya PFX de gerekiyor mu?
 
 Bilgi gerekenler:
 
-7. **Dizin.** Hangi sunucu kullanılacak: AD mi, OpenLDAP/FreeIPA gibi başka
+8. **Dizin.** Hangi sunucu kullanılacak: AD mi, OpenLDAP/FreeIPA gibi başka
    bir LDAP sunucusu mu, ikisi birden mi? Departman, unvan ve yönetici
    alanları dolu mu? Hesap kilitleme eşiği kaç? AD dışında bir sunucuysa iç
    içe grup kullanılıyor mu (varsayılan: orada yalnızca doğrudan üyelik)?
-8. **SCORM.** Satın alınmış SCORM eğitim paketi var mı?
-9. **Mevzuata bağlı eğitimler.** İSG, KVKK, bilgi güvenliği eğitimleri bu
+9. **SCORM.** Satın alınmış SCORM eğitim paketi var mı?
+10. **Mevzuata bağlı eğitimler.** İSG, KVKK, bilgi güvenliği eğitimleri bu
    platformdan mı verilecek?
-10. **Ekip.** Geliştirmeyi kim yapacak, takvim hangi kapasiteye göre çıkarılacak?
+11. **Ekip.** Geliştirmeyi kim yapacak, takvim hangi kapasiteye göre çıkarılacak?
 
 Kapananlar: istek dokümanı okundu; ürüne yapay zekâ özelliği eklenmeyecek
 (doküman istemiyor); arayüz Türkçe; yeniden izleme 3 başarısızlıktan sonra
@@ -1065,7 +1095,8 @@ yok (Ü3); kişilere atama MVP'de (Ü4); ölçek 150 çalışan ve en fazla 10
 eşzamanlı izleyici (Ü5); atamada son tarih ve hatırlatma var (Ü6); atama
 yetkisi Admin dışındaki kullanıcılara ve gruplara da verilebilir (Ü7);
 kullanıcılar ve gruplar AD'den veya LDAP sunucusundan gelir, yetki kullanıcıya
-veya gruba verilir (Ü8); TypeScript yığınıyla devam (Ü9).
+veya gruba verilir (Ü8); TypeScript yığınıyla devam (Ü9); logo, isim, SSL ve
+e-posta ayarları tek bir ayarlar sayfasında (Ü10).
 
 ---
 
