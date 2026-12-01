@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** Planlama. Henüz kod yok.
+**Durum:** F1 tamamlandı. F2 sürüyor.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek

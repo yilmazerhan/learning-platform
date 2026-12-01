@@ -1,0 +1,69 @@
+# DATABASE.md
+
+PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış migration düzenlenmez. Zaman damgaları `timestamptz`, kimlikler UUID (`gen_random_uuid()`). Eklentiler: `citext`, `unaccent`, `pg_trgm`.
+
+## Varlıklar
+
+**Kimlik ve yetki**
+- `User` — id, email (citext, benzersiz), username, displayName, firstName, lastName, jobTitle, departmentName, managerExternalId, `source` (LOCAL|DIRECTORY), externalId, `status` (ACTIVE|INACTIVE), passwordHash, failedLoginCount, lockedUntil, lastLoginAt, deactivatedAt
+- `Session` — tokenHash (benzersiz), userId, expiresAt, lastSeenAt, ip, userAgent
+- `Role` — key, name, isSystem
+- `Permission` — key (`course.view`…), category
+- `RolePermission` — roleId, permissionId
+- `UserRole` — userId, roleId, grantedById
+- `Group` — name, `source` (DIRECTORY), externalId, isActive
+- `GroupMember` — groupId, userId
+- `GroupRole` — groupId, roleId
+- `AuthMethodSetting` — method (SAML|LDAP|LOCAL), enabled
+- `DirectoryConnection` — type (AD|LDAP), url, startTls, bindDn, bindPasswordEnc, userBase, userFilter, groupBase, groupFilter, attributeMap (jsonb), syncCron, lastSyncAt
+- `DirectorySyncRun` — startedAt, finishedAt, dryRun, status, summary (jsonb)
+
+**Ayarlar**
+- `SystemSetting` — key, value (jsonb), updatedById
+- `SmtpSettings` — tek satır: host, port, security, username, passwordEnc, fromAddress, replyTo, enabled
+- `BrandAsset` — kind (LOGO), storageKey, mime, width, height, sha256
+
+**İçerik**
+- `Category`
+- `Course` — id, ownerId, categoryId, status (ACTIVE|ARCHIVED), currentVersionId
+- `CourseInstructor` — courseId, userId
+- `CourseVersion` — courseId, number, status (DRAFT|IN_REVIEW|CHANGES_REQUESTED|APPROVED|PUBLISHED|ARCHIVED), title, description, passRate, visibility, publishedAt
+- `CourseVisibility` — versionId, kind (ALL|GROUP|USER), targetId
+- `Section` — versionId, position, title
+- `Lesson` — sectionId, `lessonKey` (sürümler arası sabit), position, kind (VIDEO), title, description, videoId
+- `Video` — storageKey, status (UPLOADED|PROCESSING|READY|FAILED), durationSec, error
+- `UploadSession` — kısmi yükleme durumu
+- `Quiz` — sectionId, passRate, maxAttempts (varsayılan 3)
+- `Question` — quizId, position, kind (SINGLE|MULTI|TRUE_FALSE), text
+- `Choice` — questionId, text, isCorrect
+
+**Öğrenme**
+- `Enrollment` — userId, courseId, versionId, source (SELF|ASSIGNED), assignedById, dueAt, status (ACTIVE|COMPLETED|CANCELLED), completedAt; benzersiz (userId, courseId) etkin kayıt için
+- `EnrollmentReminder` — enrollmentId, kind (D7|D1|OVERDUE), sentAt; benzersiz (enrollmentId, kind)
+- `WatchSession` — userId, lessonId, cycle, startedAt, endedAt
+- `WatchInterval` — watchSessionId, startSec, endSec
+- `LessonProgress` — userId, lessonId, cycle, coveredSec, completed
+- `SectionState` — userId, sectionId, state (LOCKED|OPEN|PASSED|REWATCH), cycle
+- `QuizAttempt` — userId, quizId, cycle, attemptNo, startedAt, submittedAt, scorePercent, passed, answers (jsonb); kısmi benzersiz: (userId, quizId) where submittedAt is null
+- `Certificate` — userId, courseId, versionId, number (benzersiz, rastgele), issuedAt, revokedAt, revokeReason, storageKey
+
+**Altyapı**
+- `AuditLog` — bigserial, actorId, action, entityType, entityId, metadata, prevHash, hash, createdAt
+- `BackgroundJob`, `JobSchedule`
+- `EmailOutbox`, `Notification`
+
+## Kısıtlar ve indeksler
+
+- `User.email`, `Certificate.number`, `Session.tokenHash` benzersiz
+- Aktif `Enrollment`: (userId, courseId) benzersiz, `status <> 'CANCELLED'`
+- Açık deneme: `QuizAttempt (userId, quizId)` kısmi benzersiz, `submittedAt IS NULL`
+- `Course`/`Lesson` arama: GIN `to_tsvector('turkish', unaccent(...))`, `pg_trgm` başlık indeksi
+- `AuditLog`: uygulama rolü yalnızca INSERT/SELECT
+
+## İki rol modeli
+
+`migrator` şemayı değiştirir, `app` yalnızca veri (SELECT/INSERT/UPDATE/DELETE); `AuditLog` için UPDATE/DELETE iptal.
+
+## Tohum verisi
+
+İzinler, roller (Admin, Eğitmen, Katılımcı), `AuthMethodSetting` (yalnızca LOCAL açık), ilk Admin hesabı (ilk kurulumda `db:bootstrap`).

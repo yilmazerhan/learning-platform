@@ -55,9 +55,15 @@ Mimari: **modüler monolit**. Mikroservis yok.
 | [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) | Kapsam, faz sırası, bitiş kriterleri, açık sorular |
 | [docs/istek-dokumani.md](./docs/istek-dokumani.md) | Ürün sahibinin istekleri (değiştirilmez)          |
 
-`ARCHITECTURE.md`, `DATABASE.md`, `AUTHENTICATION.md`, `API.md`,
-`UI_UX_SPEC.md`, `SECURITY.md`, `CONFIGURATION.md`, `DEPLOYMENT.md` ve
-`BACKUP_RESTORE.md` F1'de yazılır ve bu tabloya eklenir.
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | Katmanlar, modüller, ADR'ler |
+| [DATABASE.md](./DATABASE.md) | Varlıklar, kısıtlar, indeksler |
+| [AUTHENTICATION.md](./AUTHENTICATION.md) | Üç giriş yöntemi, oturum, yetkilendirme |
+| [API.md](./API.md) | Uç noktalar, hata kodları |
+| [UI_UX_SPEC.md](./UI_UX_SPEC.md) | Tasarım sistemi, ekranlar |
+| [SECURITY.md](./SECURITY.md) | Tehdit → kontrol → test |
+| [CONFIGURATION.md](./CONFIGURATION.md) | Ortam değişkenleri |
+| [DEPLOYMENT.md](./DEPLOYMENT.md) | Kurulum |
+| [BACKUP_RESTORE.md](./BACKUP_RESTORE.md) | Yedek ve geri yükleme |
 
 ## Ev kuralları
 
