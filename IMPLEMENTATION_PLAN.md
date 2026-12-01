@@ -31,13 +31,15 @@ geçildiği, sertifikanın kime ne zaman verildiği kanıtlanabilir olmalı.
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | Katılımcı         | Doküman  | Kursları izler, bölüm sonu sınavlarına girer, sertifikasını indirir.                                     |
 | Eğitmen           | Doküman  | Kurs, bölüm, video ve sınav oluşturur. Yalnızca kendi kurslarını düzenler ve kendi kurslarının raporlarını görür. |
-| Admin             | Doküman  | Kullanıcı, rol ve yetki yönetimi, AD senkronizasyonu, kişilere eğitim ataması, tüm kurslar ve raporlar, sistem ayarları. |
+| Admin             | Doküman  | Kullanıcı, grup, rol ve yetki yönetimi, AD/LDAP senkronizasyonu, eğitim ataması, tüm kurslar ve raporlar, sistem ayarları. |
 | Yönetici          | Öneri    | Ekibinin eğitim durumunu görür, hatırlatma gönderir (F20).                                                |
 | Eğitim Yöneticisi | Öneri    | Kursları yayına onaylar, kurala göre otomatik atamaları yönetir, kurum geneli raporları alır (F7, F19).   |
 
-Roller veridir. Hangi rolün hangi ekranda görüntüleme, düzenleme veya silme
-hakkı olduğu yönetim ekranındaki matristen değiştirilir; yeni bir rol eklemek
-kod değişikliği gerektirmez.
+Roller veridir. Bir rol, ekran bazında görüntüleme, düzenleme ve silme
+izinlerinden oluşan bir kümedir ve yönetim ekranındaki matristen düzenlenir.
+Rol doğrudan bir kullanıcıya ya da AD/LDAP'tan alınan bir gruba verilebilir
+(Ü8). Yeni bir rol eklemek kod değişikliği gerektirmez. Eğitim atama gibi bir
+yetkiyi Admin dışındaki kişilere vermek de böyle olur (Ü7).
 
 ### Kapsam dışı
 
@@ -59,8 +61,9 @@ kod değişikliği gerektirmez.
 2. **Dış kaynak yok.** CDN betiği, Google Fonts, analitik yok. Video oynatıcı
    dâhil her kütüphane uygulamayla birlikte paketlenir.
 3. **İzin verilen dış entegrasyonlar:** Microsoft Entra ID (SAML 2.0), şirket
-   içi Active Directory (LDAPS üzerinden senkronizasyon ve LDAP bind girişi),
-   kurumsal SMTP ve isteğe bağlı olarak müşterinin kendi PostgreSQL sunucusu.
+   içi Active Directory veya başka bir LDAP sunucusu (LDAPS üzerinden
+   senkronizasyon ve LDAP bind girişi), kurumsal SMTP ve isteğe bağlı olarak
+   müşterinin kendi PostgreSQL sunucusu.
    Microsoft Graph, SharePoint ve OneDrive kullanılmaz.
 4. **Ödeme altyapısı yok.**
 5. **Yetkilendirme sunucu tarafında yapılır.** Bir düğmeyi gizlemek güvenlik
@@ -94,13 +97,13 @@ modülün kaynak commit'i (`54221fb`) `ARCHITECTURE.md`'de kayıt altına alın�
 | Eski modül / klasör                                  | Bu projede                                                                                                         |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `auth` (yerel giriş, SAML, oturum, kilitleme)        | Aynen devralınır. Üçüncü giriş yöntemi olarak LDAP bind F3'te eklenir.                                                        |
-| `authorization` (Role, Permission, RolePermission)   | Devralınır. Model dokümanın ekran × işlem matrisini zaten karşılıyor: izin anahtarları `course.view`, `course.edit`, `course.delete` biçiminde, kategori alanı ekranı temsil ediyor. Eksik olan matrisi yönetimden düzenleyen ekran (F2). |
+| `authorization` (Role, Permission, RolePermission)   | Devralınır. Model dokümanın ekran × işlem matrisini zaten karşılıyor: izin anahtarları `course.view`, `course.edit`, `course.delete` biçiminde, kategori alanı ekranı temsil ediyor. Eklenecekler: matrisi yönetimden düzenleyen ekran (F2) ve rolün gruba da verilebilmesi (F3). |
 | `audit`                                              | Devralınır. Uygulamanın veritabanı rolü bu tabloda güncelleme ve silme yapamıyor. Dokümanın "manipülasyona kapalı" şartı için F14'te hash zinciri eklenir. |
 | `email` (outbox + SMTP)                              | Aynen devralınır; yeni şablonlar eklenir.                                                                          |
 | `notifications`                                      | Aynen devralınır.                                                                                                  |
 | `src/jobs` (PostgreSQL kuyruğu, zamanlayıcı, worker) | Devralınır; video işleri için ayrı, eşzamanlılığı sınırlı bir `media` kuyruğu eklenir.                            |
 | `attachments` (FileStorage, yükleme hattı, ffprobe)  | Devralınır; büyük video için parçalı ve devam ettirilebilir yükleme eklenir (F5).                                  |
-| `administration`                                     | Kullanıcı, rol, grup, departman, ayarlar, e-posta, işler ve denetim ekranları devralınır.                          |
+| `administration`                                     | Kullanıcı, rol, grup, departman, ayarlar, e-posta, işler ve denetim ekranları devralınır. `Group` ve `UserGroup` modelleri, dizinden gelen gruplar için kaynak ve kalıcı kimlik alanlarıyla genişletilir (F3).                          |
 | `retention`                                          | Çerçeve devralınır, politikalar yeniden tanımlanır (F13).                                                          |
 | `reports`                                            | CSV dışa aktarma ve formül enjeksiyonu koruması devralınır; raporların kendisi yeni yazılır (F12).                 |
 | `certificates` (TLS sertifika yönetimi)              | Devralınır ve **`tls` olarak yeniden adlandırılır**. `certificates` adı kurs sertifikalarına ayrılır.              |
@@ -110,8 +113,8 @@ modülün kaynak commit'i (`54221fb`) `ARCHITECTURE.md`'de kayıt altına alın�
 | `sla`, `digest`, `comments`                          | Kod alınmaz; kalıpları son tarih hatırlatmaları (F19) ve soru-cevap (F22) için örnek alınır.                       |
 | `posts`                                              | Alınmaz.                                                                                                           |
 
-Mevcut projede olmayan ve sıfırdan yazılacak iki altyapı parçası var: Active
-Directory senkronizasyonu (F3) ve CI hattı (F2).
+Mevcut projede olmayan ve sıfırdan yazılacak iki altyapı parçası var: AD/LDAP
+senkronizasyonu (F3) ve CI hattı (F2).
 
 ---
 
@@ -125,7 +128,7 @@ Tiptap, TanStack Query/Table, PostgreSQL 16, Prisma, Argon2id, SAML 2.0,
 Nodemailer, Sharp + FFmpeg, Pino, Vitest + Playwright, Docker/Podman, Nginx.
 Doküman örnek olarak Python/Flask veriyor ama başka dil ve çatıya açıkça izin
 veriyor. TypeScript yığınında kalmanın nedeni §3: altyapının yarısı test
-edilmiş hâlde hazır.
+edilmiş hâlde hazır. Ürün sahibi bu tercihi onayladı (Ü9).
 
 **Mimari.** Modüler monolit: tek uygulama, tek worker süreci. Doküman
 "mikroservis veya modüler arka uç" diyor; ikincisini seçiyoruz (§5.4/A2).
@@ -142,44 +145,77 @@ gösterir (§5.4/A6):
 
 - **Entra ID SAML.** Kod hazır. Entra'daki çok faktörlü doğrulama ve koşullu
   erişim kuralları da devreye girer.
-- **LDAP bind.** Kullanıcı AD kullanıcı adını ve parolasını LMS'in giriş
-  formuna yazar; LMS bunu LDAPS üzerinden AD'ye doğrulatır. Parola LMS'ten
-  geçer ama saklanmaz ve loglanmaz. Bu yol Entra'nın çok faktörlü
-  doğrulamasını atlar; bu yüzden ayrı bir ayardır. LMS'in kendi kilitleme
-  eşiği AD'ninkinden düşük tutulur, böylece LMS'e yapılan hatalı denemeler AD
-  hesabını kilitlemez.
-- **Yerel hesap.** AD'de olmayan kullanıcılar için. Admin ekler, parola
+- **LDAP bind.** Kullanıcı dizindeki kullanıcı adını ve parolasını LMS'in
+  giriş formuna yazar; LMS bunu LDAPS üzerinden AD'ye veya LDAP sunucusuna
+  doğrulatır. Parola LMS'ten geçer ama saklanmaz ve loglanmaz. Bu yol
+  Entra'nın çok faktörlü doğrulamasını atlar; bu yüzden ayrı bir ayardır.
+  LMS'in kendi kilitleme eşiği dizin sunucusununkinden düşük tutulur, böylece
+  LMS'e yapılan hatalı denemeler dizindeki hesabı kilitlemez.
+- **Yerel hesap.** Dizinde olmayan kullanıcılar için. Admin ekler, parola
   Argon2id ile saklanır.
 
-Kullanıcının kaynağı (AD veya yerel) ile giriş yöntemi ayrı tutulur. AD'den
-gelen bir kullanıcı, hangisi açıksa SAML ile de LDAP bind ile de girebilir;
-yerel kullanıcı yalnızca kendi parolasıyla girer.
+Kullanıcının kaynağı (dizin veya yerel) ile giriş yöntemi ayrı tutulur.
+Dizinden gelen bir kullanıcı, hangisi açıksa SAML ile de LDAP bind ile de
+girebilir; yerel kullanıcı yalnızca kendi parolasıyla girer. SAML, Entra ID'de
+karşılığı olan AD kullanıcıları içindir.
 
-**AD senkronizasyonu.** LDAPS (636) veya StartTLS üzerinden, salt okunur bir
-servis hesabıyla. `objectGUID` kalıcı harici kimlik olarak saklanır; ad,
-soyad, e-posta, departman, unvan, yönetici ve grup üyelikleri eşlenir. AD
-grubu → rol eşlemesi yönetim ekranından yapılır. Senkronizasyon zamanlanmış
-olarak ve talep üzerine çalışır; değişiklikler uygulanmadan önce kuru
-çalıştırmayla önizlenebilir. AD'de devre dışı bırakılan veya silinen hesap
-LMS'te pasifleşir ve oturumları sonlandırılır (§5.4/A9). Senkronizasyon
-yalnızca AD kaynaklı rol atamalarını kaldırır; Admin'in elle verdiği rollere
-dokunmaz. LDAP kütüphanesi F1'de seçilir.
+**Dizin senkronizasyonu (AD veya LDAP).** Kullanıcılar ve kullanıcı grupları
+Active Directory'den ya da başka bir LDAP sunucusundan (OpenLDAP, FreeIPA vb.)
+içe aktarılır (Ü8). Bağlantı LDAPS (636) veya StartTLS üzerinden, salt okunur
+bir servis hesabıyla kurulur. Hangi kullanıcıların ve grupların alınacağı
+arama tabanı ve filtreyle belirlenir; böylece dizindeki yüzlerce gruptan
+yalnızca gerekenler gelir. Sunucu türleri farklı şema kullandığı için
+öznitelik eşlemesi yapılandırılabilir; AD ve OpenLDAP için hazır varsayılanlar
+gelir:
+
+| Ne               | Active Directory                                                                 | Genel LDAP                                            |
+| ---------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Kalıcı kimlik    | `objectGUID`                                                                     | `entryUUID` ([RFC 4530](https://www.rfc-editor.org/rfc/rfc4530)) |
+| Kullanıcı adı    | `sAMAccountName` veya `userPrincipalName`                                        | `uid`                                                 |
+| Grup üyeliği     | `member`; iç içe gruplar `LDAP_MATCHING_RULE_IN_CHAIN` ile tek sorguda çözülür    | `member`, `uniqueMember` veya `memberUid`; yalnızca doğrudan üyelik |
+| Devre dışı hesap | Varsayılan kullanıcı filtresi `userAccountControl` bitiyle devre dışı hesapları dışarıda bırakır | Kullanıcı filtresiyle tanımlanır          |
+
+AD'deki iki eşleşme kuralı Microsoft'un
+[arama filtresi sözdizimi](https://learn.microsoft.com/en-us/windows/win32/adsi/search-filter-syntax)
+sayfasında tanımlı. OpenLDAP'ta iç içe grubu sunucu tarafında çözen bir
+karşılık yok; gerekirse LMS'in kendisi çözer (§10, soru 7).
+
+Gruplar LMS'te salt okunurdur: üyelikleri dizinden gelir, LMS'te
+değiştirilmez. Ad, soyad, e-posta, departman, unvan ve yönetici de eşlenir.
+Senkronizasyon zamanlanmış olarak ve talep üzerine çalışır; değişiklikler
+uygulanmadan önce kuru çalıştırmayla önizlenebilir. Kullanıcı filtresine artık
+uymayan (devre dışı bırakılmış veya silinmiş) hesap LMS'te pasifleşir ve
+oturumları sonlandırılır (§5.4/A9). LDAP kütüphanesi F1'de seçilir.
+
+**Yetki modeli.** İzin, bir ekranda bir işlemdir (görüntüle, düzenle, sil)
+ya da ekrana bağlı olmayan bir eylemdir (ör. eğitim atama). Rol, izinlerden
+oluşan adlandırılmış bir kümedir (doküman). Rol bir kullanıcıya veya bir gruba
+verilir (Ü8). Kullanıcının geçerli izinleri, kendisine verilen rollerin ve
+üyesi olduğu grupların rollerinin birleşimidir. Yasaklama kuralı yoktur, izin
+yalnızca eklenir; bu, "bu kişi bu ekranı neden görüyor?" sorusunu basit tutar.
+Kullanıcı sayfası her geçerli izni, hangi rolden ve hangi gruptan geldiğiyle
+birlikte gösterir. Kişi dizinde bir gruptan çıkarılınca, bir sonraki
+senkronizasyonda o gruptan gelen izinleri kendiliğinden düşer; kullanıcıya
+doğrudan verilen rollere senkronizasyon dokunmaz. Bunun üstüne kaynak bazlı
+kurallar gelir: eğitmen yalnızca kendi kurslarını düzenler (D9). Tek tek izin
+yerine rol üzerinden gitme kararı §5.4/A15'te.
 
 **Yeni modüller.**
 
 | Modül          | Sorumluluk                                                                     |
 | -------------- | ------------------------------------------------------------------------------ |
-| `directory`    | AD senkronizasyonu, grup → rol eşlemesi, departman, yönetici ilişkisi          |
+| `directory`    | AD/LDAP senkronizasyonu, kullanıcı ve grup içe aktarma, departman, yönetici    |
 | `catalog`      | Kategori, kurs, kurs sürümü, bölüm, ders                                       |
 | `media`        | Video dönüştürme (HLS), oturumla yetkilendirilen oynatma listesi ve bölütler   |
-| `enrollments`  | Kurs kaydı ve kişilere eğitim ataması                                          |
+| `enrollments`  | Kurs kaydı, eğitim ataması, son tarih ve hatırlatmalar                         |
 | `progress`     | İzleme aralıkları, izleme oturumları, video ve kurs tamamlama hesabı           |
 | `assessments`  | Bölüm sınavı, soru, deneme, deneme kuralı durum makinesi                       |
 | `certificates` | Sertifika PDF'i, QR kodu, doğrulama, iptal                                     |
 
 Önerilen eklemeler onaylanırsa `discussions` (F22) ve `paths` (F21) modülleri
 gelir. Eğitim ataması ayrı bir modül değil; `enrollments` içinde
-`source = ASSIGNED` olan ve atayan kişiyi taşıyan bir kayıttır.
+`source = ASSIGNED` olan ve atayan kişiyi ve son tarihi taşıyan bir kayıttır.
+Hatırlatmaları worker'daki zamanlayıcı gönderir.
 
 **Kurs yapısı.** Doküman: Eğitim → Bölüm → Video(lar) → bölüm sonu sınavı.
 Model bunu birebir izler: her bölümde sıralı dersler ve bölümün sonunda en
@@ -308,7 +344,7 @@ onayını bekliyor.
 | 3  | Oturumla yetkilendirilen video ve filigran | Dokümanın "view-only, token doğrulama" isteğinin on-prem karşılığı.                                                                                                                                                         | MVP'ye aldım       | F6  |
 | 4  | KVKK araçları                             | Aydınlatma metni onayı, saklama süreleri, anonimleştirme, kişinin kendi verisini dışa aktarması ([6698 sayılı Kanun](https://www.mevzuat.gov.tr/mevzuatmetin/1.5.6698.pdf), md. 7, 10, 11). Dokümanın KVKK maddesinin uygulaması. | MVP'ye aldım | F13 |
 | 5  | Erişilebilirlik                           | WCAG 2.2 AA hedefi ([W3C](https://www.w3.org/TR/WCAG22/)), WebVTT altyazı ([W3C](https://www.w3.org/TR/webvtt1/)), klavyeyle tam kullanılabilen oynatıcı.                                                                 | MVP'ye aldım       | F6, F18 |
-| 6  | Son tarih, hatırlatma, kurala göre atama  | Kişilere atama artık MVP'de (F8). Bunun üstüne: atamaya son tarih, T-7 ve T-1 hatırlatmaları, gecikmede yöneticiye bildirim, departmana veya yeni işe girenlere kuralla otomatik atama.                                     | Pilota al (son tarih) | F19 |
+| 6  | Kurala göre atama, yöneticiye bildirim    | Atama, son tarih ve hatırlatma artık MVP'de (F8). Bunun üstüne: gecikmede yöneticiye bildirim; gruba, departmana veya yeni işe girenlere kuralla otomatik atama (gruba sonradan katılan da atanır).                       | Pilota al          | F19 |
 | 7  | Periyodik yenileme                        | Bilgi güvenliği, KVKK ve İSG eğitimleri aralıklarla tekrarlanır. İSG eğitimini sağlamak 6331 sayılı Kanun'un 17. maddesiyle işverenin yükümlülüğü ([ÇSGB](https://csgb.gov.tr/Media/fldk2co0/6331_isgkanunu_tr.pdf)).    | Pilota al          | F19 |
 | 8  | Kurs yayın onayı                          | Şirket adına yayımlanan içerik bir kontrolden geçer: eğitmen gönderir, eğitim yöneticisi onaylar veya düzeltme ister.                                                                                                      | Pilota al          | F7  |
 | 9  | Yönetici ve eğitmen panoları              | Yönetici ekibinin eksik eğitimlerini, eğitmen kendi kursunda takılan katılımcıları (ör. yeniden izleme döngüsünde kalanları) görür.                                                                                        | Pilota al          | F20 |
@@ -332,10 +368,10 @@ bir teste dönüşür.
 | D1  | Türkçe arayüz                                                                             | Arayüz tek dilli, Türkçe                                                                     | Tümü          |
 | D2  | Admin manuel kullanıcı ekler ve siler                                                     | Yerel hesap oluşturma; silme yerine pasifleştirme (A9)                                       | F3            |
 | D3  | AD/LDAP ile periyodik ve talep üzerine kullanıcı/grup senkronizasyonu                     | Zamanlanmış + talep üzerine senkronizasyon, kuru çalıştırma önizlemesi (TC2)                | F3            |
-| D4  | AD grupları rollere otomatik eşlenir                                                      | AD grubu → rol eşleme ekranı                                                                 | F3            |
+| D4  | AD grupları rollere otomatik eşlenir                                                      | Dizinden alınan gruba rol verilir; üyeler rolü gruptan alır (Ü8)                             | F3            |
 | D5  | LDAP bağlantısında LDAPS ve imzalama                                                      | LDAPS (636) veya StartTLS; DC'deki imzalama ve kanal bağlama ayarlarıyla kabul testi         | F3            |
 | D6  | AD kullanıcılarının parolası LMS'te saklanmaz                                             | Entra ID SAML ve LDAP bind; ikisinde de parola saklanmaz (A6)                                | F2, F3        |
-| D7  | Ekran bazında görüntüle / düzenle / sil yetkileri; rol-izin matrisi                       | Devralınan RBAC + matris düzenleme ekranı                                                    | F2            |
+| D7  | Ekran bazında görüntüle / düzenle / sil yetkileri; rol-izin matrisi                       | Devralınan RBAC + matris düzenleme ekranı; rol kullanıcıya veya gruba verilir                | F2            |
 | D8  | Yetki kontrolü hem arayüzde hem API'de (TC3, TC9)                                         | Menü yetkiye göre şekillenir; asıl kontrol her istekte sunucuda                             | F2, F14       |
 | D9  | Eğitmen yalnızca kendi kurslarını düzenler, kendi kurslarının raporlarını görür           | Kaynak bazlı yetki kuralı                                                                    | F4, F12       |
 | D10 | Kurs: başlık, açıklama, tarih, eğitmen, geçme yüzdesi; düzenlenir, gerekirse silinir (TC4) | Kurs modeli; kaydı olan kurs silinmez, arşivlenir                                           | F4            |
@@ -378,6 +414,10 @@ bir teste dönüşür.
 | Ü3 | SharePoint/OneDrive olmayacak                                             | A7 kapandı; Microsoft Graph entegrasyon listesinden çıktı, F23 kaldırıldı                                           | —            |
 | Ü4 | Kişilere eğitim ataması yapılabilmeli                                     | Yeni MVP kapsamı                                                                                                     | F8, F12      |
 | Ü5 | 150 çalışan; aynı anda en fazla 10 kişi video izler                       | Video teslimi sadeleşti: imzalı bağlantı ve Nginx `secure_link` yerine her istek oturumla yetkilendiriliyor; kapasite hesabı güncellendi | F6, F15, §8 |
+| Ü6 | Atamalara son tarih ve hatırlatma eklensin                                | F19'un bu kısmı MVP'ye taşındı                                                                                       | F8, F12      |
+| Ü7 | Admin dışında yetki verilen kullanıcılar da atama yapabilsin              | "Eğitim atama" izni bir role konur; rol kullanıcıya veya gruba verilir                                               | F2, F8       |
+| Ü8 | Kullanıcılar ve gruplar AD'den veya LDAP sunucusundan içe aktarılır; yetki kullanıcıya veya gruba tanımlanabilir | Dizin senkronizasyonu genel LDAP'ı da kapsıyor; yetki modeline gruba rol verme eklendi (A15) | F2, F3 |
+| Ü9 | TypeScript altyapısıyla devam                                             | Yığın kesinleşti                                                                                                     | —            |
 
 ### 5.4 Dokümanla ayrıştığımız noktalar ve karar gerekenler
 
@@ -505,6 +545,21 @@ HLS dönüştürme, güvenli teslim ve sunucu tarafı izleme takibi dokümanın
 öngörmediği bir iş. Dokümandaki aşamaların plandaki karşılığı §7'deki
 tabloda. Takvim, ekip yapısı netleşince (§10) çıkarılır.
 
+#### A15 · Kullanıcıya ve gruba yetki: rol üzerinden mi, tek tek izin mi?
+
+Ürün sahibi "kullanıcılara veya kullanıcı gruplarına yetki tanımlanabilsin"
+dedi (Ü8). Bunun iki yorumu var:
+
+1. **Rol üzerinden.** Kullanıcıya veya gruba bir rol verilir, rolün içindeki
+   izinler gelir. Tek bir izin vermek gerekiyorsa tek izinli bir rol
+   oluşturulur (ör. yalnızca "eğitim atama" içeren "Atama Yetkilisi").
+2. **Tek tek izin.** Kullanıcıya veya gruba rol olmadan, doğrudan izin verilir.
+
+**Varsayılan:** Birinci yol. Doküman rol-izin matrisini istiyor, ve izinlerin
+tek bir yerden, rollerden gelmesi "bu kişi bu ekranı neden görüyor?"
+sorusunu cevaplamayı kolaylaştırıyor. İkinci yol istenirse model buna açık;
+ek iş, bir izin verme ekranı ve geçerli izin hesabında bir kaynak daha.
+
 ---
 
 ## 6. Her fazın kuralları
@@ -532,8 +587,8 @@ Boyut göreli iş miktarıdır: **S** küçük, **M** orta, **L** büyük.
 | Kilometre taşı                   | Faz | Ad                                                           | Boyut | Kapsam |
 | -------------------------------- | --- | ------------------------------------------------------------ | ----- | ------ |
 | K0 · Temel                       | F1  | Mimari kararlar ve doküman seti                              | M     | MVP    |
-|                                  | F2  | İskelet, altyapı devralma, ekran yetki matrisi, CI           | L     | MVP    |
-|                                  | F3  | AD senkronizasyonu, kullanıcı yönetimi, giriş yöntemleri     | L     | MVP    |
+|                                  | F2  | İskelet, altyapı devralma, yetki modeli, CI                  | L     | MVP    |
+|                                  | F3  | AD/LDAP senkronizasyonu, kullanıcı ve grup yönetimi, giriş yöntemleri | L | MVP |
 | K1 · İçerik üretimi              | F4  | Kurs, bölüm ve video modeli; kurs oluşturucu                 | L     | MVP    |
 |                                  | F5  | Video işleme hattı                                           | L     | MVP    |
 |                                  | F6  | Video oynatma ve güvenli teslim                              | M     | MVP    |
@@ -549,7 +604,7 @@ Boyut göreli iş miktarıdır: **S** küçük, **M** orta, **L** büyük.
 |                                  | F16 | Şifreli yedekleme ve geri yükleme                            | S     | MVP    |
 |                                  | F17 | Dağıtım, TLS ve log yönlendirme                              | M     | MVP    |
 |                                  | F18 | Uçtan uca test, son UX cilası, pilot                         | M     | MVP    |
-| K4 · Önerilen eklemeler          | F19 | Son tarih, hatırlatma, kurala göre atama, yenileme           | L     | Öneri  |
+| K4 · Önerilen eklemeler          | F19 | Kurala göre atama, yöneticiye bildirim, yenileme             | L     | Öneri  |
 |                                  | F20 | Yönetici ve eğitmen panoları                                 | M     | Öneri  |
 |                                  | F21 | Öğrenme yolları                                              | M     | Öneri  |
 |                                  | F22 | Soru-cevap, duyurular, notlar, puanlar                       | M     | Öneri  |
@@ -561,20 +616,19 @@ Boyut göreli iş miktarıdır: **S** küçük, **M** orta, **L** büyük.
 |                                  | F28 | Eğitim değerlendirme anketleri                               | S     | Öneri  |
 |                                  | F29 | Yetkinlik matrisi ve rozetler                                | M     | Öneri  |
 
-**MVP = K0 + K1 + K2 + K3**: dokümanın istediği her şey, ürün sahibinin
-sonradan eklediği kişilere atama ve bunların güvenli, denetlenebilir
-çalışması için gereken parçalar. K4'teki fazlar ürün sahibinin onayına bağlı.
-Benim önerim F19'un son tarih kısmının ve F20'nin (onaylanırsa F7'deki yayın
-onayıyla birlikte) pilottan önce K2'nin arkasına alınması. Son tarih olmadan
-bir atama "ne zamana kadar?" sorusunu cevaplamaz; pano olmadan da yönetici
-ekibinin durumunu ancak rapor indirerek görebilir.
+**MVP = K0 + K1 + K2 + K3**: dokümanın istediği her şey; ürün sahibinin
+sonradan eklediği atama, son tarih, hatırlatma ve gruba yetki verme; bunların
+güvenli ve denetlenebilir çalışması için gereken parçalar. K4'teki fazlar ürün
+sahibinin onayına bağlı. Benim önerim F20'nin (onaylanırsa F7'deki yayın
+onayıyla birlikte) pilottan önce K2'nin arkasına alınması; pano olmadan
+yönetici ekibinin durumunu ancak rapor indirerek görebilir.
 
 **Dokümandaki aşamaların karşılığı:**
 
 | Dokümandaki aşama                                 | Doküman süresi | Plandaki fazlar | Not                                                                                                             |
 | ------------------------------------------------- | -------------- | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | 1 · Gereksinim analizi ve mimari                  | 2 hafta        | F1              |                                                                                                                 |
-| 2 · Kullanıcı yönetimi, AD/LDAP, kimlik doğrulama | 3 hafta        | F2, F3          | Kimlik doğrulama, oturum, RBAC ve denetim kaydı devralınıyor; asıl yeni iş AD senkronizasyonu.                  |
+| 2 · Kullanıcı yönetimi, AD/LDAP, kimlik doğrulama | 3 hafta        | F2, F3          | Kimlik doğrulama, oturum, RBAC ve denetim kaydı devralınıyor; asıl yeni iş AD/LDAP senkronizasyonu ve gruba rol verme. |
 | 3 · Kurs, bölüm, video; SharePoint prototipi      | 2 hafta        | F4–F7           | HLS dönüştürme dokümanın tahmininde yok; SharePoint kapsam dışı (A7).                                           |
 | 4 · Quiz ve sertifika                             | 2 hafta        | F8–F11          | Katalog ve öğrenme ekranı dokümanda ayrı bir aşama değil; burada sınavın ön koşulu olduğu için bu aşamada.      |
 | 5 · Raporlama ve loglama                          | 1,5 hafta      | F12             | Log bütünlüğü F14'te.                                                                                           |
@@ -590,21 +644,22 @@ ekibinin durumunu ancak rapor indirerek görebilir.
 
 **Kapsam:**
 - `ARCHITECTURE.md` (katmanlar, modüller, ADR'ler, devralınan modüllerin kaynak commit'i), `DATABASE.md`, `AUTHENTICATION.md`, `API.md`, `UI_UX_SPEC.md` (iki ana ekran: kurs oluşturucu ve öğrenme ekranı), `SECURITY.md`, `CONFIGURATION.md`, `DEPLOYMENT.md`, `BACKUP_RESTORE.md`
-- ADR'ler: HLS ve kalite merdiveni, oturumla yetkilendirilen video teslimi, parçalı yükleme protokolü, kurs sürüm modeli, sınav durum makinesi, ilerleme hesabı, JWT yerine sunucu oturumu, üç giriş yöntemi ve kullanıcı kaynağı modeli, LDAP kütüphanesi, PDF ve QR kütüphanesi, şifreleme kapsamı, devralma yöntemi
+- ADR'ler: HLS ve kalite merdiveni, oturumla yetkilendirilen video teslimi, parçalı yükleme protokolü, kurs sürüm modeli, sınav durum makinesi, ilerleme hesabı, JWT yerine sunucu oturumu, üç giriş yöntemi ve kullanıcı kaynağı modeli, yetki modeli (rolün kullanıcıya ve gruba verilmesi), dizin öznitelik eşlemesi, LDAP kütüphanesi, PDF ve QR kütüphanesi, şifreleme kapsamı, devralma yöntemi
 - `API.md`: dokümandaki uç noktaların karşılığı, A8'deki düzeltmelerle
 - §5.4 ve §10'daki kararların kapanması
 
-**Bitti sayılır:** Dokümanlar ürün sahibince okunmuş; A1–A14 için karar
+**Bitti sayılır:** Dokümanlar ürün sahibince okunmuş; A1–A15 için karar
 verilmiş veya varsayılan kabul edilmiş.
 
-#### F2 · İskelet, altyapı devralma, ekran yetki matrisi, CI — L
+#### F2 · İskelet, altyapı devralma, yetki modeli, CI — L
 
-**Hedef:** Giriş yapılabilen, yetki matrisi çalışan, CI'ı yeşil, boş ama sağlam bir uygulama.
+**Hedef:** Giriş yapılabilen, yetki modeli çalışan, CI'ı yeşil, boş ama sağlam bir uygulama.
 
 **Kapsam:**
 - §3'teki modüllerin kopyalanması; gönderiye özgü kodun temizlenmesi; `certificates` → `tls`
-- Ekran × işlem izinleri: her ekran için görüntüle, düzenle, sil anahtarları
+- Ekran × işlem izinleri: her ekran için görüntüle, düzenle, sil anahtarları; ekrana bağlı olmayan "eğitim atama" izni (Ü7)
 - Rol × izin matrisini düzenleyen yönetim ekranı
+- Rolün kullanıcıya verilmesi; kullanıcı sayfasında geçerli izinler ve her birinin hangi rolden geldiği (gruba rol verme F3'te, gruplar geldiğinde)
 - Temel roller (Admin, Eğitmen, Katılımcı) ve izinlerinin tohum verisi; varsayılan rol en dar yetkili olan
 - Türkçe uygulama kabuğu; menü yalnızca görüntüleme izni olan ekranları gösterir
 - CI (GitHub Actions): lint, tip kontrolü, birim testleri, PostgreSQL servis konteyneriyle e2e testleri
@@ -615,31 +670,36 @@ verilmiş veya varsayılan kabul edilmiş.
 gidince 403 alıyor (TC3); matristeki değişiklik bir sonraki istekte geçerli ve
 denetim kaydında; CI her push'ta çalışıyor.
 
-#### F3 · AD senkronizasyonu, kullanıcı yönetimi, giriş yöntemleri — L
+#### F3 · AD/LDAP senkronizasyonu, kullanıcı ve grup yönetimi, giriş yöntemleri — L
 
-**Hedef:** AD'deki kullanıcıların doğru rollerle LMS'te olması, AD'de kapatılanın LMS'te de kapanması, üç giriş yönteminin de çalışması.
+**Hedef:** Dizindeki kullanıcıların ve grupların LMS'te olması, gruba verilen
+yetkinin üyelere geçmesi, dizinde kapatılan hesabın LMS'te de kapanması, üç
+giriş yönteminin de çalışması.
 
 **Kapsam:**
 - Admin'in elle kullanıcı eklemesi, düzenlemesi, pasifleştirmesi (TC1)
-- LDAPS/StartTLS bağlantı ayarları yönetim ekranından; "bağlantıyı test et" düğmesi
-- Öznitelik eşleme: `objectGUID`, ad, soyad, e-posta, departman, unvan, yönetici, grup üyelikleri
-- AD grubu → rol eşleme ekranı; rol atamasının kaynağı (AD veya elle) saklanır
-- Zamanlanmış ve talep üzerine senkronizasyon; kuru çalıştırma önizlemesi; senkronizasyon geçmişi ve hata raporu
-- Devre dışı bırakılan veya silinen hesap → pasif, oturumları sonlandırılır (A9)
-- SAML ile giriş yapan kullanıcının AD kaydıyla eşleşmesi (eşleşme anahtarı müşterinin Entra yapılandırmasına göre belirlenir)
-- LDAP bind girişi: kullanıcı servis hesabıyla AD'de bulunur, kendi kimliğiyle LDAPS üzerinden doğrulanır; parola saklanmaz ve loglanmaz
+- Dizin bağlantısı yönetim ekranından: sunucu türü (AD veya LDAP), LDAPS/StartTLS, servis hesabı, kullanıcı ve grup için arama tabanı ve filtre; "bağlantıyı test et" düğmesi
+- Öznitelik eşlemesi; AD ve OpenLDAP için hazır varsayılanlar (§4)
+- Kullanıcıların ve grupların içe aktarılması (Ü8); grup üyeliklerinin senkronizasyonu; AD'de iç içe gruplar dâhil
+- Gruba rol verme; gruptan gelen izinlerin kullanıcının geçerli izinlerine ve kaynak görünümüne eklenmesi
+- Zamanlanmış ve talep üzerine senkronizasyon; kuru çalıştırma önizlemesi (eklenecek, değişecek, pasifleşecek kullanıcılar ve gruplar); senkronizasyon geçmişi ve hata raporu
+- Kullanıcı filtresine artık uymayan hesap → pasif, oturumları sonlandırılır (A9); dizinden kaldırılan grup → pasif, verdiği roller etkisini yitirir
+- SAML ile giriş yapan kullanıcının dizin kaydıyla eşleşmesi (eşleşme anahtarı müşterinin Entra yapılandırmasına göre belirlenir)
+- LDAP bind girişi: kullanıcı servis hesabıyla dizinde bulunur, kendi kimliğiyle LDAPS üzerinden doğrulanır; parola saklanmaz ve loglanmaz
 - Giriş yöntemlerinin (SAML, LDAP bind, yerel) yönetimden ayrı ayrı açılıp kapatılması; giriş sayfasının yalnızca açık yöntemleri göstermesi
-- LMS kilitleme eşiğinin AD'nin kilitleme eşiğinin altında tutulması
+- LMS kilitleme eşiğinin dizin sunucusunun kilitleme eşiğinin altında tutulması
 
-**Bitti sayılır:** Samba AD DC test konteynerine karşı entegrasyon testleri
-geçiyor: yeni kullanıcı doğru rolle geliyor, devre dışı bırakılan pasifleşiyor
-ve oturumu düşüyor, gruptan çıkarılanın AD kaynaklı rolü kalkıyor ama elle
-verilen rolü kalıyor (TC2). SAML, LDAP bind ve yerel giriş için ayrı testler
-geçiyor; kapalı bir yöntemle giriş API'den de reddediliyor; LMS'e yapılan
-hatalı LDAP denemeleri test AD'sindeki hesabı kilitlemiyor. Servis hesabı
-parolası loglarda görünmüyor, veritabanında şifreli. Müşterinin AD'sinde,
-domain controller'ların imzalama ve kanal bağlama ayarlarıyla kabul testi
-yapılmış.
+**Bitti sayılır:** Samba AD DC ve OpenLDAP test konteynerlerine karşı
+entegrasyon testleri geçiyor: kullanıcılar ve gruplar geliyor; gruba verilen
+rol üyelere geçiyor; AD'de alt gruptaki kullanıcı üst gruba verilen rolü
+alıyor; gruptan çıkarılan kullanıcı o gruptan gelen izni kaybediyor ama
+kendisine doğrudan verilen rolü koruyor; devre dışı bırakılan pasifleşiyor ve
+oturumu düşüyor (TC2). SAML, LDAP bind (AD ve OpenLDAP) ve yerel giriş için
+ayrı testler geçiyor; kapalı bir yöntemle giriş API'den de reddediliyor; LMS'e
+yapılan hatalı LDAP denemeleri test dizinindeki hesabı kilitlemiyor. Servis
+hesabı parolası loglarda görünmüyor, veritabanında şifreli. Müşterinin
+dizininde kabul testi yapılmış; dizin AD ise domain controller'ların imzalama
+ve kanal bağlama ayarlarıyla.
 
 ---
 
@@ -718,15 +778,19 @@ testi var ve her geçiş denetim kaydında.
 - Ana sayfa: bana atanan eğitimler, devam eden kurslar, yeni kurslar
 - Kategori sayfaları, filtreler, kurs tanıtım sayfası, Türkçe tam metin arama
 - Kursa kendi isteğiyle kayıt (A12)
-- Kişilere eğitim ataması (Ü4): bir kurs ve bir veya birden fazla kişi seçilir; atanan kişiye uygulama içi bildirim ve e-posta gider; atama iptal edilebilir; her atama ve iptal denetim kaydında
+- Kişilere eğitim ataması (Ü4): bir kurs ve bir veya birden fazla kişi seçilir; kişi seçerken bir grup seçmek, grubun o anki üyelerini seçer; atanan kişiye uygulama içi bildirim ve e-posta gider; atama iptal edilebilir; her atama ve iptal denetim kaydında
+- Son tarih (Ü6): atama sırasında girilir; girilmezse hatırlatma gitmez. Atanan kişiye son tarihten 7 ve 1 gün önce ve son tarih geçtiğinde hatırlatma gider (gün sayıları sistem ayarı). Ana sayfada ve raporda geciken atamalar işaretlenir.
 - Atanan kurs, görünürlük kuralı dışında kalsa bile atanan kişiye açılır
-- Atama yetkisi matristen verilir; varsayılan olarak yalnızca Admin'de
+- Atama yetkisi (Ü7): "eğitim atama" izni; bu izni içeren rol kullanıcıya veya gruba verilir; tohum verisinde yalnızca Admin rolünde
 
 **Bitti sayılır:** Türkçe karakter testleri geçiyor ("is guvenligi" araması
 "İş Güvenliği" kursunu buluyor; "ı/I" ve "i/İ" dönüşümleri doğru); görünürlük
 kısıtı aramada da uygulanıyor; yetkisi olmayan kullanıcı API'den atama
-yapamıyor; aynı kişiye aynı kurs ikinci kez atanamıyor; pasif kullanıcıya
-atama yapılamıyor; atanan kişi bildirimi ve e-postayı alıyor.
+yapamıyor; atama izni gruptan gelen kullanıcı atama yapabiliyor, gruptan
+çıkınca yapamıyor; aynı kişiye aynı kurs ikinci kez atanamıyor; pasif
+kullanıcıya atama yapılamıyor; atanan kişi bildirimi ve e-postayı alıyor; her
+hatırlatma tam bir kez gidiyor (zamanlayıcı iki kez tetiklense de);
+tamamlanmış veya iptal edilmiş atamaya hatırlatma gitmiyor.
 
 #### F9 · Öğrenme ekranı ve izleme takibi — L
 
@@ -779,7 +843,7 @@ görünüyor.
 - Kullanıcı ilerleme raporu: kurs, bölüm, izlenen videolar ve zamanları, sınav denemeleri, puanlar, döngü sayısı, sertifika tarihi
 - Kurs raporu: kayıt, tamamlama, bölüm bazında takılma noktaları, "kaçıncı denemede geçti" dağılımı
 - Sertifika raporu: kim, hangi sertifikayı, ne zaman
-- Atama raporu: kime ne atandı; kim başlamadı, kim devam ediyor, kim tamamladı
+- Atama raporu: kime ne atandı ve son tarihi ne; kim başlamadı, kim devam ediyor, kim tamamladı, kim gecikti
 - Filtreler, grafikler, CSV ve JSON dışa aktarma
 - Eğitmen yalnızca kendi kurslarının raporlarını görür
 
@@ -859,12 +923,13 @@ bildirimi toplanmış ve K4 sıralaması buna göre güncellenmiş.
 
 ### K4 · Önerilen eklemeler (onaya bağlı)
 
-#### F19 · Son tarih, hatırlatma, kurala göre atama, yenileme — L
+#### F19 · Kurala göre atama, yöneticiye bildirim, yenileme — L
 
-F8'deki kişilere atamanın üzerine: atamaya mutlak veya göreli son tarih; T-7
-ve T-1 hatırlatmaları; gecikmede çalışana ve yöneticisine bildirim; departman,
-grup, pozisyon veya "yeni işe giren" kuralıyla otomatik atama; gerekçeli
-muafiyet; sertifika süresi dolmadan yeni atama. Bitti: kural motoru deterministik testlerle doğrulanmış;
+F8'deki atama, son tarih ve hatırlatmaların üzerine: gecikmede yöneticiye
+bildirim; grup, departman, pozisyon veya "yeni işe giren" kuralıyla otomatik
+atama (F8'deki grup seçiminden farkı, gruba sonradan katılanın da atanması);
+göreli son tarih (ör. işe girişten 30 gün sonra); gerekçeli muafiyet;
+sertifika süresi dolmadan yeni atama. Bitti: kural motoru deterministik testlerle doğrulanmış;
 zamanlayıcı iki kez tetiklense de mükerrer atama oluşmuyor; pasif kullanıcıya
 hatırlatma gitmiyor.
 
@@ -950,15 +1015,16 @@ dönüştürme ölçümüne göre belirlenir.
 | Risk                                                                                    | Önlem                                                                                                                                         |
 | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | Dokümandaki belirsizlikler (A12, A13) yanlış yorumlanır                                 | Her biri için yazılı varsayılan; F1 sonunda ürün sahibinin onayı.                                                                             |
-| AD'deki departman, unvan ve yönetici alanlarının boş veya tutarsız olması               | F3'te kuru çalıştırma raporu eksik alanları gösterir; raporlar boş departmanı ayrı kategori olarak işler.                                     |
+| Dizindeki departman, unvan ve yönetici alanlarının boş veya tutarsız olması             | F3'te kuru çalıştırma raporu eksik alanları gösterir; raporlar boş departmanı ayrı kategori olarak işler.                                     |
 | Domain controller'larda zorunlu LDAP imzalama ve kanal bağlama ayarları ([Microsoft Learn](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/ldap-signing)) | LDAPS ile bağlanılır; F3'te müşterinin DC ayarlarıyla kabul testi.                                                                              |
 | Katılımcının yeniden izleme döngüsünde takılı kalması                                    | Döngü sayısı raporda; F20 onaylanırsa eğitmen panosunda uyarı.                                                                                |
 | Video dönüştürmenin web isteklerini yavaşlatması                                        | Dönüştürme yalnızca worker'da, tek eşzamanlı işle; boyutlandırma belgesi.                                                                     |
 | Şube/VPN kullanıcılarında bağlantı kalitesi                                             | HLS uyarlamalı akış düşük kaliteye iner.                                                                                                      |
 | Ekran kaydının engellenememesi                                                          | Filigran; sınır ürün sahibine açıkça söylendi.                                                                                                |
-| LMS'e yapılan hatalı LDAP bind denemelerinin AD hesaplarını kilitlemesi                 | LMS kilitleme eşiği AD'ninkinin altında; F3'te testli.                                                                                        |
+| AD dışındaki LDAP sunucularının farklı şema kullanması                                  | Yapılandırılabilir öznitelik eşlemesi; AD ve OpenLDAP için hazır varsayılanlar; ikisiyle de CI testi (F3).                                    |
+| Gruba verilen yetkilerde kimin neyi neden görebildiğinin karışması                      | Yasaklama kuralı yok, izin yalnızca eklenir; kullanıcı sayfasında her iznin hangi rol ve gruptan geldiği görünür.                             |
+| LMS'e yapılan hatalı LDAP bind denemelerinin dizindeki hesabı kilitlemesi               | LMS kilitleme eşiği dizin sunucusununkinin altında; F3'te testli.                                                                             |
 | LDAP bind'in Entra çok faktörlü doğrulamasını atlaması                                  | Ayrı ayarla açılır; yalnızca gerektiğinde açılması önerilir (A6).                                                                             |
-| Dokümandaki yığından (Flask) ayrılmanın kabul görmemesi                                 | Gerekçe §4'te; F1'de onay.                                                                                                                    |
 | Mevzuata bağlı eğitimlerin (ör. İSG) çevrim içi verilebilme koşulları                   | Hangi eğitimlerin platformdan verileceği İSG uzmanı ve hukukla teyit edilir.                                                                  |
 | Devralınan kodun iki depoda ayrışması                                                   | Kaynak commit kaydı; güvenlik düzeltmeleri iki depoya birlikte uygulanır.                                                                     |
 | Kapsamın yapay zekâ, ödeme veya dış pazaryerine kayması                                 | Üçü de kapsam dışı; böyle bir istek görev değil, şartname değişikliğidir.                                                                     |
@@ -970,32 +1036,36 @@ dönüştürme ölçümüne göre belirlenir.
 
 Karar bekleyenler (varsayılanları §5.4'te):
 
-1. **Atama ayrıntıları** · Atamaya son tarih ve hatırlatma eklensin mi (F19'un
-   ilk kısmı)? Atamayı Admin dışında kim yapabilsin (ör. eğitmen kendi
-   kursunu, yönetici kendi ekibine)?
-2. **A10** · Süreli parola yenileme gerçekten isteniyor mu?
-3. **A11** · Ayrıca şifrelenmesi gereken kişisel alan var mı?
-4. **A12** · Katılımcı tüm kursları mı görür, yalnızca kayıtlı ve atanmış
+1. **A15** · Kullanıcıya veya gruba yetki rol üzerinden mi verilsin, tek tek
+   izin olarak mı?
+2. **Atama kapsamı** · Atama izni olan kişi her kursu her kullanıcıya
+   atayabilir (varsayılan). Kısıt gerekiyor mu, ör. yalnızca kendi ekibine?
+3. **A10** · Süreli parola yenileme gerçekten isteniyor mu?
+4. **A11** · Ayrıca şifrelenmesi gereken kişisel alan var mı?
+5. **A12** · Katılımcı tüm kursları mı görür, yalnızca kayıtlı ve atanmış
    olduklarını mı?
-5. **§5.2** · Diğer önerilerden hangileri pilota girsin? Özellikle panolar
+6. **§5.2** · Diğer önerilerden hangileri pilota girsin? Özellikle panolar
    (F20) ve yayın onayı (F7).
-6. **Teknoloji** · Dokümandaki Flask örneği yerine mevcut TypeScript yığınıyla
-   devam etmek kabul mü?
 
 Bilgi gerekenler:
 
-7. **AD ve Entra.** AD'de departman, unvan ve yönetici alanları dolu mu? AD'nin
-   hesap kilitleme eşiği kaç?
+7. **Dizin.** Hangi sunucu kullanılacak: AD mi, OpenLDAP/FreeIPA gibi başka
+   bir LDAP sunucusu mu, ikisi birden mi? Departman, unvan ve yönetici
+   alanları dolu mu? Hesap kilitleme eşiği kaç? AD dışında bir sunucuysa iç
+   içe grup kullanılıyor mu (varsayılan: orada yalnızca doğrudan üyelik)?
 8. **SCORM.** Satın alınmış SCORM eğitim paketi var mı?
 9. **Mevzuata bağlı eğitimler.** İSG, KVKK, bilgi güvenliği eğitimleri bu
    platformdan mı verilecek?
 10. **Ekip.** Geliştirmeyi kim yapacak, takvim hangi kapasiteye göre çıkarılacak?
 
 Kapananlar: istek dokümanı okundu; ürüne yapay zekâ özelliği eklenmeyecek
-(doküman istemiyor); arayüz Türkçe; organizasyon verisi AD'den gelir;
-yeniden izleme 3 başarısızlıktan sonra (Ü1); SAML, LDAP bind ve yerel hesabın
-üçü de desteklenir (Ü2); SharePoint yok (Ü3); kişilere atama MVP'de (Ü4);
-ölçek 150 çalışan ve en fazla 10 eşzamanlı izleyici (Ü5).
+(doküman istemiyor); arayüz Türkçe; yeniden izleme 3 başarısızlıktan sonra
+(Ü1); SAML, LDAP bind ve yerel hesabın üçü de desteklenir (Ü2); SharePoint
+yok (Ü3); kişilere atama MVP'de (Ü4); ölçek 150 çalışan ve en fazla 10
+eşzamanlı izleyici (Ü5); atamada son tarih ve hatırlatma var (Ü6); atama
+yetkisi Admin dışındaki kullanıcılara ve gruplara da verilebilir (Ü7);
+kullanıcılar ve gruplar AD'den veya LDAP sunucusundan gelir, yetki kullanıcıya
+veya gruba verilir (Ü8); TypeScript yığınıyla devam (Ü9).
 
 ---
 
@@ -1016,6 +1086,8 @@ başarılı; pilot grup uçtan uca akışı gerçek kullanıcılarla tamamlamı�
 - [hls.js](https://github.com/video-dev/hls.js) — tarayıcıda HLS oynatma, Apache-2.0
 - PostgreSQL 16: [metin arama sözlükleri](https://www.postgresql.org/docs/16/textsearch-dictionaries.html), [unaccent](https://www.postgresql.org/docs/16/unaccent.html), [pg_trgm](https://www.postgresql.org/docs/16/pgtrgm.html)
 - [Microsoft Learn — LDAP imzalama](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/ldap-signing)
+- [Microsoft Learn — Arama filtresi sözdizimi (LDAP eşleşme kuralları)](https://learn.microsoft.com/en-us/windows/win32/adsi/search-filter-syntax)
+- [RFC 4530 — LDAP `entryUUID` özniteliği](https://www.rfc-editor.org/rfc/rfc4530)
 - [Microsoft Learn — Azure Media Services kullanımdan kaldırma rehberi](https://learn.microsoft.com/azure/media-services/latest/azure-media-services-retirement)
 - [Microsoft Learn — Entra ID SAML token taleplerini özelleştirme](https://learn.microsoft.com/en-us/entra/identity-platform/saml-claims-customization)
 - [Duende — IdentityServer4'ten yükseltme (IdentityServer4'ün destek sonu)](https://docs.duendesoftware.com/identityserver/upgrades/identityserver4-to-duende-identityserver-v7/)

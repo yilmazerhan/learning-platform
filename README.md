@@ -2,8 +2,9 @@
 
 Şirket ağı içinde, on-prem çalışan, Türkçe arayüzlü, Udemy benzeri bir eğitim
 platformu. Katılımcılar bölümlerdeki videoları izler, bölüm sonu sınavlarına
-girer ve sertifika alır; eğitmenler kurs hazırlar; kullanıcılar ve roller
-Active Directory'den gelir; her izleme, deneme ve sertifika raporlanabilir.
+girer ve sertifika alır; eğitmenler kurs hazırlar; kullanıcılar ve gruplar
+AD'den veya bir LDAP sunucusundan gelir; her izleme, deneme ve sertifika
+raporlanabilir.
 
 Ödeme altyapısı yoktur, dışarıdan kayıt yoktur, bulut hesabı gerekmez.
 

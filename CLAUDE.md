@@ -7,8 +7,9 @@ Bağlayıcı ayrıntılar işaret edilen dokümanlardadır.
 
 Şirket içinde, **on-prem** çalışan, Türkçe arayüzlü, Udemy benzeri bir
 **eğitim platformu**. Katılımcılar bölümlerdeki videoları izler, bölüm sonu
-sınavlarına girer, sertifika alır. Eğitmenler kurs hazırlar. Admin
-kullanıcıları, rolleri, Active Directory senkronizasyonunu ve raporları yönetir.
+sınavlarına girer, sertifika alır. Eğitmenler kurs hazırlar. Kullanıcılar ve
+gruplar AD'den veya bir LDAP sunucusundan gelir; roller kullanıcılara ve
+gruplara verilir. Yetkili kişiler eğitim atar, son tarih koyar.
 
 Bir kurs pazaryeri _değildir_: ödeme yoktur, dışarıdan kayıt yoktur.
 
@@ -24,8 +25,8 @@ sessizce geçme, söyle.
 2. **Dış kaynak yok.** CDN betiği, Google Fonts, analitik yok. Video oynatıcı
    dâhil her şey paketlenir.
 3. **İzin verilen entegrasyonlar:** Microsoft Entra ID (SAML 2.0), şirket içi
-   Active Directory (LDAPS: senkronizasyon ve LDAP bind girişi), kurumsal SMTP
-   ve isteğe bağlı müşteri PostgreSQL'i. Microsoft Graph, SharePoint ve
+   Active Directory veya başka bir LDAP sunucusu (LDAPS: senkronizasyon ve
+   LDAP bind girişi), kurumsal SMTP ve isteğe bağlı müşteri PostgreSQL'i. Microsoft Graph, SharePoint ve
    OneDrive yok. Başka bir şey yok.
 4. **Ödeme altyapısı yok. Ürüne yapay zekâ özelliği yok.**
 5. **Yetkilendirme sunucu tarafındadır.** Video bölütleri, sınav soruları ve
