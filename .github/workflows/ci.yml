@@ -62,4 +62,7 @@ jobs:
       - name: Extensions
         run: PGPASSWORD=lms_ci_password psql -h localhost -U lms -d lms_test -c 'CREATE EXTENSION IF NOT EXISTS citext; CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE EXTENSION IF NOT EXISTS pgcrypto; CREATE EXTENSION IF NOT EXISTS unaccent;'
       - run: npm test
-      - run: npm run build
+      - name: Build with no database reachable (as on a fresh install, before migrations)
+        run: npm run build
+        env:
+          DATABASE_URL: postgresql://nobody:x@127.0.0.1:1/none?schema=public

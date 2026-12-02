@@ -2,6 +2,10 @@ import { Readable } from "node:stream";
 import { NextResponse, type NextRequest } from "next/server";
 import { readDefaultFavicon, readFavicon } from "@/modules/branding";
 
+// `/favicon.ico` is a metadata route that Next.js would otherwise prerender at
+// build time, when the database may not be migrated yet (and the icon can change at runtime).
+export const dynamic = "force-dynamic";
+
 /**
  * The browser tab icon: the uploaded one, otherwise the one shipped with the
  * platform. Public on purpose (the login page needs it) and outside the
