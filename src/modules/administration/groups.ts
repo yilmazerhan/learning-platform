@@ -6,6 +6,8 @@
  */
 import { prisma } from "@/server/db";
 import { NotFoundError, ConflictError } from "@/server/http/handler";
+import { config } from "@/server/config";
+import { revokeAllUserSessions } from "@/modules/auth/session";
 import { writeAudit } from "@/modules/audit";
 import type { GroupInput, UpdateGroupInput } from "./validation";
 
@@ -208,4 +210,190 @@ export async function setGroupRoles(
     );
   });
   return toGroupDto(groupId);
+}
+
+export type ApplyMode = "REPLACE" | "MISSING_ONLY";
+
+export interface RoleApplicationPreviewDto {
+  roleKeys: string[];
+  members: number;
+  /** Members who already have a role of their own. */
+  withRoles: number;
+  /** Members with no role of their own: the ones "missing only" gives the roles to. */
+  withoutRoles: number;
+  /** Members "replace" leaves alone: administrators (their access is never taken away here) and the person asking. */
+  protectedMembers: number;
+}
+
+export interface RoleApplicationResultDto {
+  mode: ApplyMode;
+  roleKeys: string[];
+  changed: number;
+  unchanged: number;
+  protectedMembers: number;
+}
+
+interface Member {
+  id: string;
+  roleKeys: string[];
+}
+
+async function loadMembers(groupId: string): Promise<Member[]> {
+  const rows = await prisma.userGroup.findMany({
+    where: { groupId },
+    select: {
+      user: {
+        select: {
+          id: true,
+          roles: { select: { role: { select: { key: true } } } },
+        },
+      },
+    },
+  });
+  return rows.map((r) => ({
+    id: r.user.id,
+    roleKeys: r.user.roles.map((x) => x.role.key),
+  }));
+}
+
+/** An administrator keeps their access: bulk replacement never strips ADMIN, and never touches the person who asked for it. */
+function isProtected(
+  member: Member,
+  groupRoleKeys: string[],
+  actorId: string,
+): boolean {
+  return (
+    member.id === actorId ||
+    (member.roleKeys.includes("ADMIN") && !groupRoleKeys.includes("ADMIN"))
+  );
+}
+
+async function groupRoleKeys(groupId: string): Promise<string[]> {
+  const rows = await prisma.groupRole.findMany({
+    where: { groupId },
+    select: { role: { select: { key: true } } },
+  });
+  return rows.map((r) => r.role.key);
+}
+
+/** What applying the group's roles to its members would touch, so the dialog can show numbers before anyone chooses. */
+export async function previewGroupRoleApplication(
+  groupId: string,
+  actorId: string,
+): Promise<RoleApplicationPreviewDto> {
+  const group = await prisma.group.findUnique({ where: { id: groupId } });
+  if (!group) throw new NotFoundError();
+  const [roleKeys, members] = await Promise.all([
+    groupRoleKeys(groupId),
+    loadMembers(groupId),
+  ]);
+  return {
+    roleKeys,
+    members: members.length,
+    withRoles: members.filter((m) => m.roleKeys.length > 0).length,
+    withoutRoles: members.filter((m) => m.roleKeys.length === 0).length,
+    protectedMembers: members.filter((m) => isProtected(m, roleKeys, actorId))
+      .length,
+  };
+}
+
+/**
+ * Gives the group's roles to its members as roles of their own (the group
+ * grant itself keeps working too). REPLACE swaps every member's own roles for
+ * the group's, except protected members; MISSING_ONLY only fills members who
+ * have no role of their own. One transaction, one audit row per changed user.
+ */
+export async function applyGroupRoles(
+  groupId: string,
+  mode: ApplyMode,
+  actorId: string,
+): Promise<RoleApplicationResultDto> {
+  const group = await prisma.group.findUnique({ where: { id: groupId } });
+  if (!group) throw new NotFoundError();
+  const roleKeys = await groupRoleKeys(groupId);
+  if (roleKeys.length === 0) {
+    throw new ConflictError("Grubun uygulanacak bir rolü yok.");
+  }
+  const roles = await prisma.role.findMany({
+    where: { key: { in: roleKeys } },
+  });
+  const members = await loadMembers(groupId);
+
+  let unchanged = 0;
+  let protectedMembers = 0;
+  const targets: Member[] = [];
+  for (const m of members) {
+    if (mode === "REPLACE" && isProtected(m, roleKeys, actorId)) {
+      protectedMembers++;
+    } else if (mode === "MISSING_ONLY" && m.roleKeys.length > 0) {
+      unchanged++;
+    } else if (
+      mode === "REPLACE" &&
+      m.roleKeys.length === roleKeys.length &&
+      roleKeys.every((k) => m.roleKeys.includes(k))
+    ) {
+      unchanged++;
+    } else {
+      targets.push(m);
+    }
+  }
+
+  await prisma.$transaction(async (tx) => {
+    for (const m of targets) {
+      if (mode === "REPLACE")
+        await tx.userRole.deleteMany({ where: { userId: m.id } });
+      await tx.userRole.createMany({
+        data: roles.map((r) => ({
+          userId: m.id,
+          roleId: r.id,
+          grantedById: actorId,
+        })),
+        skipDuplicates: true,
+      });
+      await writeAudit(
+        {
+          actorId,
+          action: "USER_ROLES_SET_BY_GROUP",
+          entityType: "User",
+          entityId: m.id,
+          metadata: {
+            groupId,
+            mode,
+            before: m.roleKeys,
+            after:
+              mode === "REPLACE"
+                ? roleKeys
+                : [...new Set([...m.roleKeys, ...roleKeys])],
+          },
+        },
+        tx,
+      );
+    }
+    await writeAudit(
+      {
+        actorId,
+        action: "GROUP_ROLES_APPLIED",
+        entityType: "Group",
+        entityId: groupId,
+        metadata: {
+          mode,
+          roleKeys,
+          changed: targets.length,
+          unchanged,
+          protectedMembers,
+        },
+      },
+      tx,
+    );
+  });
+  if (config.SESSION_REVOKE_ON_ROLE_CHANGE) {
+    for (const m of targets) await revokeAllUserSessions(m.id, "ROLE_CHANGED");
+  }
+  return {
+    mode,
+    roleKeys,
+    changed: targets.length,
+    unchanged,
+    protectedMembers,
+  };
 }

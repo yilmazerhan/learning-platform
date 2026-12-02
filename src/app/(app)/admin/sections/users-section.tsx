@@ -66,6 +66,7 @@ interface UserRow {
   source: "LOCAL" | "DIRECTORY";
   username: string | null;
   roleKeys: string[];
+  groups: { id: string; name: string }[];
   lastLoginAt: string | null;
 }
 
@@ -445,6 +446,31 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
               ))}
         </div>
       ),
+    },
+    {
+      id: "groups",
+      header: t("columns.groups"),
+      cell: ({ row }) => {
+        const groups = row.original.groups;
+        if (groups.length === 0) return t("groups.none");
+        return (
+          <div className="flex flex-wrap gap-1">
+            {groups.slice(0, 3).map((g) => (
+              <Badge key={g.id} variant="secondary">
+                {g.name}
+              </Badge>
+            ))}
+            {groups.length > 3 && (
+              <span
+                className="text-muted-foreground text-xs"
+                title={groups.map((g) => g.name).join(", ")}
+              >
+                {t("groups.more", { count: groups.length - 3 })}
+              </span>
+            )}
+          </div>
+        );
+      },
     },
     {
       accessorKey: "source",

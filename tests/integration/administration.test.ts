@@ -25,6 +25,9 @@ import {
   createGroup,
   updateGroup,
   addGroupMember,
+  setGroupRoles,
+  previewGroupRoleApplication,
+  applyGroupRoles,
   removeGroupMember,
   listGroupMembers,
   listDepartments,
@@ -305,6 +308,102 @@ describe("Users", () => {
         actor.id,
       ),
     ).rejects.toBeInstanceOf(ConflictError);
+  });
+});
+
+describe("Applying a group's roles to its members", () => {
+  async function setup() {
+    const actor = await createActor("Apply Actor");
+    await assignRole(actor.id, "ADMIN", actor.id);
+    const none = await createActor("Apply No Role");
+    const participant = await createActor("Apply Participant");
+    await assignRole(participant.id, "PARTICIPANT", actor.id);
+    const otherAdmin = await createActor("Apply Other Admin");
+    await assignRole(otherAdmin.id, "ADMIN", actor.id);
+    const group = await createGroup(
+      { key: `apply-${randomUUID()}`, name: "Apply Group", isActive: true },
+      actor.id,
+    );
+    createdGroupIds.push(group.id);
+    for (const u of [actor, none, participant, otherAdmin])
+      await addGroupMember(group.id, u.id, actor.id);
+    const rolesOf = async (id: string) =>
+      (await getUserDetail(id)).roleKeys.sort();
+    return { actor, none, participant, otherAdmin, group, rolesOf };
+  }
+
+  it("refuses a group that has no role to apply", async () => {
+    const { actor, group } = await setup();
+    await expect(
+      applyGroupRoles(group.id, "REPLACE", actor.id),
+    ).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it("previews who has roles and who is protected", async () => {
+    const { actor, group } = await setup();
+    await setGroupRoles(group.id, ["INSTRUCTOR"], actor.id);
+    expect(await previewGroupRoleApplication(group.id, actor.id)).toEqual({
+      roleKeys: ["INSTRUCTOR"],
+      members: 4,
+      withRoles: 3,
+      withoutRoles: 1,
+      protectedMembers: 2,
+    });
+  });
+
+  it("MISSING_ONLY gives the roles only to members who have none", async () => {
+    const { actor, group, none, participant, rolesOf } = await setup();
+    await setGroupRoles(group.id, ["INSTRUCTOR"], actor.id);
+    const result = await applyGroupRoles(group.id, "MISSING_ONLY", actor.id);
+    expect(result).toMatchObject({ changed: 1, unchanged: 3 });
+    expect(await rolesOf(none.id)).toEqual(["INSTRUCTOR"]);
+    expect(await rolesOf(participant.id)).toEqual(["PARTICIPANT"]);
+  });
+
+  it("REPLACE swaps members' own roles but never touches administrators or the actor", async () => {
+    const { actor, group, none, participant, otherAdmin, rolesOf } =
+      await setup();
+    await setGroupRoles(group.id, ["INSTRUCTOR"], actor.id);
+    const result = await applyGroupRoles(group.id, "REPLACE", actor.id);
+    expect(result).toMatchObject({ changed: 2, protectedMembers: 2 });
+    expect(await rolesOf(participant.id)).toEqual(["INSTRUCTOR"]);
+    expect(await rolesOf(none.id)).toEqual(["INSTRUCTOR"]);
+    expect(await rolesOf(otherAdmin.id)).toEqual(["ADMIN"]);
+    expect(await rolesOf(actor.id)).toEqual(["ADMIN"]);
+    // Running it again changes nothing.
+    expect(await applyGroupRoles(group.id, "REPLACE", actor.id)).toMatchObject({
+      changed: 0,
+      unchanged: 2,
+    });
+  });
+
+  it("writes an audit row per changed user and one for the group", async () => {
+    const { actor, group, none } = await setup();
+    await setGroupRoles(group.id, ["INSTRUCTOR"], actor.id);
+    await applyGroupRoles(group.id, "MISSING_ONLY", actor.id);
+    const perUser = await prisma.auditLog.findFirst({
+      where: { action: "USER_ROLES_SET_BY_GROUP", entityId: none.id },
+    });
+    expect(perUser?.metadata).toMatchObject({
+      before: [],
+      after: ["INSTRUCTOR"],
+    });
+    expect(
+      await prisma.auditLog.count({
+        where: { action: "GROUP_ROLES_APPLIED", entityId: group.id },
+      }),
+    ).toBe(1);
+  });
+
+  it("users list their groups, and the user search also matches a group name", async () => {
+    const { actor, none, group } = await setup();
+    const detail = await getUserDetail(none.id);
+    expect(detail.groups).toEqual([{ id: group.id, name: "Apply Group" }]);
+    const ids = (
+      await listUsers({ q: "apply group", page: 1, pageSize: 50 })
+    ).items.map((u) => u.id);
+    expect(ids).toContain(none.id);
+    expect(ids).toContain(actor.id);
   });
 });
 

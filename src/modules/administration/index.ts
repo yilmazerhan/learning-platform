@@ -38,6 +38,11 @@ export {
   addGroupMember,
   removeGroupMember,
   setGroupRoles,
+  previewGroupRoleApplication,
+  applyGroupRoles,
+  type ApplyMode,
+  type RoleApplicationPreviewDto,
+  type RoleApplicationResultDto,
   type GroupDto,
   type GroupMemberDto,
 } from "./groups";

@@ -6,7 +6,8 @@
   "columns": {
     "department": "Department",
     "roles": "Roles",
-    "source": "Source"
+    "source": "Source",
+    "groups": "Groups"
   },
   "source": {
     "DIRECTORY": "Directory",
@@ -100,5 +101,9 @@
   },
   "searchPlaceholder": "Search by name, email or username",
   "searchLabel": "Search users",
-  "manage": "Manage"
+  "manage": "Manage",
+  "groups": {
+    "none": "—",
+    "more": "+{count}"
+  }
 }

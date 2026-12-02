@@ -36,7 +36,11 @@
     "directoryNote": "Membership comes from the directory and can't be changed here.",
     "searchPlaceholder": "Search users to add…",
     "none": "No members.",
-    "remove": "Remove"
+    "remove": "Remove",
+    "searchLabel": "Search members",
+    "searchMembers": "Search by name or email",
+    "noMatch": "No members match “{query}”.",
+    "count": "{count, plural, one {# member} other {# members}}"
   },
   "roles": {
     "title": "{name} — roles",
@@ -55,5 +59,22 @@
     "rolesSaved": "Roles saved.",
     "rolesSaveFailed": "Couldn't save roles."
   },
-  "searchPlaceholder": "Search by name, key, description or role"
+  "searchPlaceholder": "Search by name, key, description or role",
+  "viewMembers": "Members",
+  "apply": {
+    "title": "Apply the roles to the members?",
+    "description": "The roles {roles} were granted to the group “{name}”. A group role already reaches every member; you can also write these roles onto each member as their own.",
+    "summary": "The group has {members} members: {withRoles} already have roles of their own, {withoutRoles} do not.",
+    "replaceLabel": "Yes, apply to all members",
+    "replaceHint": "Members' current roles are removed and replaced by these roles.",
+    "missingLabel": "No, only to members without a role",
+    "missingHint": "Members who already have roles are left alone; the rest get these roles.",
+    "protectedNote": "{count, plural, one {# member is left alone: an administrator or you.} other {# members are left alone: administrators or you.}} Administrator access is never removed this way.",
+    "skip": "Not now",
+    "submit": "Apply",
+    "noMembers": "The group has no members yet.",
+    "result": "{changed, plural, one {# user's roles updated} other {# users' roles updated}}, {unchanged} unchanged{protectedCount, plural, =0 {} other {, # protected}}.",
+    "failed": "The roles could not be applied.",
+    "loadFailed": "Could not load the member details."
+  }
 }

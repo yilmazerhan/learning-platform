@@ -131,6 +131,10 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
       en: "This group is imported from the directory; its members and name can only be changed there.",
     },
   "Rol bulunamadı.": { tr: "Rol bulunamadı.", en: "Role not found." },
+  "Grubun uygulanacak bir rolü yok.": {
+    tr: "Grubun uygulanacak bir rolü yok.",
+    en: "The group has no role to apply.",
+  },
   "Only a dead or failed job can be retried.": {
     tr: "Yalnızca başarısız olmuş veya durdurulmuş bir iş yeniden denenebilir.",
     en: "Only a dead or failed job can be retried.",

@@ -39,6 +39,8 @@ export interface UserSummaryDto {
   source: "LOCAL" | "DIRECTORY";
   username: string | null;
   roleKeys: string[];
+  /** Groups the user belongs to, by name. */
+  groups: { id: string; name: string }[];
   lastLoginAt: string | null;
 }
 
@@ -46,13 +48,14 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+const SUMMARY_INCLUDE = {
+  department: { select: { name: true } },
+  roles: { include: { role: true } },
+  groups: { include: { group: { select: { id: true, name: true } } } },
+} satisfies Prisma.UserInclude;
+
 async function toSummary(
-  user: Prisma.UserGetPayload<{
-    include: {
-      department: { select: { name: true } };
-      roles: { include: { role: true } };
-    };
-  }>,
+  user: Prisma.UserGetPayload<{ include: typeof SUMMARY_INCLUDE }>,
 ): Promise<UserSummaryDto> {
   return {
     id: user.id,
@@ -66,6 +69,9 @@ async function toSummary(
     source: user.source,
     username: user.username,
     roleKeys: user.roles.map((r) => r.role.key),
+    groups: user.groups
+      .map((g) => ({ id: g.group.id, name: g.group.name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "tr")),
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
   };
 }
@@ -93,7 +99,9 @@ async function searchUserIds(q: string): Promise<string[]> {
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "User"
     WHERE "deletedAt" IS NULL
-      AND lower(unaccent(concat_ws(' ', "displayName", "email", "username")))
+      AND lower(unaccent(concat_ws(' ', "displayName", "email", "username", (
+            SELECT string_agg(g."name", ' ') FROM "UserGroup" ug
+            JOIN "Group" g ON g."id" = ug."groupId" WHERE ug."userId" = "User"."id"))))
           LIKE ALL (SELECT lower(unaccent(p)) FROM unnest(${patterns}::text[]) AS p)`;
   return rows.map((r) => r.id);
 }
@@ -112,10 +120,7 @@ export async function listUsers(
   const [rows, total] = await Promise.all([
     prisma.user.findMany({
       where,
-      include: {
-        department: { select: { name: true } },
-        roles: { include: { role: true } },
-      },
+      include: SUMMARY_INCLUDE,
       orderBy: { displayName: "asc" },
       skip: (filters.page - 1) * filters.pageSize,
       take: filters.pageSize,
@@ -129,10 +134,7 @@ export async function listUsers(
 export async function getUserDetail(id: string): Promise<UserSummaryDto> {
   const user = await prisma.user.findUnique({
     where: { id },
-    include: {
-      department: { select: { name: true } },
-      roles: { include: { role: true } },
-    },
+    include: SUMMARY_INCLUDE,
   });
   if (!user || user.deletedAt) throw new NotFoundError();
   return toSummary(user);

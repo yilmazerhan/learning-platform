@@ -6,7 +6,8 @@
   "columns": {
     "department": "Departman",
     "roles": "Roller",
-    "source": "Kaynak"
+    "source": "Kaynak",
+    "groups": "Gruplar"
   },
   "source": {
     "DIRECTORY": "Dizin",
@@ -100,5 +101,9 @@
   },
   "searchPlaceholder": "Ad, e-posta veya kullanıcı adı ara",
   "searchLabel": "Kullanıcı ara",
-  "manage": "Yönet"
+  "manage": "Yönet",
+  "groups": {
+    "none": "—",
+    "more": "+{count}"
+  }
 }

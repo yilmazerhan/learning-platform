@@ -23,6 +23,8 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet";
+import { SearchInput } from "@/components/app/search-input";
+import { matchesQuery } from "@/lib/search";
 import { useToast } from "@/hooks/use-toast";
 import {
   ApiError,
@@ -35,6 +37,7 @@ import {
 } from "@/lib/api-client";
 import { useRoleLabels } from "../role-labels";
 import { UserPicker } from "../user-picker";
+import { GroupRoleApplyDialog } from "./group-role-apply-dialog";
 
 interface GroupDto {
   id: string;
@@ -83,6 +86,8 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
   const [rolesGroup, setRolesGroup] = useState<GroupDto | null>(null);
   const [membersGroup, setMembersGroup] = useState<GroupDto | null>(null);
   const [members, setMembers] = useState<GroupMemberDto[] | null>(null);
+  const [memberQuery, setMemberQuery] = useState("");
+  const [applyGroup, setApplyGroup] = useState<GroupDto | null>(null);
 
   async function load() {
     setError(null);
@@ -99,6 +104,7 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
   }, []);
 
   useEffect(() => {
+    setMemberQuery("");
     if (!membersGroup) {
       setMembers(null);
       return;
@@ -107,6 +113,10 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
       .then(setMembers)
       .catch(() => setMembers([]));
   }, [membersGroup]);
+
+  const visibleMembers = (members ?? []).filter((m) =>
+    matchesQuery(`${m.displayName} ${m.email}`, memberQuery),
+  );
 
   const createForm = useForm<GroupFormValues>({
     resolver: zodResolver(groupFormSchema),
@@ -292,13 +302,14 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
       accessorKey: "memberCount",
       header: t("columns.members"),
       cell: ({ row }) => (
-        <button
+        <Button
           type="button"
-          className="hover:underline"
+          variant="outline"
+          size="sm"
           onClick={() => setMembersGroup(row.original)}
         >
-          {row.original.memberCount}
-        </button>
+          {t("viewMembers")} ({row.original.memberCount})
+        </Button>
       ),
     },
   ];
@@ -501,37 +512,56 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
                     {t("members.none")}
                   </p>
                 ) : (
-                  <ul className="divide-y rounded-md border">
-                    {members.map((m) => (
-                      <li
-                        key={m.userId}
-                        className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
-                      >
-                        <span>
-                          {m.displayName}{" "}
-                          <span className="text-muted-foreground">
-                            {m.email}
-                          </span>
-                        </span>
-                        {membersGroup.source === "LOCAL" && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleRemoveMember(m.userId)}
+                  <>
+                    <SearchInput
+                      value={memberQuery}
+                      onChange={setMemberQuery}
+                      placeholder={t("members.searchMembers")}
+                      label={t("members.searchLabel")}
+                      className="max-w-none"
+                    />
+                    {visibleMembers.length === 0 ? (
+                      <p className="text-muted-foreground text-sm">
+                        {t("members.noMatch", { query: memberQuery.trim() })}
+                      </p>
+                    ) : (
+                      <ul className="divide-y rounded-md border">
+                        {visibleMembers.map((m) => (
+                          <li
+                            key={m.userId}
+                            className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
                           >
-                            {t("members.remove")}
-                          </Button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                            <span>
+                              {m.displayName}{" "}
+                              <span className="text-muted-foreground">
+                                {m.email}
+                              </span>
+                            </span>
+                            {membersGroup.source === "LOCAL" && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleRemoveMember(m.userId)}
+                              >
+                                {t("members.remove")}
+                              </Button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
                 )}
               </div>
             </>
           )}
         </SheetContent>
       </Sheet>
+      <GroupRoleApplyDialog
+        group={applyGroup}
+        onClose={() => setApplyGroup(null)}
+      />
       <GroupRolesSheet
         group={rolesGroup}
         canEdit={canEditRoles}
@@ -541,6 +571,8 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
             prev ? prev.map((g) => (g.id === updated.id ? updated : g)) : prev,
           );
           setRolesGroup(null);
+          if (updated.roleKeys.length > 0 && updated.memberCount > 0)
+            setApplyGroup(updated);
         }}
       />
     </div>
