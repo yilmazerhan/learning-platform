@@ -206,3 +206,47 @@ describe("AUTH-2: a lock committed while the password is being verified still wi
     expect(sessions).toBe(0);
   });
 });
+
+describe("PT-5: expired and long-revoked sessions are cleaned up", () => {
+  it("removes only sessions that can never be used again", async () => {
+    const { cleanupSessions } = await import("@/modules/auth/session/jobs");
+    const user = await makeUser();
+    const mk = (data: { expiresAt: Date; revokedAt?: Date }) =>
+      prisma.session.create({
+        data: {
+          userId: user.id,
+          tokenHash: randomBytes(32).toString("hex"),
+          authProvider: "LOCAL",
+          ...data,
+        },
+      });
+    const day = 24 * 60 * 60_000;
+    const live = await mk({ expiresAt: new Date(Date.now() + day) });
+    const expiredOld = await mk({ expiresAt: new Date(Date.now() - 3 * day) });
+    const expiredRecently = await mk({
+      expiresAt: new Date(Date.now() - 60_000),
+    });
+    const revokedOld = await mk({
+      expiresAt: new Date(Date.now() + day),
+      revokedAt: new Date(Date.now() - 40 * day),
+    });
+    const revokedRecently = await mk({
+      expiresAt: new Date(Date.now() + day),
+      revokedAt: new Date(Date.now() - 2 * day),
+    });
+
+    await cleanupSessions();
+
+    const left = (
+      await prisma.session.findMany({
+        where: { userId: user.id },
+        select: { id: true },
+      })
+    ).map((s) => s.id);
+    expect(left.sort()).toEqual(
+      [live.id, expiredRecently.id, revokedRecently.id].sort(),
+    );
+    expect(left).not.toContain(expiredOld.id);
+    expect(left).not.toContain(revokedOld.id);
+  });
+});

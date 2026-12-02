@@ -57,7 +57,7 @@ export function renderTemplate(
   const subject = template.subjectTemplate.replace(
     TOKEN_PATTERN,
     (match, key: string) => {
-      if (!(key in variables)) return match;
+      if (!Object.hasOwn(variables, key)) return match;
       const value = variables[key];
       const raw = value instanceof RawHtml ? value.value : String(value);
       return sanitizeForSubject(raw);
@@ -66,7 +66,7 @@ export function renderTemplate(
   const body = template.bodyTemplate.replace(
     TOKEN_PATTERN,
     (match, key: string) => {
-      if (!(key in variables)) return match;
+      if (!Object.hasOwn(variables, key)) return match;
       const value = variables[key];
       if (value instanceof RawHtml) return value.value;
       const raw = String(value);

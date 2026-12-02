@@ -56,6 +56,7 @@ export async function jsonError(
   code: ApiErrorCode,
   message: string,
   details?: ApiErrorDetail[],
+  traceId: string = randomUUID(),
 ): Promise<NextResponse> {
   const locale = await getRequestLocale();
   const localized = details?.map((d) => ({
@@ -68,7 +69,7 @@ export async function jsonError(
         code,
         message: localizeServerMessage(message, locale),
         ...(localized && localized.length > 0 ? { details: localized } : {}),
-        traceId: randomUUID(),
+        traceId,
       },
     },
     { status },

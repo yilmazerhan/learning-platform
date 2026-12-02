@@ -143,6 +143,10 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
       en: "This group is imported from the directory; its members and name can only be changed there.",
     },
   "Rol bulunamadı.": { tr: "Rol bulunamadı.", en: "Role not found." },
+  "Şablon sayfası boş veya çizilemiyor. İçeriği olan bir sayfa yükleyin.": {
+    tr: "Şablon sayfası boş veya çizilemiyor. İçeriği olan bir sayfa yükleyin.",
+    en: "The template page is empty or cannot be drawn. Upload a page that has content.",
+  },
   "Bu kategoride kurslar var; önce kursların kategorisini değiştirin.": {
     tr: "Bu kategoride kurslar var; önce kursların kategorisini değiştirin.",
     en: "This category has courses; change the courses' category first.",
@@ -556,6 +560,10 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
     tr: "Kayıt tamamlanmamış; sertifika verilemez.",
     en: "The enrollment is not completed; a certificate cannot be issued.",
   },
+  "Kurs arşivlenmiş; sertifika verilemez.": {
+    tr: "Kurs arşivlenmiş; sertifika verilemez.",
+    en: "The course is archived; a certificate cannot be issued.",
+  },
   "Bu sertifika iptal edilmiş.": {
     tr: "Bu sertifika iptal edilmiş.",
     en: "This certificate has been revoked.",
@@ -811,4 +819,27 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
     en: "Unrecognized field: {0}",
   },
   "Invalid input": { tr: "Geçersiz değer.", en: "Invalid input." },
+  "Invalid date.": { tr: "Geçersiz tarih.", en: "Invalid date." },
+  "Invalid time zone.": {
+    tr: "Geçersiz saat dilimi.",
+    en: "Invalid time zone.",
+  },
+  "Invalid cron expression.": {
+    tr: "Geçersiz cron ifadesi.",
+    en: "Invalid cron expression.",
+  },
+  "Açık yükleme sayısı sınırına ({0}) ulaştınız. Birini tamamlayın veya iptal edin.":
+    {
+      tr: "Açık yükleme sayısı sınırına ({0}) ulaştınız. Birini tamamlayın veya iptal edin.",
+      en: "You have reached the limit of open uploads ({0}). Finish or cancel one.",
+    },
+  "Video başka bir derse bağlandı; işlemi yeniden deneyin.": {
+    tr: "Video başka bir derse bağlandı; işlemi yeniden deneyin.",
+    en: "The video was attached to another lesson; try again.",
+  },
+  "Bu hesap dizinde bulunmadığı için devre dışı bırakıldı; dizinde yeniden görününce otomatik etkinleşir.":
+    {
+      tr: "Bu hesap dizinde bulunmadığı için devre dışı bırakıldı; dizinde yeniden görününce otomatik etkinleşir.",
+      en: "This account was disabled because it is no longer in the directory; it is re-enabled automatically when it reappears there.",
+    },
 };

@@ -7,6 +7,7 @@
  * user and the roles granted to the groups the user belongs to. There are
  * no deny rules, so the union is the whole story.
  */
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/server/db";
 import { PERMISSIONS, type PermissionKey } from "./permissions";
 import type { AuthorizedUser, PolicyResource } from "./types";
@@ -34,10 +35,11 @@ export function can(
     if (permission === "COURSE_VIEW" && user.permissions.has("COURSE_REVIEW")) {
       return true;
     }
+    if (user.permissions.has("COURSE_MANAGE_ALL")) return true;
+    // Deleting or archiving is the owner's call; a co-instructor edits but does not discard the course.
+    if (permission === "COURSE_DELETE") return resource.ownerId === user.id;
     return (
-      user.permissions.has("COURSE_MANAGE_ALL") ||
-      resource.ownerId === user.id ||
-      resource.instructorIds.includes(user.id)
+      resource.ownerId === user.id || resource.instructorIds.includes(user.id)
     );
   }
   return true;
@@ -53,6 +55,9 @@ export function assert(
   }
 }
 
+/** A group grants nothing while it is switched off (or the directory dropped it). */
+const ACTIVE_GROUP = { isActive: true } as const;
+
 /** Resolves everything a policy decision needs about a user, in one shot. */
 export async function loadAuthorizedUser(
   userId: string,
@@ -60,7 +65,10 @@ export async function loadAuthorizedUser(
   const [user, permissionRows, groupRows] = await Promise.all([
     prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { departmentId: true },
+      select: {
+        departmentId: true,
+        department: { select: { isActive: true, deletedAt: true } },
+      },
     }),
     prisma.permission.findMany({
       where: {
@@ -71,7 +79,9 @@ export async function loadAuthorizedUser(
                 { users: { some: { userId } } },
                 {
                   groups: {
-                    some: { group: { members: { some: { userId } } } },
+                    some: {
+                      group: { ...ACTIVE_GROUP, members: { some: { userId } } },
+                    },
                   },
                 },
               ],
@@ -81,14 +91,40 @@ export async function loadAuthorizedUser(
       },
       select: { key: true },
     }),
-    prisma.userGroup.findMany({ where: { userId }, select: { groupId: true } }),
+    prisma.userGroup.findMany({
+      where: { userId, group: ACTIVE_GROUP },
+      select: { groupId: true },
+    }),
   ]);
+
+  // An inactive or deleted department no longer opens restricted courses to its people.
+  const departmentLive =
+    user.department !== null &&
+    user.department.isActive &&
+    user.department.deletedAt === null;
 
   return {
     id: userId,
-    departmentId: user.departmentId,
+    departmentId: departmentLive ? user.departmentId : null,
     permissions: new Set(permissionRows.map((p) => p.key as PermissionKey)),
     groupIds: new Set(groupRows.map((g) => g.groupId)),
+  };
+}
+
+/** A Prisma user filter: holds `permission` through a role, directly or through an active group. */
+export function userHasPermissionWhere(
+  permission: PermissionKey,
+): Prisma.UserWhereInput {
+  const role = { permissions: { some: { permission: { key: permission } } } };
+  return {
+    OR: [
+      { roles: { some: { role } } },
+      {
+        groups: {
+          some: { group: { ...ACTIVE_GROUP, roles: { some: { role } } } },
+        },
+      },
+    ],
   };
 }
 
@@ -97,37 +133,7 @@ export async function usersWithPermission(
   permission: PermissionKey,
 ): Promise<string[]> {
   const users = await prisma.user.findMany({
-    where: {
-      status: "ACTIVE",
-      OR: [
-        {
-          roles: {
-            some: {
-              role: {
-                permissions: { some: { permission: { key: permission } } },
-              },
-            },
-          },
-        },
-        {
-          groups: {
-            some: {
-              group: {
-                roles: {
-                  some: {
-                    role: {
-                      permissions: {
-                        some: { permission: { key: permission } },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      ],
-    },
+    where: { status: "ACTIVE", ...userHasPermissionWhere(permission) },
     select: { id: true },
   });
   return users.map((u) => u.id);
@@ -161,7 +167,7 @@ export async function explainPermissions(
       },
     }),
     prisma.groupRole.findMany({
-      where: { group: { members: { some: { userId } } } },
+      where: { group: { ...ACTIVE_GROUP, members: { some: { userId } } } },
       select: {
         group: { select: { id: true, name: true } },
         role: {

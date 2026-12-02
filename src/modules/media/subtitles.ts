@@ -1,5 +1,6 @@
 /** WebVTT subtitle tracks per video and language. Stored as plain text; served as text/vtt. */
 import { Readable } from "node:stream";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/server/db";
 import {
   ConflictError,
@@ -9,8 +10,14 @@ import {
 import { writeAudit } from "@/modules/audit";
 import type { AuthorizedUser } from "@/modules/authorization";
 import { assert } from "@/modules/authorization";
-import { coursesUsingVideo, videoUsedByLockedVersion } from "@/modules/catalog";
+import {
+  coursesUsingVideo,
+  lockCourse,
+  videoUsedByLockedVersion,
+} from "@/modules/catalog";
 import { getFileStorage } from "@/modules/files";
+
+type Tx = Prisma.TransactionClient;
 
 export const MAX_SUBTITLE_BYTES = 1024 * 1024;
 const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
@@ -21,8 +28,17 @@ export interface SubtitleDto {
   label: string;
 }
 
-async function authorizeVideoEdit(authz: AuthorizedUser, videoId: string) {
-  const courses = await coursesUsingVideo(videoId);
+/**
+ * Edit rights on a course that uses the video, and no locked version using it. Runs inside the
+ * caller's transaction and takes the lock of every course involved (in id order, so two callers
+ * cannot deadlock): a transition that would lock a version waits for the write, or this refuses.
+ */
+async function authorizeVideoEdit(
+  tx: Tx,
+  authz: AuthorizedUser,
+  videoId: string,
+) {
+  const courses = await coursesUsingVideo(videoId, tx);
   if (courses.length === 0) throw new NotFoundError();
   // Editing a video's subtitles needs edit rights on at least one course that uses it.
   const allowed = courses.some((c) => {
@@ -38,9 +54,18 @@ async function authorizeVideoEdit(authz: AuthorizedUser, videoId: string) {
     }
   });
   if (!allowed) throw new NotFoundError();
+  const ids = [...new Set(courses.map((c) => c.courseId))].sort();
+  for (const courseId of ids) await lockCourse(tx, courseId);
+  // A lesson may have taken the video between the first look and the locks.
+  const again = await coursesUsingVideo(videoId, tx);
+  if (again.some((c) => !ids.includes(c.courseId))) {
+    throw new ConflictError(
+      "Video başka bir derse bağlandı; işlemi yeniden deneyin.",
+    );
+  }
   // The track is shared by every version that uses the video; once one of them is
   // beyond editing, a change here would alter reviewed or published content.
-  if (await videoUsedByLockedVersion(videoId)) {
+  if (await videoUsedByLockedVersion(videoId, tx)) {
     throw new ConflictError(
       "Bu video gözden geçirilmiş veya yayımlanmış bir sürümde kullanılıyor; altyazısı değiştirilemez. Yeni bir video yükleyin.",
     );
@@ -77,25 +102,25 @@ export async function putSubtitle(
   videoId: string,
   input: { language: string; label: string; content: Buffer },
 ): Promise<SubtitleDto[]> {
-  await authorizeVideoEdit(authz, videoId);
-  if (!LANGUAGE.test(input.language)) {
-    throw new FileRejectedError(
-      "Dil kodu geçersiz (örn. tr, en).",
-      "UPLOAD_FAILED",
-    );
-  }
-  if (input.content.length > MAX_SUBTITLE_BYTES) {
-    throw new FileRejectedError(
-      "Altyazı dosyası en fazla 1 MB olabilir.",
-      "FILE_TOO_LARGE",
-    );
-  }
-  const text = input.content.toString("utf8");
-  validateWebVtt(text);
-
-  const key = `videos/${videoId}/subtitles/${input.language}.vtt`;
-  await getFileStorage().save({ key, data: Readable.from(input.content) });
   await prisma.$transaction(async (tx) => {
+    await authorizeVideoEdit(tx, authz, videoId);
+    if (!LANGUAGE.test(input.language)) {
+      throw new FileRejectedError(
+        "Dil kodu geçersiz (örn. tr, en).",
+        "UPLOAD_FAILED",
+      );
+    }
+    if (input.content.length > MAX_SUBTITLE_BYTES) {
+      throw new FileRejectedError(
+        "Altyazı dosyası en fazla 1 MB olabilir.",
+        "FILE_TOO_LARGE",
+      );
+    }
+    const text = input.content.toString("utf8");
+    validateWebVtt(text);
+
+    const key = `videos/${videoId}/subtitles/${input.language}.vtt`;
+    await getFileStorage().save({ key, data: Readable.from(input.content) });
     await tx.subtitle.upsert({
       where: { videoId_language: { videoId, language: input.language } },
       create: {
@@ -125,12 +150,12 @@ export async function deleteSubtitle(
   videoId: string,
   language: string,
 ): Promise<SubtitleDto[]> {
-  await authorizeVideoEdit(authz, videoId);
-  const row = await prisma.subtitle.findUnique({
-    where: { videoId_language: { videoId, language } },
-  });
-  if (!row) throw new NotFoundError();
-  await prisma.$transaction(async (tx) => {
+  const key = await prisma.$transaction(async (tx) => {
+    await authorizeVideoEdit(tx, authz, videoId);
+    const row = await tx.subtitle.findUnique({
+      where: { videoId_language: { videoId, language } },
+    });
+    if (!row) throw new NotFoundError();
     await tx.subtitle.delete({ where: { id: row.id } });
     await writeAudit(
       {
@@ -142,9 +167,10 @@ export async function deleteSubtitle(
       },
       tx,
     );
+    return row.key;
   });
   await getFileStorage()
-    .delete(row.key)
+    .delete(key)
     .catch(() => {});
   return listSubtitles(videoId);
 }

@@ -96,6 +96,18 @@ async function sanitise(input: Buffer) {
   const clean = await PDFDocument.create();
   const [page] = await clean.copyPages(source, [0]);
   clean.addPage(page);
+  // Certificates draw this page and save the result; a page without content makes
+  // that fail later, for every certificate (PT-3): prove it works now.
+  try {
+    const probe = await PDFDocument.create();
+    probe.addPage([10, 10]).drawPage(await probe.embedPage(clean.getPage(0)));
+    await probe.save(); // the page is only really embedded when the document is saved
+  } catch {
+    throw new FileRejectedError(
+      "Şablon sayfası boş veya çizilemiyor. İçeriği olan bir sayfa yükleyin.",
+      "FILE_TYPE_REJECTED",
+    );
+  }
   return {
     data: Buffer.from(await clean.save()),
     width: Math.round(width),

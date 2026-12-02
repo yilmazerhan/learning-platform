@@ -315,8 +315,13 @@ export async function setUserEnabled(
 ): Promise<UserSummaryDto> {
   const existing = await prisma.user.findUnique({ where: { id } });
   if (!existing || existing.deletedAt) throw new NotFoundError();
-  if (!enabled) {
-    await assertCanActOnUser(await loadAuthorizedUser(actorId), id);
+  // Re-enabling is as much an act on the account as disabling: the same rule, both directions.
+  await assertCanActOnUser(await loadAuthorizedUser(actorId), id);
+  if (enabled && existing.directoryDeactivatedAt !== null) {
+    // The directory sync disabled this person because they left the directory; it re-enables them if they return.
+    throw new ConflictError(
+      "Bu hesap dizinde bulunmadığı için devre dışı bırakıldı; dizinde yeniden görününce otomatik etkinleşir.",
+    );
   }
 
   await prisma.$transaction(async (tx) => {

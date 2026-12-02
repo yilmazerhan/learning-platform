@@ -14,7 +14,7 @@ Bileşenler (compose): `nginx`, `app` (Next.js), `worker` (aynı imaj, `npm run 
 
 ## Nginx
 
-TLS sonlandırma, HSTS, `client_max_body_size` parça boyutuna göre, uygulama için `proxy_read_timeout`, giriş uçlarında `limit_req`.
+TLS sonlandırma, HSTS, `client_max_body_size` parça boyutuna göre, uygulama için `proxy_read_timeout`, giriş uçlarında (`/api/v1/auth/`) `limit_req` (IP başına dakikada 60, patlama 30), genel `limit_req`/`limit_conn` ve yavaş istemci (slowloris) zaman aşımları (`client_header_timeout`, `client_body_timeout`). Kurum çıkışında çok kullanıcı tek IP görünüyorsa hızları yapılandırmada artırın.
 
 Nginx ayarları (nginx/nginx.conf ve `install-ubuntu.sh`'in ürettiği blok): `server_tokens off` (sürüm gizli), tanınmayan `Host` başlığı (ör. IP ile erişim) `install-ubuntu.sh` kurulumunda yapılandırılan ada yönlendirilir (301, hedef sabit: istekteki `Host` yansıtılmaz; Docker yapılandırmasında `444`). IP ile `https://` erişimde tarayıcı önce sertifika adı uyuşmazlığı uyarısı verir, çünkü sertifika ad içindir, `client_max_body_size 32m` (video parçaları en çok 16 MB), `/_next/static/` konumunda güvenlik başlıkları yinelenir (konumdaki `add_header` üsttekileri iptal eder). Next.js `X-Powered-By` göndermez.
 
@@ -91,6 +91,8 @@ Sınırlar: ölçüm tek makinede, ağ gecikmesiz yapıldı; gerçek ağda bant 
 ## Ubuntu'ya tek betikle kurulum (`scripts/install-ubuntu.sh`)
 
 Ubuntu 24.04 (22.04 denenmedi) bir sunucuya, internet erişimi varken, kapsayıcısız kurulum yapar: Node.js 22 (NodeSource), PostgreSQL 16, FFmpeg, Nginx; `lms` sistem kullanıcısı; `/etc/lms/lms.env` (rastgele `SESSION_SECRET`, `SECRETS_KEY`, veritabanı parolası); derleme, migration, ilk yönetici; `lms-web` ve `lms-worker` systemd birimleri; HTTP→HTTPS yönlendirmeli TLS'li Nginx (sertifika verilmezse kendinden imzalı).
+
+Güvenlik notları: `www-data` `lms` grubuna **eklenmez** (Nginx ana süreci root olarak sertifikayı kendisi okur; çalışan süreçler `lms.env`'yi okuyamaz; eski kurulumlardaki üyelik kaldırılır). `--host` yalnızca ad/IPv4, `--admin-email` basit e-posta biçimi olmalıdır; aksi halde betik reddeder. Yönetici bilgileri ve veritabanı parolası komut satırına/`ps`'e girmez (standart girdi); `--admin-password-file <dosya>` ile parola dosyadan okunabilir. systemd birimleri `ProtectSystem=strict`, `ProtectHome`, `PrivateDevices`, boş `CapabilityBoundingSet`, `RestrictAddressFamilies`, `SystemCallFilter=@system-service`, `UMask=0077`, `LimitNOFILE` ile sertleştirilir; `MemoryDenyWriteExecute` bilerek YOKTUR (V8 JIT'i çalışmaz). Uygulama kodu hizmet için salt okunurdur; yazılabilir yollar: depo, sertifika klasörü ve `.next/cache`. Yedek betikleri root'a ait `/usr/local/lib/lms/` altına kopyalanır (`lms-backup`, `lms-restore`), `/etc/lms/backup.key` üretilir ve `lms-backup.timer` her gün 03:15'te (rastgele ≤15 dk) yedek alır. Geliştirme yardımcıları (`prisma/delete-user-by-email.ts`, `prisma/reset-demo-login-attempts.ts`) sunucuya kopyalanmaz. Kurulu Node 22.23.5'ten eskiyse NodeSource'tan yükseltilir; Docker imajı `node:22.23.5-bookworm-slim`'e sabitlenmiştir (etiketin Docker Hub'da varlığını derlemeden önce doğrulayın).
 
 ```bash
 # Depoyu sunucuya kopyalayın, proje kökünde:

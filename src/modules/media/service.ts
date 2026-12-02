@@ -20,15 +20,17 @@ export interface VideoDto {
 }
 
 /**
- * Who may see a video: its uploader, the instructors of a course that uses it
- * (and admins), and participants enrolled in a version that contains it.
+ * Who may see a video: the instructors of a course that uses it (and admins),
+ * and participants enrolled in a version that contains it. The uploader keeps
+ * access only while no lesson uses the video (a file nobody has attached yet);
+ * once it is in a course, what they may see follows their rights on that course.
  */
 export async function canAccessVideo(
   authz: AuthorizedUser,
   video: { id: string; uploaderId: string },
 ): Promise<boolean> {
-  if (video.uploaderId === authz.id) return true;
   const courses = await coursesUsingVideo(video.id);
+  if (courses.length === 0) return video.uploaderId === authz.id;
   if (
     courses.some((c) =>
       can(authz, "COURSE_VIEW", {

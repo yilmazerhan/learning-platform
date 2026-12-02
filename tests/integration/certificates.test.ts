@@ -257,6 +257,15 @@ describe("the background PDF", () => {
     expect((await getBackgroundInfo()).present).toBe(false);
   });
 
+  it("refuses a blank page: it could not be drawn on certificates later", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([842, 595]); // no content stream at all
+    await expect(
+      setBackground(Buffer.from(await doc.save()), admin.authz.id),
+    ).rejects.toBeInstanceOf(FileRejectedError);
+    expect((await getBackgroundInfo()).present).toBe(false);
+  });
+
   it("keeps only the first page, and certificates are drawn on it at its size", async () => {
     const info = await setBackground(await pdfOf(1000, 700, 3), admin.authz.id);
     expect(info).toMatchObject({ present: true, width: 1000, height: 700 });

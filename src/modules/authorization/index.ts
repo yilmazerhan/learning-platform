@@ -14,6 +14,7 @@ export {
   loadAuthorizedUser,
   explainPermissions,
   usersWithPermission,
+  userHasPermissionWhere,
   serializeGrants,
   type PermissionSource,
 } from "./service";

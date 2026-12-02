@@ -86,7 +86,7 @@ Veri değiştiren her uç nokta: **kimlik doğrula → yetkilendir → Zod ile d
 
 **ADR-014 Arama.** PostgreSQL FTS (`turkish`), `unaccent`, `pg_trgm`.
 
-**ADR-015 Denetim kaydı bütünlüğü.** `AuditLog` yalnızca eklenir (uygulama rolü UPDATE/DELETE yapamaz); her satır önceki satırın SHA-256 özetini taşır.
+**ADR-015 Denetim kaydı bütünlüğü.** `AuditLog` yalnızca eklenir (satır tetikleyicisi UPDATE/DELETE'i, ayrı bir tetikleyici ve geri alınmış yetki TRUNCATE'i engeller; uygulama rolü şemanın sahibi olduğu için bunu yeniden açabilir, ayrı migration rolü önerisi SECURITY.md'dedir); her satır önceki satırın SHA-256 özetini taşır.
 
 ## 5. Eşzamanlılık
 

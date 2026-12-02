@@ -112,14 +112,32 @@ export async function createUploadSession(
     );
   }
 
-  const row = await prisma.uploadSession.create({
-    data: {
-      userId: authz.id,
-      lessonId: input.lessonId,
-      filename: displayName(input.filename),
-      sizeBytes: BigInt(input.sizeBytes),
-      expiresAt: new Date(Date.now() + config.UPLOAD_TMP_TTL_MINUTES * 60_000),
-    },
+  const row = await prisma.$transaction(async (tx) => {
+    // One person's concurrent opens are counted one at a time, so the cap cannot be raced past.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`upload-sessions:${authz.id}`}, 0))::text AS locked`;
+    const open = await tx.uploadSession.count({
+      where: {
+        userId: authz.id,
+        status: "OPEN",
+        expiresAt: { gt: new Date() },
+      },
+    });
+    if (open >= config.UPLOAD_MAX_OPEN_SESSIONS) {
+      throw new ConflictError(
+        `Açık yükleme sayısı sınırına (${config.UPLOAD_MAX_OPEN_SESSIONS}) ulaştınız. Birini tamamlayın veya iptal edin.`,
+      );
+    }
+    return tx.uploadSession.create({
+      data: {
+        userId: authz.id,
+        lessonId: input.lessonId,
+        filename: displayName(input.filename),
+        sizeBytes: BigInt(input.sizeBytes),
+        expiresAt: new Date(
+          Date.now() + config.UPLOAD_TMP_TTL_MINUTES * 60_000,
+        ),
+      },
+    });
   });
   await mkdir(path.dirname(tmpPath(row.id)), { recursive: true });
   return toDto(row);
@@ -248,6 +266,13 @@ class TransformCounter extends Transform {
  * Validates the assembled file and turns it into a Video attached to the
  * lesson, then queues the transcode. Nothing reaches `Video` unless the
  * content really is a playable video of an allowed type.
+ *
+ * The slow checks (magic bytes, ffprobe) run outside any lock. The write
+ * does not: its transaction locks the upload session (two `complete` calls
+ * produce one Video), then the course (a concurrent submit or publish cannot
+ * slip in between the check and the write), and re-checks that the lesson is
+ * still in an editable version. The file is moved to its final place before
+ * the transaction commits, so a worker never sees the job without its file.
  */
 export async function completeUpload(
   authz: AuthorizedUser,
@@ -272,97 +297,124 @@ export async function completeUpload(
     code: "FILE_TYPE_REJECTED" | "UPLOAD_FAILED",
   ) => {
     await rm(file, { force: true });
-    await prisma.uploadSession.update({
-      where: { id },
+    // Only an open session is aborted; one a parallel call already completed stays completed.
+    await prisma.uploadSession.updateMany({
+      where: { id, status: "OPEN" },
       data: { status: "ABORTED" },
     });
     return new FileRejectedError(message, code);
   };
 
-  if ((await stat(file)).size !== Number(session.sizeBytes)) {
-    throw await reject(
-      "Dosya yükleme sırasında bozuldu; tekrar yükleyin.",
-      "UPLOAD_FAILED",
-    );
-  }
-  const detected = await fileTypeFromFile(file);
-  if (!detected || !ALLOWED_MIME.has(detected.mime)) {
-    throw await reject(
-      "Dosyanın içeriği desteklenen bir video biçimi değil.",
-      "FILE_TYPE_REJECTED",
-    );
-  }
   let info;
   try {
-    info = await probe(file);
+    if ((await stat(file)).size !== Number(session.sizeBytes)) {
+      throw await reject(
+        "Dosya yükleme sırasında bozuldu; tekrar yükleyin.",
+        "UPLOAD_FAILED",
+      );
+    }
+    const detected = await fileTypeFromFile(file);
+    if (!detected || !ALLOWED_MIME.has(detected.mime)) {
+      throw await reject(
+        "Dosyanın içeriği desteklenen bir video biçimi değil.",
+        "FILE_TYPE_REJECTED",
+      );
+    }
+    try {
+      info = await probe(file);
+    } catch (error) {
+      if (error instanceof MediaInvalidError)
+        throw await reject(error.message, "FILE_TYPE_REJECTED");
+      throw error;
+    }
+    if (info.durationSec > config.MAX_VIDEO_MINUTES * 60) {
+      throw await reject(
+        `Video çok uzun. Üst sınır ${config.MAX_VIDEO_MINUTES} dakika.`,
+        "FILE_TYPE_REJECTED",
+      );
+    }
   } catch (error) {
-    if (error instanceof MediaInvalidError)
-      throw await reject(error.message, "FILE_TYPE_REJECTED");
+    // A parallel `complete` may have finished and moved the file while this one was checking it.
+    const settled = await prisma.uploadSession.findUnique({ where: { id } });
+    if (settled?.status === "COMPLETE" && settled.videoId) {
+      return { videoId: settled.videoId };
+    }
     throw error;
   }
-  if (info.durationSec > config.MAX_VIDEO_MINUTES * 60) {
-    throw await reject(
-      `Video çok uzun. Üst sınır ${config.MAX_VIDEO_MINUTES} dakika.`,
-      "FILE_TYPE_REJECTED",
-    );
-  }
+  const checked = info;
 
   const ext = path.extname(session.filename).toLowerCase();
-  const videoId = await prisma.$transaction(async (tx) => {
-    const video = await tx.video.create({
-      data: {
-        uploaderId: authz.id,
-        originalName: session.filename,
-        originalBytes: session.sizeBytes,
-        durationSec: info.durationSec,
-        width: info.width,
-        height: info.height,
-      },
-    });
-    const key = `videos/${video.id}/original${ext}`;
-    await tx.video.update({
-      where: { id: video.id },
-      data: { originalKey: key },
-    });
-    await tx.lesson.update({
-      where: { id: session.lessonId },
-      data: { videoId: video.id },
-    });
-    await tx.uploadSession.update({
-      where: { id },
-      data: { status: "COMPLETE", videoId: video.id },
-    });
-    await tx.backgroundJob.create({
-      data: {
-        type: "VIDEO_TRANSCODE",
-        payload: { videoId: video.id } as Prisma.InputJsonObject,
-        maxAttempts: 2,
-        idempotencyKey: `transcode:${video.id}`,
-      },
-    });
-    await writeAudit(
-      {
-        actorId: authz.id,
-        action: "VIDEO_UPLOADED",
-        entityType: "Video",
-        entityId: video.id,
-        metadata: {
-          lessonId: session.lessonId,
-          bytes: Number(session.sizeBytes),
-        },
-      },
-      tx,
-    );
-    return video.id;
-  });
+  let dest: string | null = null;
+  try {
+    const videoId = await prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<
+        { status: string; videoId: string | null }[]
+      >`SELECT status::text AS status, "videoId" FROM "UploadSession" WHERE id = ${id}::uuid FOR UPDATE`;
+      if (!locked) throw new NotFoundError();
+      if (locked.status === "COMPLETE" && locked.videoId) return locked.videoId;
+      if (locked.status !== "OPEN") {
+        throw new ConflictError("Bu yükleme artık açık değil.");
+      }
+      // Course lock plus a fresh look at the version: the check above is only a fast path.
+      await authorizeLessonEdit(authz, session.lessonId, tx);
 
-  const dest = resolveStorageKey(
-    config.STORAGE_PATH,
-    `videos/${videoId}/original${ext}`,
-  );
-  await mkdir(path.dirname(dest), { recursive: true });
-  await rename(file, dest);
-  return { videoId };
+      const video = await tx.video.create({
+        data: {
+          uploaderId: authz.id,
+          originalName: session.filename,
+          originalBytes: session.sizeBytes,
+          durationSec: checked.durationSec,
+          width: checked.width,
+          height: checked.height,
+        },
+      });
+      const key = `videos/${video.id}/original${ext}`;
+      await tx.video.update({
+        where: { id: video.id },
+        data: { originalKey: key },
+      });
+      await tx.lesson.update({
+        where: { id: session.lessonId },
+        data: { videoId: video.id },
+      });
+      await tx.uploadSession.update({
+        where: { id },
+        data: { status: "COMPLETE", videoId: video.id },
+      });
+      await tx.backgroundJob.create({
+        data: {
+          type: "VIDEO_TRANSCODE",
+          payload: { videoId: video.id } as Prisma.InputJsonObject,
+          maxAttempts: 2,
+          idempotencyKey: `transcode:${video.id}`,
+        },
+      });
+      await writeAudit(
+        {
+          actorId: authz.id,
+          action: "VIDEO_UPLOADED",
+          entityType: "Video",
+          entityId: video.id,
+          metadata: {
+            lessonId: session.lessonId,
+            bytes: Number(session.sizeBytes),
+          },
+        },
+        tx,
+      );
+      // The file moves while the transaction is still open: the job becomes visible only after it.
+      const target = resolveStorageKey(config.STORAGE_PATH, key);
+      await mkdir(path.dirname(target), { recursive: true });
+      await rename(file, target);
+      dest = target;
+      return video.id;
+    });
+    return { videoId };
+  } catch (error) {
+    // The rows rolled back; put the file back so the upload can be completed again.
+    if (dest) await rename(dest, file).catch(() => {});
+    throw error;
+  }
 }
 
 export async function abortUpload(

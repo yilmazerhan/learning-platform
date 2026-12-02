@@ -7,6 +7,7 @@
  * `metadata` — see SECURITY.md §7.
  */
 import { prisma } from "@/server/db";
+import { securityLogger } from "@/server/logger";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 
 export interface AuditEventInput {
@@ -20,10 +21,34 @@ export interface AuditEventInput {
   metadata?: Record<string, unknown>;
 }
 
+/**
+ * Audit actions that are also security events: they go to the `security`
+ * log stream (stdout/journald, for a SIEM) next to the AuditLog row. Only
+ * ids and the action are logged, never an e-mail address or a secret.
+ */
+const SECURITY_ACTIONS: ReadonlySet<string> = new Set([
+  "AUTH_LOGIN_FAILED",
+  "AUTH_LOCKED_OUT",
+  "AUTHZ_DENIED",
+]);
+
 export async function writeAudit(
   input: AuditEventInput,
   client: PrismaClient | Prisma.TransactionClient = prisma,
 ): Promise<void> {
+  if (SECURITY_ACTIONS.has(input.action)) {
+    const reason = input.metadata?.reason;
+    securityLogger.warn(
+      {
+        event: input.action,
+        actorId: input.actorId ?? undefined,
+        entityId: input.entityId ?? undefined,
+        ip: input.ipAddress ?? undefined,
+        reason: typeof reason === "string" ? reason : undefined,
+      },
+      "Security event",
+    );
+  }
   await client.auditLog.create({
     data: {
       actorId: input.actorId ?? undefined,

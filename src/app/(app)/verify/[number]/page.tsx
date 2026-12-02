@@ -4,6 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { getServerSessionContext } from "@/server/http/request-context";
 import { NotFoundError } from "@/server/http/handler";
+import { safeDecodeURIComponent } from "@/server/http/params";
 import {
   verifyCertificate,
   type VerificationDto,
@@ -28,7 +29,7 @@ export default async function VerifyPage({
   if (!session) redirect(`/login`);
   let result: VerificationDto | null = null;
   try {
-    result = await verifyCertificate(decodeURIComponent(number));
+    result = await verifyCertificate(safeDecodeURIComponent(number));
   } catch (err) {
     if (!(err instanceof NotFoundError)) throw err;
   }

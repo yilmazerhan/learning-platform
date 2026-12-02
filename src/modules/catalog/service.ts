@@ -15,6 +15,8 @@ import {
   assert,
   type AuthorizedUser,
   ForbiddenError,
+  loadAuthorizedUser,
+  userHasPermissionWhere,
 } from "@/modules/authorization";
 import type {
   CategoryInput,
@@ -118,7 +120,18 @@ export async function authorizeCourse(
   return course;
 }
 
+/**
+ * Serializes everything that changes a course's content or status: the course
+ * row lock is the one the workflow transitions take, so an edit and a publish
+ * can never interleave.
+ */
+export async function lockCourse(tx: Tx, courseId: string) {
+  await tx.$queryRaw`SELECT id FROM "Course" WHERE id = ${courseId}::uuid FOR UPDATE`;
+}
+
+/** Locks the course, then loads its current version and refuses when that version is no longer editable. */
 export async function loadEditableVersion(tx: Tx, courseId: string) {
+  await lockCourse(tx, courseId);
   const version = await currentVersion(tx, courseId);
   if (!EDITABLE.has(version.status)) {
     throw new ConflictError(
@@ -353,11 +366,13 @@ export async function deleteOrArchiveCourse(
   authz: AuthorizedUser,
   courseId: string,
 ): Promise<{ result: "DELETED" | "ARCHIVED" }> {
+  // Only the owner (or COURSE_MANAGE_ALL) discards a course; `can` enforces it for COURSE_DELETE.
   await authorizeCourse(authz, "COURSE_DELETE", courseId);
-  const published = await prisma.courseVersion.count({
-    where: { courseId, status: { in: ["PUBLISHED", "ARCHIVED"] } },
-  });
   return prisma.$transaction(async (tx) => {
+    await lockCourse(tx, courseId);
+    const published = await tx.courseVersion.count({
+      where: { courseId, status: { in: ["PUBLISHED", "ARCHIVED"] } },
+    });
     if (published === 0) {
       await tx.course.update({
         where: { id: courseId },
@@ -704,14 +719,31 @@ export async function reorderOutline(
 
 // ------------------------------------------------------------ instructors
 
+/** Instructor management belongs to the course's owner (or COURSE_MANAGE_ALL), not to every co-instructor. */
+function assertOwnerOrManager(
+  authz: AuthorizedUser,
+  course: { ownerId: string },
+) {
+  if (
+    course.ownerId !== authz.id &&
+    !authz.permissions.has("COURSE_MANAGE_ALL")
+  ) {
+    throw new ForbiddenError("COURSE_MANAGE_ALL");
+  }
+}
+
 export async function addInstructor(
   authz: AuthorizedUser,
   courseId: string,
   userId: string,
 ): Promise<CourseDetailDto> {
-  await authorizeCourse(authz, "COURSE_EDIT", courseId);
+  const course = await authorizeCourse(authz, "COURSE_EDIT", courseId);
+  assertOwnerOrManager(authz, course);
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user || user.status !== "ACTIVE")
+  if (!user || user.status !== "ACTIVE" || user.deletedAt)
+    throw new NotFoundError("Kullanıcı bulunamadı.");
+  // Someone who cannot edit courses would be listed as an instructor without being able to teach; refuse.
+  if (!(await loadAuthorizedUser(userId)).permissions.has("COURSE_EDIT"))
     throw new NotFoundError("Kullanıcı bulunamadı.");
   await prisma.$transaction(async (tx) => {
     await tx.courseInstructor.upsert({
@@ -739,6 +771,8 @@ export async function removeInstructor(
   userId: string,
 ): Promise<CourseDetailDto> {
   const course = await authorizeCourse(authz, "COURSE_EDIT", courseId);
+  // A co-instructor may step down themselves; removing anyone else is the owner's call.
+  if (userId !== authz.id) assertOwnerOrManager(authz, course);
   if (course.ownerId === userId) {
     throw new ConflictError("Kursun sahibi eğitmenlikten çıkarılamaz.");
   }
@@ -910,7 +944,7 @@ export async function deleteCategory(
 // ---------------------------------------------------------------- options
 
 export interface CourseOptionsDto {
-  categories: CategoryDto[];
+  categories: { id: string; name: string }[];
   departments: { id: string; name: string }[];
   groups: { id: string; name: string }[];
 }
@@ -918,7 +952,10 @@ export interface CourseOptionsDto {
 /** What the course builder's pickers need; open to anyone who can edit courses (they hold no user-admin rights). */
 export async function listCourseOptions(): Promise<CourseOptionsDto> {
   const [categories, departments, groups] = await Promise.all([
-    listCategories(),
+    prisma.category.findMany({
+      select: { id: true, name: true },
+      orderBy: [{ position: "asc" }, { name: "asc" }],
+    }),
     prisma.department.findMany({
       where: { isActive: true, deletedAt: null },
       select: { id: true, name: true },
@@ -933,7 +970,14 @@ export async function listCourseOptions(): Promise<CourseOptionsDto> {
   return { categories, departments, groups };
 }
 
-/** Minimal people search for picking a co-instructor; returns nothing beyond name and e-mail. */
+/** Longest answer a people search gives; the picker needs a handful, not a directory. */
+const PEOPLE_SEARCH_LIMIT = 10;
+
+/**
+ * Minimal people search for picking a co-instructor. Only people who could be added (active, holding
+ * COURSE_EDIT) are found, and only by a search term of two or more characters, so the route cannot be
+ * used to walk the directory. Returns nothing beyond id, name and e-mail.
+ */
 export async function searchPeople(
   q: string,
 ): Promise<{ id: string; displayName: string; email: string }[]> {
@@ -943,14 +987,19 @@ export async function searchPeople(
     where: {
       status: "ACTIVE",
       deletedAt: null,
-      OR: [
-        { displayName: { contains: term, mode: "insensitive" } },
-        { email: { contains: term, mode: "insensitive" } },
+      AND: [
+        userHasPermissionWhere("COURSE_EDIT"),
+        {
+          OR: [
+            { displayName: { contains: term, mode: "insensitive" } },
+            { email: { contains: term, mode: "insensitive" } },
+          ],
+        },
       ],
     },
     select: { id: true, displayName: true, email: true },
     orderBy: { displayName: "asc" },
-    take: 10,
+    take: PEOPLE_SEARCH_LIMIT,
   });
 }
 
@@ -960,23 +1009,35 @@ export async function searchPeople(
  * Resolves a lesson to its course and asserts the caller may edit it, and
  * that the lesson belongs to the course's current, still-editable version.
  * The media module uses this before accepting an upload for a lesson.
+ *
+ * Given a transaction, it also takes the course lock and judges the version
+ * under it, so the caller's write in the same transaction cannot land on a
+ * version a concurrent transition has just locked.
  */
 export async function authorizeLessonEdit(
   authz: AuthorizedUser,
   lessonId: string,
+  tx?: Tx,
 ): Promise<{ courseId: string; versionId: string }> {
-  const lesson = await prisma.lesson.findUnique({
+  const db = tx ?? prisma;
+  const lesson = await db.lesson.findUnique({
     where: { id: lessonId },
     select: { section: { select: { versionId: true } } },
   });
   if (!lesson) throw new NotFoundError("Ders bulunamadı.");
-  const version = await prisma.courseVersion.findUnique({
+  const found = await db.courseVersion.findUnique({
+    where: { id: lesson.section.versionId },
+    select: { courseId: true },
+  });
+  if (!found) throw new NotFoundError();
+  await authorizeCourse(authz, "COURSE_EDIT", found.courseId);
+  if (tx) await lockCourse(tx, found.courseId);
+  const version = await db.courseVersion.findUnique({
     where: { id: lesson.section.versionId },
     select: { id: true, courseId: true, status: true },
   });
   if (!version) throw new NotFoundError();
-  await authorizeCourse(authz, "COURSE_EDIT", version.courseId);
-  const course = await prisma.course.findUnique({
+  const course = await db.course.findUnique({
     where: { id: version.courseId },
     select: { currentVersionId: true },
   });
@@ -992,8 +1053,11 @@ export async function authorizeLessonEdit(
 }
 
 /** The courses (as authorization facts) that reference a video, for access checks. */
-export async function coursesUsingVideo(videoId: string) {
-  const lessons = await prisma.lesson.findMany({
+export async function coursesUsingVideo(
+  videoId: string,
+  db: Tx | typeof prisma = prisma,
+) {
+  const lessons = await db.lesson.findMany({
     where: { videoId },
     select: {
       section: {
@@ -1028,8 +1092,9 @@ export async function coursesUsingVideo(videoId: string) {
  */
 export async function videoUsedByLockedVersion(
   videoId: string,
+  db: Tx | typeof prisma = prisma,
 ): Promise<boolean> {
-  const locked = await prisma.lesson.count({
+  const locked = await db.lesson.count({
     where: {
       videoId,
       section: { version: { status: { notIn: [...EDITABLE] } } },

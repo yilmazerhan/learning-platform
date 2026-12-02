@@ -8,6 +8,7 @@
  * and only the module service calling this wrapper knows what belongs in
  * that transaction.
  */
+import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import type { ZodType } from "zod";
 import type { Session, User } from "@/generated/prisma/client";
@@ -21,7 +22,7 @@ import {
 } from "@/modules/authorization";
 import { config } from "@/server/config";
 import { writeAudit } from "@/modules/audit";
-import { createLogger } from "@/server/logger";
+import { createLogger, securityLogger } from "@/server/logger";
 import { getNotice } from "@/modules/privacy";
 import {
   checkDbRateLimit,
@@ -242,6 +243,15 @@ export function protectedHandler<TInput = undefined, TResource = undefined>(
       }
 
       if (!verifyCsrf(request, options.csrf ?? { requireToken: true })) {
+        securityLogger.warn(
+          {
+            event: "CSRF_FAILED",
+            actorId: user.id,
+            method: request.method,
+            path: request.nextUrl.pathname.slice(0, 200),
+          },
+          "Security event",
+        );
         return jsonError(403, "CSRF_FAILED", "Request could not be verified.");
       }
 
@@ -372,8 +382,16 @@ export function protectedHandler<TInput = undefined, TResource = undefined>(
           err.violations.map((message) => ({ field: "newPassword", message })),
         );
       }
-      logger.error({ err }, "Unhandled error in protected handler");
-      return jsonError(500, "INTERNAL_ERROR", "Something went wrong.");
+      // The same id goes into the response, so a reported error can be found in the log.
+      const traceId = randomUUID();
+      logger.error({ err, traceId }, "Unhandled error in protected handler");
+      return jsonError(
+        500,
+        "INTERNAL_ERROR",
+        "Something went wrong.",
+        undefined,
+        traceId,
+      );
     }
   };
 }

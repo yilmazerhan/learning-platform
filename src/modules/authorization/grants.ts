@@ -86,7 +86,11 @@ export async function countActiveRoleEditHolders(
       deletedAt: null,
       OR: [
         { roles: { some: { role } } },
-        { groups: { some: { group: { roles: { some: { role } } } } } },
+        {
+          groups: {
+            some: { group: { isActive: true, roles: { some: { role } } } },
+          },
+        },
       ],
     },
   });

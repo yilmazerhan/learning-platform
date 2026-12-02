@@ -7,6 +7,7 @@
  */
 import type { NextResponse } from "next/server";
 import { prisma } from "@/server/db";
+import { securityLogger } from "@/server/logger";
 import { jsonError } from "./envelope";
 
 const windows = new Map<string, number[]>();
@@ -93,6 +94,10 @@ export async function rateLimitedResponse(
   retryAfterSeconds: number,
   message = "Too many attempts. Try again later.",
 ): Promise<NextResponse> {
+  securityLogger.warn(
+    { event: "RATE_LIMITED", retryAfterSeconds },
+    "Request refused by a rate limit",
+  );
   const response = await jsonError(429, "RATE_LIMITED", message);
   response.headers.set("Retry-After", String(Math.max(1, retryAfterSeconds)));
   return response;

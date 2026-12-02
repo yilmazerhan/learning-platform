@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { protectedHandler } from "@/server/http/handler";
 import { fileResponse } from "@/server/http/file-response";
+import { safeDecodeURIComponent } from "@/server/http/params";
 import { loadAuthorizedUser } from "@/modules/authorization";
 import { openHlsFile } from "@/modules/media";
 
@@ -20,7 +21,7 @@ export function GET(
   return handler(request, {
     params: context.params.then((p) => ({
       id: p.id,
-      path: p.path.map(decodeURIComponent).join("/"),
+      path: p.path.map(safeDecodeURIComponent).join("/"),
     })),
   });
 }

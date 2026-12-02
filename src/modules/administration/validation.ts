@@ -1,3 +1,4 @@
+import { CronExpressionParser } from "cron-parser";
 import { z } from "zod";
 
 export const createUserSchema = z.object({
@@ -50,30 +51,40 @@ export const createRoleSchema = z.object({
 });
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
 
-export const groupSchema = z.object({
+const groupFields = z.object({
   key: z.string().min(1).max(100),
   name: z.string().min(1).max(200),
   description: z.string().max(1000).optional(),
+  isActive: z.boolean(),
+});
+
+export const groupSchema = groupFields.extend({
   isActive: z.boolean().default(true),
 });
 export type GroupInput = z.infer<typeof groupSchema>;
 
-export const updateGroupSchema = groupSchema.partial();
+// Built from the default-free fields: `.partial()` over a schema with a default
+// would fill `isActive: true` into every PATCH and silently re-activate the group.
+export const updateGroupSchema = groupFields.partial();
 export type UpdateGroupInput = z.infer<typeof updateGroupSchema>;
 
 export const groupMemberSchema = z.object({ userId: z.string().uuid() });
 export type GroupMemberInput = z.infer<typeof groupMemberSchema>;
 
-export const departmentSchema = z.object({
+const departmentFields = z.object({
   key: z.string().min(1).max(100),
   name: z.string().min(1).max(200),
   managerId: z.string().uuid().nullable().optional(),
   parentId: z.string().uuid().nullable().optional(),
+  isActive: z.boolean(),
+});
+
+export const departmentSchema = departmentFields.extend({
   isActive: z.boolean().default(true),
 });
 export type DepartmentInput = z.infer<typeof departmentSchema>;
 
-export const updateDepartmentSchema = departmentSchema.partial();
+export const updateDepartmentSchema = departmentFields.partial();
 export type UpdateDepartmentInput = z.infer<typeof updateDepartmentSchema>;
 
 const priorityEnum = z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]);
@@ -154,11 +165,37 @@ export const retentionRunSchema = z.object({
 });
 export type RetentionRunInput = z.infer<typeof retentionRunSchema>;
 
-export const jobScheduleUpdateSchema = z.object({
-  cronExpression: z.string().min(1).optional(),
-  timezone: z.string().min(1).optional(),
-  isEnabled: z.boolean().optional(),
-});
+export const jobScheduleUpdateSchema = z
+  .object({
+    cronExpression: z.string().min(1).max(100).optional(),
+    timezone: z.string().min(1).max(100).optional(),
+    isEnabled: z.boolean().optional(),
+  })
+  .superRefine((value, ctx) => {
+    // The scheduler skips a schedule it cannot parse; better to refuse the bad value here.
+    if (value.timezone !== undefined) {
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: value.timezone });
+      } catch {
+        ctx.addIssue({
+          code: "custom",
+          path: ["timezone"],
+          message: "Invalid time zone.",
+        });
+      }
+    }
+    if (value.cronExpression !== undefined) {
+      try {
+        CronExpressionParser.parse(value.cronExpression);
+      } catch {
+        ctx.addIssue({
+          code: "custom",
+          path: ["cronExpression"],
+          message: "Invalid cron expression.",
+        });
+      }
+    }
+  });
 export type JobScheduleUpdateInput = z.infer<typeof jobScheduleUpdateSchema>;
 
 export const systemSettingSchema = z.object({

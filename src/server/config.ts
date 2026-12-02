@@ -209,6 +209,8 @@ const envSchema = z
     FFPROBE_PATH: z.string().default("/usr/bin/ffprobe"),
     /** Largest single video upload, in gigabytes. */
     UPLOAD_MAX_GB: zInt(4, { min: 1, max: 50 }),
+    /** Open (unfinished) upload sessions one person may hold at a time; each can reserve UPLOAD_MAX_GB of disk. */
+    UPLOAD_MAX_OPEN_SESSIONS: zInt(5, { min: 1, max: 100 }),
     /** true = a course version must be approved by a reviewer before it can be published. */
     COURSE_REVIEW_REQUIRED: zBool(false),
     /** A lesson counts as fully watched when it is covered to within this many seconds of its end. */

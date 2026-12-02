@@ -41,6 +41,19 @@ export function killAllMedia(): void {
   for (const child of children) child.kill("SIGKILL");
 }
 
+/**
+ * The child gets an explicit minimal environment: ffmpeg/ffprobe parse
+ * untrusted uploads and must never see SESSION_SECRET, SECRETS_KEY or
+ * DATABASE_URL.
+ */
+export function childEnv(): NodeJS.ProcessEnv {
+  return {
+    PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
+    LANG: "C",
+    NODE_ENV: process.env.NODE_ENV, // typed as required by @types/node; not a secret
+  };
+}
+
 function run(
   bin: string,
   args: string[],
@@ -52,7 +65,10 @@ function run(
   timedOut: boolean;
 }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(bin, args, {
+      stdio: ["ignore", "pipe", "pipe"],
+      env: childEnv(),
+    });
     children.add(child);
     let stdout = "";
     let stderrTail = "";

@@ -13,7 +13,25 @@ import type {
 import { prisma } from "@/server/db";
 import { NotFoundError, WorkflowError } from "@/server/http/handler";
 import { writeAudit } from "@/modules/audit";
+import {
+  assert,
+  loadAuthorizedUser,
+  type PermissionKey,
+} from "@/modules/authorization";
 import type { JobScheduleUpdateInput } from "./validation";
+
+/**
+ * Job types whose handler does something a dedicated permission guards elsewhere. JOB_EDIT lets a
+ * person operate the queue; it does not let them reach that action through the back door.
+ */
+const JOB_TYPE_PERMISSION: Partial<Record<JobType, PermissionKey>> = {
+  DIRECTORY_SYNC: "DIRECTORY_EDIT",
+};
+
+async function assertMayRun(actorId: string, jobType: JobType) {
+  const needed = JOB_TYPE_PERMISSION[jobType];
+  if (needed) assert(await loadAuthorizedUser(actorId), needed);
+}
 
 export interface ListJobsFilters {
   status?: JobStatus;
@@ -67,6 +85,7 @@ export async function retryJob(id: bigint, actorId: string) {
       "INVALID_TRANSITION",
     );
   }
+  await assertMayRun(actorId, job.type);
 
   return prisma.$transaction(async (tx) => {
     const updated = await tx.backgroundJob.update({
@@ -130,6 +149,7 @@ export async function updateJobSchedule(
 ) {
   const existing = await prisma.jobSchedule.findUnique({ where: { key } });
   if (!existing) throw new NotFoundError();
+  await assertMayRun(actorId, existing.jobType);
 
   return prisma.$transaction(async (tx) => {
     const updated = await tx.jobSchedule.update({
@@ -153,6 +173,7 @@ export async function updateJobSchedule(
 export async function runJobScheduleNow(key: string, actorId: string) {
   const schedule = await prisma.jobSchedule.findUnique({ where: { key } });
   if (!schedule) throw new NotFoundError();
+  await assertMayRun(actorId, schedule.jobType);
 
   return prisma.$transaction(async (tx) => {
     const job = await tx.backgroundJob.create({

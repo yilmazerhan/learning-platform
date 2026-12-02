@@ -33,10 +33,9 @@ export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     adapter,
-    log:
-      config.LOG_LEVEL === "trace" || config.LOG_LEVEL === "debug"
-        ? ["query"]
-        : [],
+    // Never `query`: Prisma prints bound parameters (password and token
+    // hashes) through its own emitter, past the pino redaction list.
+    log: [],
   });
 
 if (config.NODE_ENV !== "production") {

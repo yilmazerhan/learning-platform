@@ -22,7 +22,12 @@ import {
   type AuthorizedUser,
 } from "@/modules/authorization";
 import { writeNotification } from "@/modules/notifications";
-import { authorizeCourse, currentVersion, type Tx } from "./service";
+import {
+  authorizeCourse,
+  currentVersion,
+  lockCourse,
+  type Tx,
+} from "./service";
 import {
   actionsFrom,
   nextStatus,
@@ -184,10 +189,6 @@ const AUDIT_ACTION: Record<WorkflowAction, string> = {
   REQUEST_CHANGES: "COURSE_VERSION_CHANGES_REQUESTED",
   PUBLISH: "COURSE_VERSION_PUBLISHED",
 };
-
-async function lockCourse(tx: Tx, courseId: string) {
-  await tx.$queryRaw`SELECT id FROM "Course" WHERE id = ${courseId}::uuid FOR UPDATE`;
-}
 
 /** The only code path that changes a version's status. */
 export async function transitionVersion(

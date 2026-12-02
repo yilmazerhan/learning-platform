@@ -7,7 +7,7 @@
  */
 import * as crypto from "node:crypto";
 import * as net from "node:net";
-import { chmod, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { config } from "@/server/config";
 import { prisma } from "@/server/db";
@@ -130,6 +130,9 @@ export function assertUsableCertificate(certPem: string, keyPem: string): void {
   }
 }
 
+/** Serialises certificate uploads within this process. */
+let uploadLock: Promise<void> = Promise.resolve();
+
 export async function uploadCertificate(params: {
   fileBuffer: Buffer;
   keystorePassword: string;
@@ -147,29 +150,38 @@ export async function uploadCertificate(params: {
 
   const certPath = path.join(config.TLS_CERT_DIR, CERT_FILENAME);
   const keyPath = path.join(config.TLS_CERT_DIR, KEY_FILENAME);
-  const certTmp = `${certPath}.tmp`;
-  const keyTmp = `${keyPath}.tmp`;
+  // Unique temp names, created with their final mode (`wx` = never reuse a
+  // leftover file) so the private key is never readable by anyone else, not
+  // even for an instant. One upload at a time per process: two interleaved
+  // uploads must not leave certificate A next to key B.
+  const suffix = `${process.pid}.${crypto.randomBytes(8).toString("hex")}.tmp`;
+  const certTmp = `${certPath}.${suffix}`;
+  const keyTmp = `${keyPath}.${suffix}`;
 
   // Write both to temp files first, then rename into place (same
   // filesystem, so `rename` is atomic) — nginx's reload watcher
   // (DEPLOYMENT.md §6) must never see a half-written key or a key that
   // doesn't match the certificate it reloaded.
-  // `mode` on writeFile only applies when the file didn't already exist —
-  // a leftover .tmp from a previous crashed attempt could otherwise carry
-  // the wrong permissions into the renamed server.key. chmod explicitly
-  // regardless of that history.
-  await writeFile(certTmp, certPem);
-  await chmod(certTmp, 0o644);
-  await writeFile(keyTmp, keyPem);
-  await chmod(keyTmp, 0o600);
+  const previous = uploadLock;
+  let release: () => void = () => undefined;
+  uploadLock = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await previous;
   try {
+    await writeFile(certTmp, certPem, { mode: 0o644, flag: "wx" });
+    await writeFile(keyTmp, keyPem, { mode: 0o600, flag: "wx" });
     await rename(certTmp, certPath);
     await rename(keyTmp, keyPath);
   } catch (error) {
+    await rm(certTmp, { force: true });
+    await rm(keyTmp, { force: true });
     throw new FileRejectedError(
       `Could not write the certificate to ${config.TLS_CERT_DIR}: ${(error as Error).message}`,
       "UPLOAD_FAILED",
     );
+  } finally {
+    release();
   }
 
   await writeAudit({

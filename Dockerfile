@@ -3,12 +3,12 @@
 # `worker` (DEPLOYMENT.md §2) both run this same image with a different
 # command.
 
-FROM node:22.11.0-bookworm-slim AS deps
+FROM node:22.23.5-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 
-FROM node:22.11.0-bookworm-slim AS builder
+FROM node:22.23.5-bookworm-slim AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -23,7 +23,7 @@ RUN npm run build
 # tracing, which only follows the web app's own runtime imports. The `app`
 # command still runs the lighter standalone `server.js` rather than
 # `next start`.
-FROM node:22.11.0-bookworm-slim AS runner
+FROM node:22.23.5-bookworm-slim AS runner
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg openssl ca-certificates \
     && rm -rf /var/lib/apt/lists/*

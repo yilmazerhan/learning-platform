@@ -41,6 +41,10 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   worker:
     build: .
@@ -55,6 +59,10 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     # The image's own HEALTHCHECK (from the Dockerfile) probes /api/health
     # over HTTP — meaningful for `app`, not for `worker`, which runs no
     # HTTP server at all. Disable it here rather than have Docker report
@@ -75,6 +83,18 @@ services:
     # Overrides only the command, not the entrypoint — the image's own
     # docker-entrypoint.sh still runs first (DEPLOYMENT.md §6).
     command: ["/bin/sh", "/watch-and-reload.sh"]
+    # The master starts as root (binds 80/443, reads the key) and drops to
+    # the worker user: only the capabilities that needs.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
+      - NET_BIND_SERVICE
     depends_on:
       app:
         condition: service_healthy
