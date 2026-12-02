@@ -38,6 +38,7 @@ enum NotificationType {
   COURSE_REVIEW_REQUESTED
   COURSE_APPROVED
   COURSE_CHANGES_REQUESTED
+  CERTIFICATE_ISSUED
 }
 
 enum EmailStatus {
@@ -248,6 +249,7 @@ model User {
   systemSettingEdits      SystemSetting[]          @relation("SystemSettingUpdatedBy")
   watchSessions           WatchSession[]
   quizAttempts            QuizAttempt[]
+  certificates            Certificate[]            @relation("CertificateOwner")
 
   @@index([status])
   @@index([departmentId])
@@ -904,6 +906,7 @@ model Enrollment {
   watchSessions   WatchSession[]
   sectionProgress SectionProgress[]
   quizAttempts    QuizAttempt[]
+  certificate     Certificate?
 
   @@index([userId, status])
   @@index([courseId, status])
@@ -1092,4 +1095,43 @@ model QuizAttempt {
   @@unique([enrollmentId, quizId, cycle, attemptNo])
   @@index([userId])
   @@index([quizId])
+}
+
+// =========================================================================
+// Certificates (F11)
+// =========================================================================
+
+/// Issued once per completed enrollment (the unique enrollmentId makes issuing
+/// idempotent). Name and title are copied so the document never changes.
+model Certificate {
+  id            String    @id @default(uuid()) @db.Uuid
+  enrollmentId  String    @unique @db.Uuid
+  userId        String    @db.Uuid
+  courseId      String    @db.Uuid
+  versionId     String    @db.Uuid
+  /// Random, unguessable, printed on the PDF and in its QR code.
+  number        String    @unique
+  recipientName String
+  courseTitle   String
+  issuedAt      DateTime  @default(now()) @db.Timestamptz(6)
+  storageKey    String?
+  revokedAt     DateTime? @db.Timestamptz(6)
+  revokedById   String?   @db.Uuid
+  revokeReason  String?
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  user       User       @relation("CertificateOwner", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([courseId])
+}
+
+/// Single row (id is always 1): the wording on every certificate.
+model CertificateTemplate {
+  id          Int      @id @default(1)
+  heading     String   @default("Başarı Sertifikası")
+  body        String   @default("{name}, \"{course}\" eğitimini başarıyla tamamlamıştır.")
+  signerName  String   @default("")
+  signerTitle String   @default("")
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
 }

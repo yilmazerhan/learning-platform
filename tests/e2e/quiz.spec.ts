@@ -211,4 +211,62 @@ test("TC6: three failures send the learner back to the videos; watching them aga
   await expect(
     page.getByRole("region", { name: "Tamamlananlar" }).getByText(title),
   ).toBeVisible();
+
+  // TC7: the worker issues the certificate; only its owner can download it.
+  execFileSync(
+    "npx",
+    [
+      "dotenv",
+      "-e",
+      ".env",
+      "--",
+      "tsx",
+      "tests/e2e/support/transcode-pending.ts",
+    ],
+    { stdio: "ignore", timeout: 120_000 },
+  );
+  await page.goto("/certificates");
+  const row = page.getByRole("row", { name: new RegExp(title) });
+  await expect(row.getByText("Geçerli")).toBeVisible();
+  const number = (await row.locator("td").nth(1).innerText()).trim();
+  expect(number).toMatch(/^SRT-/);
+  const pdf = await page.request.get(
+    `/api/v1/certificates/${(await (await page.request.get("/api/v1/certificates/mine")).json()).data[0].id}/download`,
+  );
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // The admin sees it in the register and can verify it, but cannot download it.
+  const boss = await (await browser.newContext()).newPage();
+  await login(boss, "admin@example.local", password);
+  const certId = (
+    await (await page.request.get("/api/v1/certificates/mine")).json()
+  ).data[0].id;
+  expect(
+    (
+      await boss.request.get(`/api/v1/certificates/${certId}/download`)
+    ).status(),
+  ).toBe(404);
+  await boss.goto(`/verify/${number}`);
+  await expect(boss.getByText("Sertifika geçerli")).toBeVisible();
+
+  await boss.goto("/certificates");
+  await boss
+    .getByRole("button", {
+      name: new RegExp(`${number} sertifikasını iptal et`),
+    })
+    .click();
+  await boss.getByLabel("İptal gerekçesi").fill("Hatalı kayıt");
+  await Promise.all([
+    boss.waitForResponse((r) => r.url().includes("/revoke") && r.ok()),
+    boss.getByRole("dialog").getByRole("button", { name: "İptal et" }).click(),
+  ]);
+  await boss.goto(`/verify/${number}`);
+  await expect(boss.getByText(/Sertifika geçersiz/)).toBeVisible();
+  expect(
+    (
+      await page.request.get(`/api/v1/certificates/${certId}/download`)
+    ).status(),
+  ).toBe(409);
 });

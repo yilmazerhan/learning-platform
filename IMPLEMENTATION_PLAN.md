@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1–F10 tamamlandı. F11 sırada.
+**Durum:** F1–F11 tamamlandı. F12 sırada.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -1133,7 +1133,7 @@ Kararlar ve sapmalar:
 - Deneme sayısını yalnızca `COURSE_MANAGE_ALL` sahibi (Admin) değiştirir; sınav yazarken eğitmen mevcut değeri bozmadan sorulara devam edebilir. Sistem varsayılanı `SETTINGS_EDIT` ile.
 - Kayıt tamamlanınca sertifika F11'de üretilecek; tamamlanma anı (`completedAt`) ve denetim kaydı hazır.
 
-#### F11 · Sertifikalar — M
+#### F11 · Sertifikalar — M — **tamamlandı**
 
 **Kapsam:**
 
@@ -1148,6 +1148,37 @@ Kararlar ve sapmalar:
 benzersizliği veritabanı kısıtıyla güvence altında; başkasının sertifikası
 indirilemiyor (IDOR testi); iptal edilen sertifika doğrulamada "geçersiz"
 görünüyor.
+
+**Faz raporu (F11).** `src/modules/certificates`: kayıt tamamlanınca
+(`completeEnrollmentIfDone`) aynı işlemde `CERTIFICATE_RENDER` işi kuyruğa
+girer (`certificate:<kayıt>` anahtarıyla), worker `issueCertificate` ile PDF
+üretir. Kayıt başına tek sertifika benzersiz anahtarla güvence altında; numara
+(`SRT-XXXX-XXXX-XXXX`, karışan harfler yok) rastgele ve `number` benzersiz
+kısıtlı, çakışırsa yeniden denenir; ad ve eğitim adı kopyalanır, belge sonradan
+değişmez. PDF (pdf-lib, A4 yatay): logo, başlık, ad, metin, tarih, numara,
+imzalayan, QR (`/verify/<numara>`). Türkçe için pakete eklenmiş DejaVu Sans
+gömülür (`assets/fonts`). Şablon (başlık, `{name}`/`{course}` metni, imzalayan)
+Yönetim > Ayarlar > Sertifika'da. İndirme yalnızca sahibine (başkası, Admin dâhil,
+404); kayıt listesini Admin tümü, Eğitmen kendi kursları için görür; iptali
+yalnızca Admin gerekçeyle yapar, iptal edilen sertifika doğrulamada "geçersiz"
+görünür ve indirilemez. Doğrulama sayfası giriş yapmış kişiye açık. Ekranlar:
+`/certificates` (benim sertifikalarım, doğrula, kayıt, iptal), `/verify/[numara]`.
+
+Testler: 11 entegrasyon (numara biçimi ve çeşitliliği; tamamlanmadan verilmez;
+üç eş zamanlı çalıştırma tek sertifika; veritabanı numara çakışmasını reddeder;
+`pdftotext` ile PDF'te "Çağrı Işıklı Şükrü Öğüt İğne" doğru; şablon yetkisi; indirme
+yalnızca sahibine; kayıt kapsamı; doğrulama büyük/küçük harften bağımsız ve bilinmeyen
+numara 404; iptal yetkisi, gerekçe, denetim, geçersiz görünme) ve TC7 (TC6 akışının
+devamı: tamamlama → worker → sertifika → PDF indirme → Admin indiremez → doğrulama
+geçerli → iptal → geçersiz → sahibi indiremez; axe temiz).
+
+Kararlar ve sapmalar:
+
+- İmza görseli yüklemesi yapılmadı; şablonda imzalayan adı ve unvanı yazı olarak var, logo marka ayarından geliyor. Görsel imza istenirse şablona dosya alanı eklenir.
+- Sertifika üretimi PDF'i ilk kez yazarken bildirim gönderir; yeniden çalıştırma ikinci bildirim üretmez (PDF zaten var).
+- Yeni bildirim türü `CERTIFICATE_ISSUED`.
+- Doğrulama yalnızca giriş yapmış kişiye açık (iç ağ); QR kod yabancı biri tarafından okutulursa giriş sayfasına düşer.
+- Çok sürümlü kurslarda sertifika, kaydın bağlı olduğu sürümü (`versionId`) kaydeder.
 
 #### F12 · Raporlar ve aktivite kayıtları — M
 

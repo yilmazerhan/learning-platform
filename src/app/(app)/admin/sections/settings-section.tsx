@@ -45,6 +45,7 @@ export function SettingsSection({ canEdit }: { canEdit: boolean }) {
           <TabsTrigger value="ssl">SSL sertifikası</TabsTrigger>
           <TabsTrigger value="email">E-posta</TabsTrigger>
           <TabsTrigger value="quiz">Sınav</TabsTrigger>
+          <TabsTrigger value="certificate">Sertifika</TabsTrigger>
         </TabsList>
         <TabsContent value="general">
           <GeneralTab canEdit={canEdit} />
@@ -60,6 +61,9 @@ export function SettingsSection({ canEdit }: { canEdit: boolean }) {
         </TabsContent>
         <TabsContent value="quiz">
           <QuizTab canEdit={canEdit} />
+        </TabsContent>
+        <TabsContent value="certificate">
+          <CertificateTab canEdit={canEdit} />
         </TabsContent>
       </Tabs>
     </div>
@@ -608,6 +612,70 @@ function QuizTab({ canEdit }: { canEdit: boolean }) {
             Kaydet
           </Button>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+interface CertTemplate {
+  heading: string;
+  body: string;
+  signerName: string;
+  signerTitle: string;
+}
+
+function CertificateTab({ canEdit }: { canEdit: boolean }) {
+  const { toast } = useToast();
+  const [t, setT] = useState<CertTemplate | null>(null);
+
+  useEffect(() => {
+    getJson<CertTemplate>("/api/v1/admin/certificate-template")
+      .then(setT)
+      .catch(() => undefined);
+  }, []);
+
+  async function save() {
+    try {
+      await putJson("/api/v1/admin/certificate-template", t, {
+        csrfCookieName: CSRF_COOKIE_NAME,
+      });
+      toast({ title: "Sertifika şablonu kaydedildi." });
+    } catch (err) {
+      toast({
+        title: errorMessage(err, "Kaydedilemedi."),
+        variant: "destructive",
+      });
+    }
+  }
+
+  if (!t) return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+  const field = (key: keyof CertTemplate, label: string, hint?: string) => (
+    <div className="space-y-1">
+      <Label htmlFor={`cert-${key}`}>{label}</Label>
+      <Input
+        id={`cert-${key}`}
+        value={t[key]}
+        disabled={!canEdit}
+        onChange={(e) => setT({ ...t, [key]: e.target.value })}
+      />
+      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+    </div>
+  );
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Sertifika şablonu</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {field("heading", "Başlık")}
+        {field(
+          "body",
+          "Metin",
+          "{name} ve {course} yer tutucuları kişi ve eğitim adıyla değişir. Logo, Genel/Logo sekmesinden gelir.",
+        )}
+        {field("signerName", "İmzalayan")}
+        {field("signerTitle", "İmzalayanın unvanı")}
+        {canEdit && <Button onClick={() => void save()}>Kaydet</Button>}
       </CardContent>
     </Card>
   );

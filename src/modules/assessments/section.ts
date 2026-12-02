@@ -143,6 +143,14 @@ export async function completeEnrollmentIfDone(
     where: { id: enrollmentId },
     data: { status: "COMPLETED", completedAt: now },
   });
+  // The worker issues the certificate; the key makes a repeat harmless.
+  await tx.backgroundJob.create({
+    data: {
+      type: "CERTIFICATE_RENDER",
+      payload: { enrollmentId },
+      idempotencyKey: `certificate:${enrollmentId}`,
+    },
+  });
   await writeAudit(
     {
       actorId,

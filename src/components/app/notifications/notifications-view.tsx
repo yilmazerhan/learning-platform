@@ -30,9 +30,11 @@ const TYPE_LABELS: Record<NotificationDto["type"], string> = {
   COURSE_REVIEW_REQUESTED: "İncelemeye gönderilen kurslar",
   COURSE_APPROVED: "Onaylanan kurslar",
   COURSE_CHANGES_REQUESTED: "Düzeltme istenen kurslar",
+  CERTIFICATE_ISSUED: "Verilen sertifikalar",
 };
 
 function entityHref(notification: NotificationDto): string | null {
+  if (notification.entityType === "certificates") return "/certificates";
   if (notification.entityType === "course_review")
     return `/courses/${notification.entityId}/edit`;
   return notification.entityType === "course"

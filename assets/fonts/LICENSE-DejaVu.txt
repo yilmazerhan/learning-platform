@@ -1,0 +1,2 @@
+DejaVu fonts are free (Bitstream Vera derivative) and may be bundled and redistributed.
+See https://dejavu-fonts.github.io/License.html

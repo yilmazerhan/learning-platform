@@ -25,6 +25,7 @@ export const NOTIFICATION_TYPES: readonly NotificationType[] = [
   "COURSE_REVIEW_REQUESTED",
   "COURSE_APPROVED",
   "COURSE_CHANGES_REQUESTED",
+  "CERTIFICATE_ISSUED",
 ];
 
 export interface WriteNotificationInput {

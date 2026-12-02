@@ -138,6 +138,14 @@ export function LearnView({
           </span>
         )}
       </div>
+      {view.enrollment.status === "COMPLETED" && (
+        <p className="mb-4 text-sm">
+          Bu eğitimi tamamladınız.{" "}
+          <Link href="/certificates" className="underline">
+            Sertifikanız
+          </Link>
+        </p>
+      )}
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
