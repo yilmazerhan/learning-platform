@@ -61,10 +61,14 @@ export async function login(page: Page, email: string, password: string) {
   await page.getByLabel("E-posta veya kullanıcı adı").fill(email);
   await page.getByLabel("Parola").fill(password);
   await page.getByRole("button", { name: "Giriş yap" }).click();
-  await page.waitForURL(/\/(dashboard|consent)$/);
-  // First sign-in (or a new notice version): acknowledge the privacy notice.
-  if (page.url().endsWith("/consent")) {
-    await page.getByRole("button", { name: "Okudum, anladım" }).click();
+  // Either the home page or, on first sign-in (or a new notice version), the privacy notice.
+  const consent = page.getByRole("button", { name: "Okudum, anladım" });
+  await consent
+    .or(page.getByRole("heading", { name: /Hoş geldiniz/ }))
+    .first()
+    .waitFor();
+  if (await consent.isVisible()) {
+    await consent.click();
     await page.waitForURL("/dashboard");
   }
 }
