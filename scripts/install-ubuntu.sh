@@ -7,7 +7,7 @@
 #   sudo bash scripts/install-ubuntu.sh --host egitim.sirket.local \
 #        --admin-email admin@sirket.local
 #
-# Yaptıkları: gerekli paketleri kurar (Node.js 22, PostgreSQL 16, FFmpeg, Nginx),
+# Yaptıkları: gerekli paketleri kurar (Node.js 22, PostgreSQL (dağıtımın sürümü: 24.04'te 16, 26.04'te 18), FFmpeg, Nginx),
 # veritabanını ve sistem kullanıcısını oluşturur, gizli anahtarları üretir,
 # uygulamayı derler, migration'ları uygular, ilk yöneticiyi oluşturur, systemd
 # birimlerini (lms-web, lms-worker) ve TLS'li Nginx yapılandırmasını kurar.
@@ -81,7 +81,7 @@ if [ -r /etc/os-release ]; then
   # shellcheck disable=SC1091
   . /etc/os-release
   [ "${ID:-}" = "ubuntu" ] || die "Yalnızca Ubuntu desteklenir (bulunan: ${ID:-bilinmiyor})."
-  case "${VERSION_ID:-}" in 24.04|22.04) ;; *) warn "Ubuntu ${VERSION_ID:-?} denenmedi; 24.04 önerilir." ;; esac
+  case "${VERSION_ID:-}" in 24.04|22.04|26.04) ;; *) warn "Ubuntu ${VERSION_ID:-?} denenmedi; 24.04 önerilir." ;; esac
 fi
 [ "$(uname -m)" = "x86_64" ] || [ "$(uname -m)" = "aarch64" ] || warn "Beklenmeyen mimari: $(uname -m)"
 command -v systemctl >/dev/null || die "systemd gerekir."
@@ -201,7 +201,8 @@ chown -R "$APP_USER":"$APP_USER" "$APP_DIR"
 run_app() { # uygulama kullanıcısı olarak, ortam değişkenleriyle
   su -s /bin/bash "$APP_USER" -c "cd '$APP_DIR' && set -a && . '$ENV_FILE' && set +a && $1"
 }
-run_app "npm ci --no-audit --no-fund"
+# NODE_ENV=production iken npm geliştirme paketlerini atlar; derleme (Tailwind/PostCSS, TypeScript) ve worker (tsx) bunlara ihtiyaç duyar.
+run_app "npm ci --include=dev --no-audit --no-fund"
 run_app "npx prisma generate"
 run_app "npm run build"
 run_app "npx prisma migrate deploy"
