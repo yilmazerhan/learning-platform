@@ -97,5 +97,8 @@
     "none": "Bu kullanıcının hiçbir yetkisi yok.",
     "viaDirect": "{role} (doğrudan)",
     "viaGroup": "{role} ({group} grubu)"
-  }
+  },
+  "searchPlaceholder": "Ad, e-posta veya kullanıcı adı ara",
+  "searchLabel": "Kullanıcı ara",
+  "manage": "Yönet"
 }

@@ -77,3 +77,46 @@ describe("DataTable", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("DataTable search", () => {
+  type Row = { name: string; city: string };
+  const rows: Row[] = [
+    { name: "Hilal Özdemir", city: "İstanbul" },
+    { name: "Zeynep Yıldıran", city: "Ankara" },
+    { name: "Bayram Öney", city: "İzmir" },
+  ];
+  const columns: ColumnDef<Row>[] = [
+    { accessorKey: "name", header: "Ad" },
+    { accessorKey: "city", header: "Şehir" },
+  ];
+
+  it("has no search box unless the table says what to search", () => {
+    renderWithIntl(<DataTable columns={columns} data={rows} />);
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  });
+
+  it("filters rows as you type, ignoring accents, and says when nothing matches", async () => {
+    renderWithIntl(
+      <DataTable
+        columns={columns}
+        data={rows}
+        searchText={(r) => `${r.name} ${r.city}`}
+      />,
+    );
+    const box = screen.getByRole("searchbox", { name: "Tabloda ara" });
+    await userEvent.type(box, "ozdemir istanbul");
+    expect(screen.getByText("Hilal Özdemir")).toBeInTheDocument();
+    expect(screen.queryByText("Zeynep Yıldıran")).not.toBeInTheDocument();
+
+    await userEvent.clear(box);
+    await userEvent.type(box, "yok böyle biri");
+    expect(
+      screen.getByText("“yok böyle biri” ile eşleşen kayıt yok."),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Aramayı temizle" }),
+    );
+    expect(screen.getByText("Bayram Öney")).toBeInTheDocument();
+  });
+});

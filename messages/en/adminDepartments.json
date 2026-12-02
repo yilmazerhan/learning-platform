@@ -25,5 +25,6 @@
     "createFailed": "Couldn't create department.",
     "updated": "Department updated.",
     "updateFailed": "Couldn't update department."
-  }
+  },
+  "searchPlaceholder": "Search by department name, key or manager"
 }

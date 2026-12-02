@@ -15,6 +15,7 @@ import {
   type VisibilityState,
   flexRender,
   getCoreRowModel,
+  getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
@@ -42,6 +43,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { EmptyState } from "@/components/app/empty-state";
+import { SearchInput } from "@/components/app/search-input";
+import { matchesQuery } from "@/lib/search";
 
 /**
  * UI_UX_SPEC.md §2's DataTable — sorting, pagination and column visibility
@@ -53,20 +56,31 @@ export function DataTable<TData, TValue>({
   columns,
   data,
   emptyMessage,
+  searchText,
+  searchPlaceholder,
 }: {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
   emptyMessage?: string;
+  /** Turns a row into the text the search box looks through. Without it the table has no search box. */
+  searchText?: (row: TData) => string;
+  searchPlaceholder?: string;
 }) {
   const t = useTranslations("dataTable");
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>({});
 
+  const [query, setQuery] = React.useState("");
+
   const table = useReactTable({
     data,
     columns,
-    state: { sorting, columnVisibility },
+    state: { sorting, columnVisibility, globalFilter: query },
+    onGlobalFilterChange: setQuery,
+    globalFilterFn: (row, _columnId, value: string) =>
+      searchText ? matchesQuery(searchText(row.original), value) : true,
+    getFilteredRowModel: getFilteredRowModel(),
     onSortingChange: setSorting,
     onColumnVisibilityChange: setColumnVisibility,
     getCoreRowModel: getCoreRowModel(),
@@ -76,7 +90,16 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-2">
+        {searchText ? (
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder={searchPlaceholder}
+          />
+        ) : (
+          <span />
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm">
@@ -166,7 +189,11 @@ export function DataTable<TData, TValue>({
                 <TableCell colSpan={columns.length} className="h-32">
                   <EmptyState
                     icon={Inbox}
-                    title={emptyMessage ?? t("noResults")}
+                    title={
+                      query.trim()
+                        ? t("noMatch", { query: query.trim() })
+                        : (emptyMessage ?? t("noResults"))
+                    }
                   />
                 </TableCell>
               </TableRow>

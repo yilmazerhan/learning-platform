@@ -239,6 +239,10 @@ export function RolesSection() {
           columns={columns}
           data={roles}
           emptyMessage={t("emptyTable")}
+          searchText={(r) =>
+            [labels.role(r.key, r.name), r.key, r.description ?? ""].join(" ")
+          }
+          searchPlaceholder={t("searchPlaceholder")}
         />
       )}
 

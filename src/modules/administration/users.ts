@@ -78,22 +78,35 @@ export interface ListUsersFilters {
   pageSize: number;
 }
 
+/**
+ * Ids of the users whose name, e-mail or username contains every word of the
+ * query, ignoring case and accents (so "ozdemir" finds "Özdemir"; the
+ * `unaccent` extension also folds Turkish İ and ı).
+ */
+async function searchUserIds(q: string): Promise<string[]> {
+  const patterns = q
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => `%${word.replace(/[\\%_]/g, "\\$&")}%`);
+  if (patterns.length === 0) return [];
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "User"
+    WHERE "deletedAt" IS NULL
+      AND lower(unaccent(concat_ws(' ', "displayName", "email", "username")))
+          LIKE ALL (SELECT lower(unaccent(p)) FROM unnest(${patterns}::text[]) AS p)`;
+  return rows.map((r) => r.id);
+}
+
 export async function listUsers(
   filters: ListUsersFilters,
 ): Promise<{ items: UserSummaryDto[]; total: number }> {
+  const matchingIds = filters.q ? await searchUserIds(filters.q) : null;
   const where: Prisma.UserWhereInput = {
     deletedAt: null,
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.departmentId ? { departmentId: filters.departmentId } : {}),
-    ...(filters.q
-      ? {
-          OR: [
-            { displayName: { contains: filters.q, mode: "insensitive" } },
-            { email: { contains: filters.q, mode: "insensitive" } },
-            { username: { contains: filters.q, mode: "insensitive" } },
-          ],
-        }
-      : {}),
+    ...(matchingIds ? { id: { in: matchingIds } } : {}),
   };
 
   const [rows, total] = await Promise.all([

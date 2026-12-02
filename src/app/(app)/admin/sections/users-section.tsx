@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -9,6 +9,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { formatDistanceToNow } from "date-fns";
 import { KeyRound, Users as UsersIcon } from "lucide-react";
 import { DataTable } from "@/components/app/data-table";
+import { SearchInput } from "@/components/app/search-input";
 import { EmptyState } from "@/components/app/empty-state";
 import { ErrorState } from "@/components/app/error-state";
 import { ConfirmationDialog } from "@/components/app/confirmation-dialog";
@@ -130,6 +131,7 @@ type EditUserFormValues = z.infer<ReturnType<typeof makeEditUserFormSchema>>;
 export function UsersSection({ canManage }: { canManage: boolean }) {
   const t = useTranslations("adminUsers");
   const tc = useTranslations("common");
+  const tdt = useTranslations("dataTable");
   const dateLocale = dateFnsLocale(useLocale());
   const roleLabels = useRoleLabels();
   const { toast } = useToast();
@@ -165,15 +167,31 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
   const [newPassword, setNewPassword] = useState("");
   const [isBusy, setIsBusy] = useState(false);
 
-  async function load() {
+  const [query, setQuery] = useState("");
+
+  async function load(q = query) {
     setError(null);
     try {
-      const data = await getJson<UserRow[]>("/api/v1/users?pageSize=200");
+      const params = new URLSearchParams({ pageSize: "500" });
+      if (q.trim()) params.set("q", q.trim());
+      const data = await getJson<UserRow[]>(`/api/v1/users?${params}`);
       setUsers(data);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : tc("genericError"));
     }
   }
+
+  // Search runs on the server so it covers every user, not only the page that was loaded.
+  const firstSearch = useRef(true);
+  useEffect(() => {
+    if (firstSearch.current) {
+      firstSearch.current = false;
+      return;
+    }
+    const timer = setTimeout(() => void load(query), 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new query should reload.
+  }, [query]);
 
   useEffect(() => {
     load();
@@ -440,6 +458,20 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
             : t("source.DIRECTORY")
           : t("source.LOCAL"),
     },
+    {
+      id: "manage",
+      header: tc("actions"),
+      cell: ({ row }) => (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setDetailUser(row.original)}
+        >
+          {t("manage")}
+        </Button>
+      ),
+    },
   ];
 
   if (error) return <ErrorState message={error} onRetry={load} />;
@@ -463,13 +495,24 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
         )}
       </div>
 
-      {users.length === 0 ? (
+      <SearchInput
+        value={query}
+        onChange={setQuery}
+        placeholder={t("searchPlaceholder")}
+        label={t("searchLabel")}
+      />
+
+      {users.length === 0 && !query.trim() ? (
         <EmptyState icon={UsersIcon} title={t("empty")} />
       ) : (
         <DataTable
           columns={columns}
           data={users}
-          emptyMessage={t("emptyTable")}
+          emptyMessage={
+            query.trim()
+              ? tdt("noMatch", { query: query.trim() })
+              : t("emptyTable")
+          }
         />
       )}
 

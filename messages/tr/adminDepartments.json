@@ -25,5 +25,6 @@
     "createFailed": "Departman oluşturulamadı.",
     "updated": "Departman güncellendi.",
     "updateFailed": "Departman güncellenemedi."
-  }
+  },
+  "searchPlaceholder": "Departman adı, anahtar veya yönetici ara"
 }

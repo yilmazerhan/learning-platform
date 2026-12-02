@@ -77,5 +77,6 @@
     "jobs": "Arka plan işleri",
     "audit": "Denetim kaydı",
     "reports": "Raporlar"
-  }
+  },
+  "searchPlaceholder": "Rol adı, anahtar veya açıklama ara"
 }

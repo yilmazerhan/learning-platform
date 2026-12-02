@@ -220,6 +220,8 @@ export function DepartmentsSection() {
           columns={columns}
           data={departments}
           emptyMessage={t("emptyTable")}
+          searchText={(d) => [d.name, d.key, d.managerName ?? ""].join(" ")}
+          searchPlaceholder={t("searchPlaceholder")}
         />
       )}
 

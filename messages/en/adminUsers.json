@@ -97,5 +97,8 @@
     "none": "This user has no permissions.",
     "viaDirect": "{role} (direct)",
     "viaGroup": "{role} ({group} group)"
-  }
+  },
+  "searchPlaceholder": "Search by name, email or username",
+  "searchLabel": "Search users",
+  "manage": "Manage"
 }

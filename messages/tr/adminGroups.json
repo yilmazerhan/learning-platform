@@ -54,5 +54,6 @@
     "memberRemoveFailed": "Üye çıkarılamadı.",
     "rolesSaved": "Roller kaydedildi.",
     "rolesSaveFailed": "Roller kaydedilemedi."
-  }
+  },
+  "searchPlaceholder": "Grup adı, anahtar, açıklama veya rol ara"
 }

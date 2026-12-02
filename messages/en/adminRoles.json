@@ -77,5 +77,6 @@
     "jobs": "Background jobs",
     "audit": "Audit log",
     "reports": "Reports"
-  }
+  },
+  "searchPlaceholder": "Search by role name, key or description"
 }

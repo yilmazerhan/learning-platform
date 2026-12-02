@@ -11,6 +11,7 @@ import {
   createUser,
   updateUser,
   getUserDetail,
+  listUsers,
   setUserEnabled,
   assignRole,
   removeRole,
@@ -304,6 +305,34 @@ describe("Users", () => {
         actor.id,
       ),
     ).rejects.toBeInstanceOf(ConflictError);
+  });
+});
+
+describe("User search", () => {
+  it("finds users by any word of name, email or username, ignoring case and Turkish accents", async () => {
+    const tag = randomUUID().slice(0, 8);
+    const user = await prisma.user.create({
+      data: {
+        email: `ozdemir-${tag}@editortest.local`,
+        displayName: `Hilal Özdemir ${tag}`,
+        firstName: "Hilal",
+        lastName: "Özdemir",
+        authProvider: "LOCAL",
+        passwordHash: "argon2id$fake$hash$for$testing",
+      },
+    });
+    createdUserIds.push(user.id);
+    const find = async (q: string) =>
+      (await listUsers({ q, page: 1, pageSize: 50 })).items.map((u) => u.id);
+
+    expect(await find(`ozdemir ${tag}`)).toContain(user.id);
+    expect(await find(`${tag} HİLAL`)).toContain(user.id);
+    expect(await find(`ÖZDEMİR`)).toContain(user.id);
+    expect(await find(`ozdemir-${tag}@editortest`)).toContain(user.id);
+    expect(await find(`${tag} bulunmayan`)).not.toContain(user.id);
+    // LIKE wildcards in the query are literal text, not patterns.
+    expect(await find("%")).not.toContain(user.id);
+    expect(await find("_")).not.toContain(user.id);
   });
 });
 

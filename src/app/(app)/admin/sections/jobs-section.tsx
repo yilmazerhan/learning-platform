@@ -329,6 +329,15 @@ export function JobsSection() {
             columns={columns}
             data={jobs}
             emptyMessage={t("noneTable")}
+            searchText={(j) =>
+              [
+                jobTypeLabel(j.type),
+                j.type,
+                t(`status.${j.status}`),
+                j.lastError ?? "",
+              ].join(" ")
+            }
+            searchPlaceholder={t("searchPlaceholder")}
           />
         )}
       </div>

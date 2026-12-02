@@ -22,5 +22,6 @@
   "previewBody": "Body:",
   "updated": "Template updated.",
   "updateFailed": "Couldn't update template.",
-  "previewFailed": "Couldn't render preview."
+  "previewFailed": "Couldn't render preview.",
+  "searchPlaceholder": "Search by template name, key or subject"
 }

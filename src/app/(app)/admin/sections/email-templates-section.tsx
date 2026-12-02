@@ -207,6 +207,8 @@ export function EmailTemplatesSection() {
           columns={columns}
           data={templates}
           emptyMessage={t("emptyTable")}
+          searchText={(e) => [e.name, e.key, e.subjectTemplate].join(" ")}
+          searchPlaceholder={t("searchPlaceholder")}
         />
       )}
 

@@ -54,5 +54,6 @@
     "memberRemoveFailed": "Couldn't remove member.",
     "rolesSaved": "Roles saved.",
     "rolesSaveFailed": "Couldn't save roles."
-  }
+  },
+  "searchPlaceholder": "Search by name, key, description or role"
 }

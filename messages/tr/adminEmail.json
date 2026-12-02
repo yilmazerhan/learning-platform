@@ -22,5 +22,6 @@
   "previewBody": "İçerik:",
   "updated": "Şablon güncellendi.",
   "updateFailed": "Şablon güncellenemedi.",
-  "previewFailed": "Önizleme oluşturulamadı."
+  "previewFailed": "Önizleme oluşturulamadı.",
+  "searchPlaceholder": "Şablon adı, anahtar veya konu ara"
 }

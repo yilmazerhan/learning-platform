@@ -3,5 +3,9 @@
   "noResults": "No results.",
   "pageOf": "Page {page} of {total}",
   "previous": "Previous",
-  "next": "Next"
+  "next": "Next",
+  "searchLabel": "Search the table",
+  "searchPlaceholder": "Search…",
+  "clearSearch": "Clear search",
+  "noMatch": "No records match “{query}”."
 }

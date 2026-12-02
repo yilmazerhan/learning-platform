@@ -46,5 +46,6 @@
   "enqueueFailed": "Couldn't enqueue job.",
   "schedulesLoadFailed": "Couldn't load schedules.",
   "editTitle": "Edit {type} schedule",
-  "cronLabel": "Cron expression"
+  "cronLabel": "Cron expression",
+  "searchPlaceholder": "Search by job type, status or error"
 }

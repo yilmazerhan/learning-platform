@@ -329,6 +329,15 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
           columns={columns}
           data={groups}
           emptyMessage={t("emptyTable")}
+          searchText={(g) =>
+            [
+              g.name,
+              g.key,
+              g.description ?? "",
+              g.roleKeys.map((k) => roleLabels.role(k, k)).join(" "),
+            ].join(" ")
+          }
+          searchPlaceholder={t("searchPlaceholder")}
         />
       )}
 
