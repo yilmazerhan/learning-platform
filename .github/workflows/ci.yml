@@ -2,11 +2,18 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16
@@ -35,7 +42,17 @@ jobs:
           node-version: 22
           cache: npm
       - name: System packages (ffmpeg, java for keytool, OpenLDAP for directory tests)
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg default-jre-headless slapd ldap-utils
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg default-jre-headless slapd ldap-utils
+      - name: Let slapd run from a temporary directory
+        # Ubuntu's AppArmor profile only lets slapd touch /etc/ldap, /var/lib/ldap and
+        # /run/slapd; the directory tests start their own slapd under /tmp. The package
+        # also starts a system slapd that nothing uses.
+        run: |
+          sudo systemctl disable --now slapd || true
+          sudo ln -sf /etc/apparmor.d/usr.sbin.slapd /etc/apparmor.d/disable/usr.sbin.slapd
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.slapd || true
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint

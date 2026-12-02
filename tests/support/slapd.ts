@@ -104,8 +104,13 @@ function freePort(): Promise<number> {
   });
 }
 
-async function waitUntilUp(url: string): Promise<void> {
-  for (let i = 0; i < 50; i++) {
+async function waitUntilUp(
+  url: string,
+  exited: () => string | null,
+): Promise<void> {
+  for (let i = 0; i < 150; i++) {
+    const early = exited();
+    if (early !== null) throw new Error(`slapd exited: ${early}`);
     const client = new Client({ url, connectTimeout: 500, timeout: 500 });
     try {
       await client.bind(ADMIN_DN, ADMIN_PASSWORD);
@@ -115,7 +120,9 @@ async function waitUntilUp(url: string): Promise<void> {
       await new Promise((r) => setTimeout(r, 100));
     }
   }
-  throw new Error("slapd did not start");
+  throw new Error(
+    `slapd did not start in time: ${exited() ?? "still running"}`,
+  );
 }
 
 export async function startTestDirectory(): Promise<TestDirectory> {
@@ -153,12 +160,27 @@ index uid eq
 
   const port = await freePort();
   const url = `ldap://127.0.0.1:${port}`;
+  // Keep slapd's own output: when it fails to start (an AppArmor profile, a
+  // missing module) the reason is only ever printed here.
   const proc: ChildProcess = spawn(
     "/usr/sbin/slapd",
-    ["-f", conf, "-h", url, "-d", "0", "-u", "root"],
-    { stdio: "ignore" },
+    ["-f", conf, "-h", url, "-d", "256", "-u", "root"],
+    { stdio: ["ignore", "pipe", "pipe"] },
   );
-  await waitUntilUp(url);
+  let output = "";
+  let exitCode: number | null = null;
+  const collect = (chunk: Buffer) => {
+    output = (output + chunk.toString()).slice(-2000);
+  };
+  proc.stdout?.on("data", collect);
+  proc.stderr?.on("data", collect);
+  proc.on("exit", (code, signal) => {
+    exitCode = code ?? -1;
+    if (signal) output += ` (signal ${signal})`;
+  });
+  await waitUntilUp(url, () =>
+    exitCode === null ? null : `code ${exitCode}\n${output.trim()}`,
+  );
 
   return {
     url,
