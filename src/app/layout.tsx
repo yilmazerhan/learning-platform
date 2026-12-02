@@ -5,6 +5,11 @@ import "@fontsource-variable/roboto-condensed";
 import "@fontsource-variable/roboto-mono";
 import "./globals.css";
 
+// The platform name comes from the database and can be renamed at runtime,
+// so no page may be prerendered with it at build time (the DB may not even
+// be migrated yet when `next build` runs on a fresh install).
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata(): Promise<Metadata> {
   const name = await getPlatformName();
   return {
