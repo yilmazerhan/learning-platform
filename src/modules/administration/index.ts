@@ -8,6 +8,11 @@
  * ARCHITECTURE.md §2 (module rules) for the boundary contract.
  */
 export {
+  getSystemMetrics,
+  type DiskDto,
+  type SystemMetricsDto,
+} from "./system-metrics";
+export {
   listUsers,
   getUserDetail,
   createUser,

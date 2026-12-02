@@ -12,6 +12,7 @@ import en_adminNotifications from "../../messages/en/adminNotifications.json";
 import en_adminRoles from "../../messages/en/adminRoles.json";
 import en_adminSettings from "../../messages/en/adminSettings.json";
 import en_adminShell from "../../messages/en/adminShell.json";
+import en_adminSystem from "../../messages/en/adminSystem.json";
 import en_adminTls from "../../messages/en/adminTls.json";
 import en_adminUsers from "../../messages/en/adminUsers.json";
 import en_assignments from "../../messages/en/assignments.json";
@@ -50,6 +51,7 @@ import tr_adminNotifications from "../../messages/tr/adminNotifications.json";
 import tr_adminRoles from "../../messages/tr/adminRoles.json";
 import tr_adminSettings from "../../messages/tr/adminSettings.json";
 import tr_adminShell from "../../messages/tr/adminShell.json";
+import tr_adminSystem from "../../messages/tr/adminSystem.json";
 import tr_adminTls from "../../messages/tr/adminTls.json";
 import tr_adminUsers from "../../messages/tr/adminUsers.json";
 import tr_assignments from "../../messages/tr/assignments.json";
@@ -91,6 +93,7 @@ export const catalog = {
     "adminRoles": en_adminRoles,
     "adminSettings": en_adminSettings,
     "adminShell": en_adminShell,
+    "adminSystem": en_adminSystem,
     "adminTls": en_adminTls,
     "adminUsers": en_adminUsers,
     "assignments": en_assignments,
@@ -131,6 +134,7 @@ export const catalog = {
     "adminRoles": tr_adminRoles,
     "adminSettings": tr_adminSettings,
     "adminShell": tr_adminShell,
+    "adminSystem": tr_adminSystem,
     "adminTls": tr_adminTls,
     "adminUsers": tr_adminUsers,
     "assignments": tr_assignments,

@@ -11,6 +11,7 @@
     "settings": "Settings",
     "emailTemplates": "Email templates",
     "notifications": "Notifications",
+    "system": "System",
     "jobs": "Background jobs",
     "auditLogs": "Audit log",
     "categories": "Categories"

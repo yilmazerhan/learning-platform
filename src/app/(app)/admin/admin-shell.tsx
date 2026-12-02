@@ -13,6 +13,7 @@ import { DirectorySection } from "./sections/directory-section";
 import { EmailTemplatesSection } from "./sections/email-templates-section";
 import { NotificationsSection } from "./sections/notifications-section";
 import { JobsSection } from "./sections/jobs-section";
+import { SystemSection } from "./sections/system-section";
 import { AuditLogsSection } from "./sections/audit-logs-section";
 
 /**
@@ -104,6 +105,12 @@ export function AdminShell({ grants }: { grants: AdminGrants }) {
       label: t("tabs.notifications"),
       visible: grants.SETTINGS_VIEW,
       render: () => <NotificationsSection />,
+    },
+    {
+      value: "system",
+      label: t("tabs.system"),
+      visible: grants.SETTINGS_VIEW,
+      render: () => <SystemSection />,
     },
     {
       value: "jobs",
