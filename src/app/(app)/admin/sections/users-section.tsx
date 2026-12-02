@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -38,6 +39,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { dateFnsLocale } from "@/i18n/date-fns";
 import { useToast } from "@/hooks/use-toast";
 import {
   ApiError,
@@ -47,6 +49,7 @@ import {
   patchJson,
   postJson,
 } from "@/lib/api-client";
+import { useRoleLabels } from "../role-labels";
 
 type UserStatus = "ACTIVE" | "DISABLED" | "LOCKED" | "PENDING";
 
@@ -95,26 +98,48 @@ const STATUS_VARIANT: Record<
   PENDING: "warning",
 };
 
-const createUserFormSchema = z.object({
-  email: z.string().email("Enter a valid email address."),
-  displayName: z.string().min(1, "Required."),
-  firstName: z.string().min(1, "Required."),
-  lastName: z.string().min(1, "Required."),
-  jobTitle: z.string().optional(),
-  departmentId: z.string().optional(),
-});
-type CreateUserFormValues = z.infer<typeof createUserFormSchema>;
+interface ValidationMessages {
+  required: string;
+  invalidEmail: string;
+}
 
-const editUserFormSchema = z.object({
-  email: z.string().email("Enter a valid email address."),
-  displayName: z.string().min(1, "Required."),
-  jobTitle: z.string().optional(),
-  departmentId: z.string().optional(),
-});
-type EditUserFormValues = z.infer<typeof editUserFormSchema>;
+function makeCreateUserFormSchema(m: ValidationMessages) {
+  return z.object({
+    email: z.string().email(m.invalidEmail),
+    displayName: z.string().min(1, m.required),
+    firstName: z.string().min(1, m.required),
+    lastName: z.string().min(1, m.required),
+    jobTitle: z.string().optional(),
+    departmentId: z.string().optional(),
+  });
+}
+type CreateUserFormValues = z.infer<
+  ReturnType<typeof makeCreateUserFormSchema>
+>;
+
+function makeEditUserFormSchema(m: ValidationMessages) {
+  return z.object({
+    email: z.string().email(m.invalidEmail),
+    displayName: z.string().min(1, m.required),
+    jobTitle: z.string().optional(),
+    departmentId: z.string().optional(),
+  });
+}
+type EditUserFormValues = z.infer<ReturnType<typeof makeEditUserFormSchema>>;
 
 export function UsersSection({ canManage }: { canManage: boolean }) {
+  const t = useTranslations("adminUsers");
+  const tc = useTranslations("common");
+  const dateLocale = dateFnsLocale(useLocale());
+  const roleLabels = useRoleLabels();
   const { toast } = useToast();
+  const validation = useMemo(
+    () => ({
+      required: t("validation.required"),
+      invalidEmail: t("validation.invalidEmail"),
+    }),
+    [t],
+  );
   const [users, setUsers] = useState<UserRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [departments, setDepartments] = useState<DepartmentOption[]>([]);
@@ -146,7 +171,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
       const data = await getJson<UserRow[]>("/api/v1/users?pageSize=200");
       setUsers(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong.");
+      setError(err instanceof ApiError ? err.message : tc("genericError"));
     }
   }
 
@@ -178,7 +203,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
   }
 
   const createForm = useForm<CreateUserFormValues>({
-    resolver: zodResolver(createUserFormSchema),
+    resolver: zodResolver(makeCreateUserFormSchema(validation)),
   });
 
   async function onCreateSubmit(values: CreateUserFormValues) {
@@ -196,21 +221,21 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
         },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "User created." });
+      toast({ title: t("toast.created") });
       setCreateOpen(false);
       createForm.reset();
       setSelectedRoleKeys(new Set());
       await load();
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Couldn't create user.",
+        title: err instanceof ApiError ? err.message : t("toast.createFailed"),
         variant: "destructive",
       });
     }
   }
 
   const editForm = useForm<EditUserFormValues>({
-    resolver: zodResolver(editUserFormSchema),
+    resolver: zodResolver(makeEditUserFormSchema(validation)),
   });
 
   useEffect(() => {
@@ -240,11 +265,11 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
         },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "User updated." });
+      toast({ title: t("toast.updated") });
       refreshDetailUser(updated);
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Couldn't update user.",
+        title: err instanceof ApiError ? err.message : t("toast.updateFailed"),
         variant: "destructive",
       });
     }
@@ -260,13 +285,13 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
       toast({
-        title: enableTarget.enable ? "User enabled." : "User disabled.",
+        title: enableTarget.enable ? t("toast.enabled") : t("toast.disabled"),
       });
       refreshDetailUser(updated);
       setEnableTarget(null);
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Something went wrong.",
+        title: err instanceof ApiError ? err.message : tc("genericError"),
         variant: "destructive",
       });
     } finally {
@@ -282,12 +307,13 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
         { roleKey: addRoleKey },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Role assigned." });
+      toast({ title: t("toast.roleAssigned") });
       refreshDetailUser(updated);
       setAddRoleKey("");
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Couldn't assign role.",
+        title:
+          err instanceof ApiError ? err.message : t("toast.roleAssignFailed"),
         variant: "destructive",
       });
     }
@@ -299,14 +325,15 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
       await deleteJson(`/api/v1/users/${detailUser.id}/roles/${roleKey}`, {
         csrfCookieName: CSRF_COOKIE_NAME,
       });
-      toast({ title: "Role removed." });
+      toast({ title: t("toast.roleRemoved") });
       refreshDetailUser({
         ...detailUser,
         roleKeys: detailUser.roleKeys.filter((k) => k !== roleKey),
       });
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Couldn't remove role.",
+        title:
+          err instanceof ApiError ? err.message : t("toast.roleRemoveFailed"),
         variant: "destructive",
       });
     }
@@ -319,12 +346,12 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
       await deleteJson(`/api/v1/users/${revokeSessionsTarget.id}/sessions`, {
         csrfCookieName: CSRF_COOKIE_NAME,
       });
-      toast({ title: "Sessions revoked." });
+      toast({ title: t("toast.sessionsRevoked") });
       if (detailUser?.id === revokeSessionsTarget.id) setSessions([]);
       setRevokeSessionsTarget(null);
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Something went wrong.",
+        title: err instanceof ApiError ? err.message : tc("genericError"),
         variant: "destructive",
       });
     } finally {
@@ -341,9 +368,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
         { newPassword },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({
-        title: "Password reset. Every session for this user was signed out.",
-      });
+      toast({ title: t("toast.passwordReset") });
       setResetPasswordTarget(null);
       setNewPassword("");
     } catch (err) {
@@ -351,7 +376,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
         title:
           err instanceof ApiError
             ? err.message
-            : "Couldn't reset the password.",
+            : t("toast.passwordResetFailed"),
         variant: "destructive",
       });
     } finally {
@@ -362,7 +387,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
   const columns: ColumnDef<UserRow>[] = [
     {
       accessorKey: "displayName",
-      header: "Name",
+      header: tc("name"),
       cell: ({ row }) => (
         <button
           type="button"
@@ -373,31 +398,31 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
         </button>
       ),
     },
-    { accessorKey: "email", header: "Email" },
+    { accessorKey: "email", header: tc("email") },
     {
       accessorKey: "departmentName",
-      header: "Department",
+      header: t("columns.department"),
       cell: ({ row }) => row.original.departmentName ?? "—",
     },
     {
       accessorKey: "status",
-      header: "Status",
+      header: tc("status"),
       cell: ({ row }) => (
         <Badge variant={STATUS_VARIANT[row.original.status]}>
-          {row.original.status}
+          {t(`status.${row.original.status}`)}
         </Badge>
       ),
     },
     {
       accessorKey: "roleKeys",
-      header: "Roles",
+      header: t("columns.roles"),
       cell: ({ row }) => (
         <div className="flex flex-wrap gap-1">
           {row.original.roleKeys.length === 0
             ? "—"
             : row.original.roleKeys.map((key) => (
                 <Badge key={key} variant="outline">
-                  {key}
+                  {roleLabels.role(key, key)}
                 </Badge>
               ))}
         </div>
@@ -405,21 +430,26 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
     },
     {
       accessorKey: "source",
-      header: "Kaynak",
+      header: t("columns.source"),
       cell: ({ row }) =>
         row.original.source === "DIRECTORY"
-          ? `Dizin${row.original.username ? ` (${row.original.username})` : ""}`
-          : "Yerel",
+          ? row.original.username
+            ? t("source.directoryWithUsername", {
+                username: row.original.username,
+              })
+            : t("source.DIRECTORY")
+          : t("source.LOCAL"),
     },
   ];
 
   if (error) return <ErrorState message={error} onRetry={load} />;
-  if (!users) return <p className="text-muted-foreground text-sm">Loading…</p>;
+  if (!users)
+    return <p className="text-muted-foreground text-sm">{tc("loading")}</p>;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Users</h2>
+        <h2 className="text-lg font-semibold">{t("title")}</h2>
         {canManage && (
           <Button
             onClick={() => {
@@ -428,26 +458,27 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
               setCreateOpen(true);
             }}
           >
-            New user
+            {t("newUser")}
           </Button>
         )}
       </div>
 
       {users.length === 0 ? (
-        <EmptyState icon={UsersIcon} title="No users yet." />
+        <EmptyState icon={UsersIcon} title={t("empty")} />
       ) : (
-        <DataTable columns={columns} data={users} emptyMessage="No users." />
+        <DataTable
+          columns={columns}
+          data={users}
+          emptyMessage={t("emptyTable")}
+        />
       )}
 
       {/* Create user */}
       <Sheet open={createOpen} onOpenChange={setCreateOpen}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           <SheetHeader>
-            <SheetTitle>New user</SheetTitle>
-            <SheetDescription>
-              Created as LOCAL and pending — they receive a password-setup
-              email.
-            </SheetDescription>
+            <SheetTitle>{t("newUser")}</SheetTitle>
+            <SheetDescription>{t("create.description")}</SheetDescription>
           </SheetHeader>
           <form
             onSubmit={createForm.handleSubmit(onCreateSubmit)}
@@ -455,7 +486,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
             noValidate
           >
             <div className="space-y-1.5">
-              <Label htmlFor="new-user-email">Email</Label>
+              <Label htmlFor="new-user-email">{tc("email")}</Label>
               <Input
                 id="new-user-email"
                 type="email"
@@ -470,7 +501,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="new-user-first">First name</Label>
+                <Label htmlFor="new-user-first">{t("fields.firstName")}</Label>
                 <Input
                   id="new-user-first"
                   aria-invalid={!!createForm.formState.errors.firstName}
@@ -478,7 +509,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="new-user-last">Last name</Label>
+                <Label htmlFor="new-user-last">{t("fields.lastName")}</Label>
                 <Input
                   id="new-user-last"
                   aria-invalid={!!createForm.formState.errors.lastName}
@@ -487,7 +518,9 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-user-display">Display name</Label>
+              <Label htmlFor="new-user-display">
+                {t("fields.displayName")}
+              </Label>
               <Input
                 id="new-user-display"
                 aria-invalid={!!createForm.formState.errors.displayName}
@@ -500,11 +533,13 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
               )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-user-title">Job title</Label>
+              <Label htmlFor="new-user-title">{t("fields.jobTitle")}</Label>
               <Input id="new-user-title" {...createForm.register("jobTitle")} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-user-department">Department</Label>
+              <Label htmlFor="new-user-department">
+                {t("fields.department")}
+              </Label>
               <Select
                 value={createForm.watch("departmentId") || undefined}
                 onValueChange={(v) =>
@@ -514,7 +549,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                 }
               >
                 <SelectTrigger id="new-user-department">
-                  <SelectValue placeholder="No department" />
+                  <SelectValue placeholder={t("fields.noDepartment")} />
                 </SelectTrigger>
                 <SelectContent>
                   {departments.map((d) => (
@@ -526,11 +561,11 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Roles</Label>
+              <Label>{t("fields.roles")}</Label>
               <div className="space-y-2 rounded-md border p-3">
                 {roles.length === 0 ? (
                   <p className="text-muted-foreground text-sm">
-                    No roles available.
+                    {t("fields.noRolesAvailable")}
                   </p>
                 ) : (
                   roles.map((role) => (
@@ -551,7 +586,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                         htmlFor={`new-user-role-${role.key}`}
                         className="font-normal"
                       >
-                        {role.name}
+                        {roleLabels.role(role.key, role.name)}
                       </Label>
                     </div>
                   ))
@@ -563,7 +598,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
               className="w-full"
               disabled={createForm.formState.isSubmitting}
             >
-              Create user
+              {t("create.submit")}
             </Button>
           </form>
         </SheetContent>
@@ -584,20 +619,22 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
               <div className="space-y-6 px-4 pb-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={STATUS_VARIANT[detailUser.status]}>
-                    {detailUser.status}
+                    {t(`status.${detailUser.status}`)}
                   </Badge>
                   <Badge variant="outline">
                     {detailUser.source === "DIRECTORY"
-                      ? "Dizin hesabı"
+                      ? t("detail.directoryAccount")
                       : detailUser.authProvider === "LOCAL"
-                        ? "Yerel hesap"
-                        : "Entra ID"}
+                        ? t("detail.localAccount")
+                        : t("detail.entraAccount")}
                   </Badge>
                   {detailUser.lastLoginAt && (
                     <span className="text-muted-foreground text-xs">
-                      Last login{" "}
-                      {formatDistanceToNow(new Date(detailUser.lastLoginAt), {
-                        addSuffix: true,
+                      {t("detail.lastLogin", {
+                        when: formatDistanceToNow(
+                          new Date(detailUser.lastLoginAt),
+                          { addSuffix: true, locale: dateLocale },
+                        ),
                       })}
                     </span>
                   )}
@@ -605,8 +642,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
 
                 {detailUser.source === "DIRECTORY" && (
                   <p className="text-muted-foreground text-sm">
-                    Profil bilgileri dizinden geliyor ve yalnızca dizinde
-                    değiştirilebilir. Roller ve hesap durumu buradan yönetilir.
+                    {t("detail.directoryNote")}
                   </p>
                 )}
                 {canManage && detailUser.source === "LOCAL" && (
@@ -615,10 +651,12 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                     className="space-y-3"
                     noValidate
                   >
-                    <h3 className="text-sm font-semibold">Profile</h3>
+                    <h3 className="text-sm font-semibold">
+                      {t("detail.profile")}
+                    </h3>
                     {detailUser.authProvider === "LOCAL" && (
                       <div className="space-y-1.5">
-                        <Label htmlFor="edit-user-email">Email</Label>
+                        <Label htmlFor="edit-user-email">{tc("email")}</Label>
                         <Input
                           id="edit-user-email"
                           type="email"
@@ -633,21 +671,27 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                       </div>
                     )}
                     <div className="space-y-1.5">
-                      <Label htmlFor="edit-user-display">Display name</Label>
+                      <Label htmlFor="edit-user-display">
+                        {t("fields.displayName")}
+                      </Label>
                       <Input
                         id="edit-user-display"
                         {...editForm.register("displayName")}
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="edit-user-title">Job title</Label>
+                      <Label htmlFor="edit-user-title">
+                        {t("fields.jobTitle")}
+                      </Label>
                       <Input
                         id="edit-user-title"
                         {...editForm.register("jobTitle")}
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="edit-user-department">Department</Label>
+                      <Label htmlFor="edit-user-department">
+                        {t("fields.department")}
+                      </Label>
                       <Select
                         value={editForm.watch("departmentId") || undefined}
                         onValueChange={(v) =>
@@ -657,7 +701,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                         }
                       >
                         <SelectTrigger id="edit-user-department">
-                          <SelectValue placeholder="No department" />
+                          <SelectValue placeholder={t("fields.noDepartment")} />
                         </SelectTrigger>
                         <SelectContent>
                           {departments.map((d) => (
@@ -673,7 +717,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                       size="sm"
                       disabled={editForm.formState.isSubmitting}
                     >
-                      Save changes
+                      {t("detail.saveChanges")}
                     </Button>
                   </form>
                 )}
@@ -682,19 +726,23 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
 
                 {canManage && (
                   <div className="space-y-2 border-t pt-4">
-                    <h3 className="text-sm font-semibold">Roles</h3>
+                    <h3 className="text-sm font-semibold">
+                      {t("detail.roles")}
+                    </h3>
                     <div className="flex flex-wrap gap-2">
                       {detailUser.roleKeys.length === 0 && (
                         <span className="text-muted-foreground text-sm">
-                          No roles assigned.
+                          {t("detail.noRoles")}
                         </span>
                       )}
                       {detailUser.roleKeys.map((key) => (
                         <Badge key={key} variant="outline" className="gap-1">
-                          {key}
+                          {roleLabels.role(key, key)}
                           <button
                             type="button"
-                            aria-label={`Remove ${key} role`}
+                            aria-label={t("detail.removeRole", {
+                              role: roleLabels.role(key, key),
+                            })}
                             className="hover:text-destructive"
                             onClick={() => handleRemoveRole(key)}
                           >
@@ -710,7 +758,9 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                           onValueChange={setAddRoleKey}
                         >
                           <SelectTrigger className="flex-1">
-                            <SelectValue placeholder="Add a role…" />
+                            <SelectValue
+                              placeholder={t("detail.addRolePlaceholder")}
+                            />
                           </SelectTrigger>
                           <SelectContent>
                             {roles
@@ -719,7 +769,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                               )
                               .map((r) => (
                                 <SelectItem key={r.key} value={r.key}>
-                                  {r.name}
+                                  {roleLabels.role(r.key, r.name)}
                                 </SelectItem>
                               ))}
                           </SelectContent>
@@ -730,7 +780,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                           disabled={!addRoleKey}
                           onClick={handleAddRole}
                         >
-                          Assign
+                          {t("detail.assign")}
                         </Button>
                       </div>
                     )}
@@ -739,7 +789,9 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
 
                 {canManage && (
                   <div className="space-y-2 border-t pt-4">
-                    <h3 className="text-sm font-semibold">Account</h3>
+                    <h3 className="text-sm font-semibold">
+                      {t("detail.account")}
+                    </h3>
                     <div className="flex flex-wrap gap-2">
                       <Button
                         type="button"
@@ -753,9 +805,8 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                         }
                       >
                         {detailUser.status === "DISABLED"
-                          ? "Enable"
-                          : "Disable"}{" "}
-                        user
+                          ? t("detail.enableUser")
+                          : t("detail.disableUser")}
                       </Button>
                       {detailUser.authProvider === "LOCAL" && (
                         <Button
@@ -764,7 +815,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                           size="sm"
                           onClick={() => setResetPasswordTarget(detailUser)}
                         >
-                          <KeyRound aria-hidden /> Reset password
+                          <KeyRound aria-hidden /> {t("detail.resetPassword")}
                         </Button>
                       )}
                     </div>
@@ -773,7 +824,9 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
 
                 <div className="space-y-2 border-t pt-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold">Active sessions</h3>
+                    <h3 className="text-sm font-semibold">
+                      {t("detail.sessions")}
+                    </h3>
                     {canManage && sessions && sessions.length > 0 && (
                       <Button
                         type="button"
@@ -781,15 +834,17 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                         size="sm"
                         onClick={() => setRevokeSessionsTarget(detailUser)}
                       >
-                        Revoke all
+                        {t("detail.revokeAll")}
                       </Button>
                     )}
                   </div>
                   {sessions === null ? (
-                    <p className="text-muted-foreground text-sm">Loading…</p>
+                    <p className="text-muted-foreground text-sm">
+                      {tc("loading")}
+                    </p>
                   ) : sessions.length === 0 ? (
                     <p className="text-muted-foreground text-sm">
-                      No active sessions.
+                      {t("detail.noSessions")}
                     </p>
                   ) : (
                     <ul className="space-y-1 text-sm">
@@ -799,11 +854,12 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                           className="text-muted-foreground flex justify-between gap-2"
                         >
                           <span className="truncate">
-                            {s.userAgent ?? "Unknown device"}
+                            {s.userAgent ?? t("detail.unknownDevice")}
                           </span>
                           <span>
                             {formatDistanceToNow(new Date(s.lastSeenAt), {
                               addSuffix: true,
+                              locale: dateLocale,
                             })}
                           </span>
                         </li>
@@ -821,14 +877,21 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
         open={enableTarget !== null}
         onOpenChange={(open) => !open && setEnableTarget(null)}
         title={
-          enableTarget?.enable ? "Enable this user?" : "Disable this user?"
+          enableTarget?.enable
+            ? t("enable.enableTitle")
+            : t("enable.disableTitle")
         }
         description={
           enableTarget?.enable
-            ? "They will be able to sign in again."
-            : "This immediately revokes every active session for this user, and they will not be able to sign in until re-enabled."
+            ? t("enable.enableDescription")
+            : t("enable.disableDescription")
         }
-        confirmLabel={enableTarget?.enable ? "Enable" : "Disable"}
+        confirmLabel={
+          enableTarget?.enable
+            ? t("enable.enableConfirm")
+            : t("enable.disableConfirm")
+        }
+        cancelLabel={tc("cancel")}
         variant={enableTarget?.enable ? "default" : "destructive"}
         isConfirming={isBusy}
         onConfirm={handleSetEnabled}
@@ -837,9 +900,10 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
       <ConfirmationDialog
         open={revokeSessionsTarget !== null}
         onOpenChange={(open) => !open && setRevokeSessionsTarget(null)}
-        title="Revoke every session for this user?"
-        description="They will be signed out of every device immediately."
-        confirmLabel="Revoke all"
+        title={t("revoke.title")}
+        description={t("revoke.description")}
+        confirmLabel={t("revoke.confirm")}
+        cancelLabel={tc("cancel")}
         variant="destructive"
         isConfirming={isBusy}
         onConfirm={handleRevokeSessions}
@@ -856,15 +920,15 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reset password</DialogTitle>
+            <DialogTitle>{t("reset.title")}</DialogTitle>
             <DialogDescription>
-              Sets a new password for {resetPasswordTarget?.displayName}{" "}
-              directly and signs them out of every session. They must change it
-              at next login.
+              {t("reset.description", {
+                name: resetPasswordTarget?.displayName ?? "",
+              })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
-            <Label htmlFor="admin-new-password">New password</Label>
+            <Label htmlFor="admin-new-password">{t("reset.newPassword")}</Label>
             <Input
               id="admin-new-password"
               type="password"
@@ -880,7 +944,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
               onClick={() => setResetPasswordTarget(null)}
               disabled={isBusy}
             >
-              Cancel
+              {tc("cancel")}
             </Button>
             <Button
               type="button"
@@ -888,7 +952,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
               onClick={handleResetPassword}
               disabled={isBusy || !newPassword}
             >
-              Reset password
+              {t("reset.title")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -906,6 +970,9 @@ interface PermissionSource {
 
 /** Every permission this person effectively has, and which role (direct or through which group) grants it. */
 function EffectivePermissions({ userId }: { userId: string }) {
+  const t = useTranslations("adminUsers");
+  const tc = useTranslations("common");
+  const roleLabels = useRoleLabels();
   const [sources, setSources] = useState<PermissionSource[] | null>(null);
 
   useEffect(() => {
@@ -919,8 +986,13 @@ function EffectivePermissions({ userId }: { userId: string }) {
   for (const src of sources ?? []) {
     const label =
       src.via.kind === "direct"
-        ? `${src.roleKey} (doğrudan)`
-        : `${src.roleKey} (${src.via.groupName} grubu)`;
+        ? t("effective.viaDirect", {
+            role: roleLabels.role(src.roleKey, src.roleKey),
+          })
+        : t("effective.viaGroup", {
+            role: roleLabels.role(src.roleKey, src.roleKey),
+            group: src.via.groupName,
+          });
     byPermission.set(src.permission, [
       ...(byPermission.get(src.permission) ?? []),
       label,
@@ -929,13 +1001,11 @@ function EffectivePermissions({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-2 border-t pt-4">
-      <h3 className="text-sm font-semibold">Geçerli yetkiler</h3>
+      <h3 className="text-sm font-semibold">{t("effective.heading")}</h3>
       {sources === null ? (
-        <p className="text-muted-foreground text-sm">Yükleniyor…</p>
+        <p className="text-muted-foreground text-sm">{tc("loading")}</p>
       ) : byPermission.size === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          Bu kullanıcının hiçbir yetkisi yok.
-        </p>
+        <p className="text-muted-foreground text-sm">{t("effective.none")}</p>
       ) : (
         <ul className="space-y-1 text-sm">
           {[...byPermission.entries()].map(([permission, from]) => (

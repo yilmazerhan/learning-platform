@@ -1,0 +1,29 @@
+{
+  "title": "Departmanlar",
+  "newDepartment": "Yeni departman",
+  "empty": "Henüz departman yok.",
+  "emptyTable": "Departman yok.",
+  "columns": {
+    "department": "Departman",
+    "key": "Anahtar",
+    "manager": "Müdür"
+  },
+  "active": "Aktif",
+  "inactive": "Pasif",
+  "clear": "Temizle",
+  "validation": {
+    "required": "Zorunlu."
+  },
+  "create": {
+    "submit": "Departman oluştur"
+  },
+  "edit": {
+    "saveChanges": "Değişiklikleri kaydet"
+  },
+  "toast": {
+    "created": "Departman oluşturuldu.",
+    "createFailed": "Departman oluşturulamadı.",
+    "updated": "Departman güncellendi.",
+    "updateFailed": "Departman güncellenemedi."
+  }
+}

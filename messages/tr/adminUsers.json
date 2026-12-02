@@ -1,0 +1,101 @@
+{
+  "title": "Kullanıcılar",
+  "newUser": "Yeni kullanıcı",
+  "empty": "Henüz kullanıcı yok.",
+  "emptyTable": "Kullanıcı yok.",
+  "columns": {
+    "department": "Departman",
+    "roles": "Roller",
+    "source": "Kaynak"
+  },
+  "source": {
+    "DIRECTORY": "Dizin",
+    "LOCAL": "Yerel",
+    "directoryWithUsername": "Dizin ({username})"
+  },
+  "status": {
+    "ACTIVE": "Aktif",
+    "DISABLED": "Devre dışı",
+    "LOCKED": "Kilitli",
+    "PENDING": "Beklemede"
+  },
+  "validation": {
+    "required": "Zorunlu.",
+    "invalidEmail": "Geçerli bir e-posta adresi girin."
+  },
+  "create": {
+    "description": "Yerel hesap olarak ve beklemede oluşturulur; parola belirleme e-postası alır.",
+    "submit": "Kullanıcı oluştur"
+  },
+  "fields": {
+    "firstName": "Ad",
+    "lastName": "Soyad",
+    "displayName": "Görünen ad",
+    "jobTitle": "Unvan",
+    "department": "Departman",
+    "noDepartment": "Departman yok",
+    "roles": "Roller",
+    "noRolesAvailable": "Kullanılabilir rol yok."
+  },
+  "toast": {
+    "created": "Kullanıcı oluşturuldu.",
+    "createFailed": "Kullanıcı oluşturulamadı.",
+    "updated": "Kullanıcı güncellendi.",
+    "updateFailed": "Kullanıcı güncellenemedi.",
+    "enabled": "Kullanıcı etkinleştirildi.",
+    "disabled": "Kullanıcı devre dışı bırakıldı.",
+    "roleAssigned": "Rol atandı.",
+    "roleAssignFailed": "Rol atanamadı.",
+    "roleRemoved": "Rol kaldırıldı.",
+    "roleRemoveFailed": "Rol kaldırılamadı.",
+    "sessionsRevoked": "Oturumlar sonlandırıldı.",
+    "passwordReset": "Parola sıfırlandı. Bu kullanıcının tüm oturumları kapatıldı.",
+    "passwordResetFailed": "Parola sıfırlanamadı."
+  },
+  "detail": {
+    "directoryAccount": "Dizin hesabı",
+    "localAccount": "Yerel hesap",
+    "entraAccount": "Entra ID",
+    "lastLogin": "Son giriş: {when}",
+    "directoryNote": "Profil bilgileri dizinden geliyor ve yalnızca dizinde değiştirilebilir. Roller ve hesap durumu buradan yönetilir.",
+    "profile": "Profil",
+    "saveChanges": "Değişiklikleri kaydet",
+    "roles": "Roller",
+    "noRoles": "Atanmış rol yok.",
+    "removeRole": "{role} rolünü kaldır",
+    "addRolePlaceholder": "Rol ekle…",
+    "assign": "Ata",
+    "account": "Hesap",
+    "enableUser": "Kullanıcıyı etkinleştir",
+    "disableUser": "Kullanıcıyı devre dışı bırak",
+    "resetPassword": "Parolayı sıfırla",
+    "sessions": "Etkin oturumlar",
+    "revokeAll": "Tümünü sonlandır",
+    "noSessions": "Etkin oturum yok.",
+    "unknownDevice": "Bilinmeyen cihaz"
+  },
+  "enable": {
+    "enableTitle": "Bu kullanıcı etkinleştirilsin mi?",
+    "disableTitle": "Bu kullanıcı devre dışı bırakılsın mı?",
+    "enableDescription": "Yeniden oturum açabilecek.",
+    "disableDescription": "Bu kullanıcının tüm etkin oturumları hemen sonlandırılır ve yeniden etkinleştirilene kadar oturum açamaz.",
+    "enableConfirm": "Etkinleştir",
+    "disableConfirm": "Devre dışı bırak"
+  },
+  "revoke": {
+    "title": "Bu kullanıcının tüm oturumları sonlandırılsın mı?",
+    "description": "Tüm cihazlardaki oturumları hemen kapatılır.",
+    "confirm": "Tümünü sonlandır"
+  },
+  "reset": {
+    "title": "Parolayı sıfırla",
+    "description": "{name} için doğrudan yeni bir parola belirler ve tüm oturumlarını kapatır. Bir sonraki girişte parolayı değiştirmesi gerekir.",
+    "newPassword": "Yeni parola"
+  },
+  "effective": {
+    "heading": "Geçerli yetkiler",
+    "none": "Bu kullanıcının hiçbir yetkisi yok.",
+    "viaDirect": "{role} (doğrudan)",
+    "viaGroup": "{role} ({group} grubu)"
+  }
+}

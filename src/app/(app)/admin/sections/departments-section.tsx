@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -40,14 +41,24 @@ interface DepartmentDto {
   isActive: boolean;
 }
 
-const departmentFormSchema = z.object({
-  key: z.string().min(1, "Required."),
-  name: z.string().min(1, "Required."),
-});
-type DepartmentFormValues = z.infer<typeof departmentFormSchema>;
+function makeDepartmentFormSchema(required: string) {
+  return z.object({
+    key: z.string().min(1, required),
+    name: z.string().min(1, required),
+  });
+}
+type DepartmentFormValues = z.infer<
+  ReturnType<typeof makeDepartmentFormSchema>
+>;
 
 export function DepartmentsSection() {
+  const t = useTranslations("adminDepartments");
+  const tc = useTranslations("common");
   const { toast } = useToast();
+  const departmentFormSchema = useMemo(
+    () => makeDepartmentFormSchema(t("validation.required")),
+    [t],
+  );
   const [departments, setDepartments] = useState<DepartmentDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,7 +78,7 @@ export function DepartmentsSection() {
       const data = await getJson<DepartmentDto[]>("/api/v1/departments");
       setDepartments(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong.");
+      setError(err instanceof ApiError ? err.message : tc("genericError"));
     }
   }
 
@@ -111,7 +122,7 @@ export function DepartmentsSection() {
         },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Department created." });
+      toast({ title: t("toast.created") });
       setCreateOpen(false);
       createForm.reset();
       setCreateManager(null);
@@ -119,8 +130,7 @@ export function DepartmentsSection() {
       await load();
     } catch (err) {
       toast({
-        title:
-          err instanceof ApiError ? err.message : "Couldn't create department.",
+        title: err instanceof ApiError ? err.message : t("toast.createFailed"),
         variant: "destructive",
       });
     }
@@ -139,15 +149,14 @@ export function DepartmentsSection() {
         },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Department updated." });
+      toast({ title: t("toast.updated") });
       setDepartments((prev) =>
         prev ? prev.map((d) => (d.id === updated.id ? updated : d)) : prev,
       );
       setEditDepartment(null);
     } catch (err) {
       toast({
-        title:
-          err instanceof ApiError ? err.message : "Couldn't update department.",
+        title: err instanceof ApiError ? err.message : t("toast.updateFailed"),
         variant: "destructive",
       });
     }
@@ -156,7 +165,7 @@ export function DepartmentsSection() {
   const columns: ColumnDef<DepartmentDto>[] = [
     {
       accessorKey: "name",
-      header: "Department",
+      header: t("columns.department"),
       cell: ({ row }) => (
         <button
           type="button"
@@ -167,18 +176,18 @@ export function DepartmentsSection() {
         </button>
       ),
     },
-    { accessorKey: "key", header: "Key" },
+    { accessorKey: "key", header: t("columns.key") },
     {
       accessorKey: "managerName",
-      header: "Manager",
+      header: t("columns.manager"),
       cell: ({ row }) => row.original.managerName ?? "—",
     },
     {
       accessorKey: "isActive",
-      header: "Status",
+      header: tc("status"),
       cell: ({ row }) => (
         <Badge variant={row.original.isActive ? "success" : "secondary"}>
-          {row.original.isActive ? "Active" : "Inactive"}
+          {row.original.isActive ? t("active") : t("inactive")}
         </Badge>
       ),
     },
@@ -186,12 +195,12 @@ export function DepartmentsSection() {
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!departments)
-    return <p className="text-muted-foreground text-sm">Loading…</p>;
+    return <p className="text-muted-foreground text-sm">{tc("loading")}</p>;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Departments</h2>
+        <h2 className="text-lg font-semibold">{t("title")}</h2>
         <Button
           onClick={() => {
             createForm.reset();
@@ -200,24 +209,24 @@ export function DepartmentsSection() {
             setCreateOpen(true);
           }}
         >
-          New department
+          {t("newDepartment")}
         </Button>
       </div>
 
       {departments.length === 0 ? (
-        <EmptyState icon={Building2} title="No departments yet." />
+        <EmptyState icon={Building2} title={t("empty")} />
       ) : (
         <DataTable
           columns={columns}
           data={departments}
-          emptyMessage="No departments."
+          emptyMessage={t("emptyTable")}
         />
       )}
 
       <Sheet open={createOpen} onOpenChange={setCreateOpen}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md">
           <SheetHeader>
-            <SheetTitle>New department</SheetTitle>
+            <SheetTitle>{t("newDepartment")}</SheetTitle>
           </SheetHeader>
           <form
             onSubmit={createForm.handleSubmit(onCreateSubmit)}
@@ -225,15 +234,15 @@ export function DepartmentsSection() {
             noValidate
           >
             <div className="space-y-1.5">
-              <Label htmlFor="new-dept-key">Key</Label>
+              <Label htmlFor="new-dept-key">{t("columns.key")}</Label>
               <Input id="new-dept-key" {...createForm.register("key")} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-dept-name">Name</Label>
+              <Label htmlFor="new-dept-name">{tc("name")}</Label>
               <Input id="new-dept-name" {...createForm.register("name")} />
             </div>
             <div className="space-y-1.5">
-              <Label>Manager</Label>
+              <Label>{t("columns.manager")}</Label>
               {createManager ? (
                 <div className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
                   <span>{createManager.displayName}</span>
@@ -243,7 +252,7 @@ export function DepartmentsSection() {
                     size="sm"
                     onClick={() => setCreateManager(null)}
                   >
-                    Clear
+                    {t("clear")}
                   </Button>
                 </div>
               ) : (
@@ -252,7 +261,7 @@ export function DepartmentsSection() {
             </div>
             <div className="flex items-center justify-between">
               <Label htmlFor="new-dept-active" className="font-normal">
-                Active
+                {t("active")}
               </Label>
               <Switch
                 id="new-dept-active"
@@ -265,7 +274,7 @@ export function DepartmentsSection() {
               className="w-full"
               disabled={createForm.formState.isSubmitting}
             >
-              Create department
+              {t("create.submit")}
             </Button>
           </form>
         </SheetContent>
@@ -287,15 +296,15 @@ export function DepartmentsSection() {
                 noValidate
               >
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-dept-key">Key</Label>
+                  <Label htmlFor="edit-dept-key">{t("columns.key")}</Label>
                   <Input id="edit-dept-key" {...editForm.register("key")} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-dept-name">Name</Label>
+                  <Label htmlFor="edit-dept-name">{tc("name")}</Label>
                   <Input id="edit-dept-name" {...editForm.register("name")} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Manager</Label>
+                  <Label>{t("columns.manager")}</Label>
                   {editManager ? (
                     <div className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
                       <span>{editManager.displayName}</span>
@@ -305,7 +314,7 @@ export function DepartmentsSection() {
                         size="sm"
                         onClick={() => setEditManager(null)}
                       >
-                        Clear
+                        {t("clear")}
                       </Button>
                     </div>
                   ) : (
@@ -314,7 +323,7 @@ export function DepartmentsSection() {
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="edit-dept-active" className="font-normal">
-                    Active
+                    {t("active")}
                   </Label>
                   <Switch
                     id="edit-dept-active"
@@ -327,7 +336,7 @@ export function DepartmentsSection() {
                   className="w-full"
                   disabled={editForm.formState.isSubmitting}
                 >
-                  Save changes
+                  {t("edit.saveChanges")}
                 </Button>
               </form>
             </>

@@ -1,0 +1,58 @@
+{
+  "title": "Gruplar",
+  "newGroup": "Yeni grup",
+  "empty": "Henüz grup yok.",
+  "emptyTable": "Grup yok.",
+  "columns": {
+    "group": "Grup",
+    "source": "Kaynak",
+    "roles": "Roller",
+    "members": "Üyeler"
+  },
+  "source": {
+    "DIRECTORY": "Dizin",
+    "LOCAL": "Yerel"
+  },
+  "giveRole": "Rol ver",
+  "active": "Aktif",
+  "inactive": "Pasif",
+  "validation": {
+    "required": "Zorunlu."
+  },
+  "fields": {
+    "key": "Anahtar",
+    "description": "Açıklama"
+  },
+  "create": {
+    "submit": "Grup oluştur"
+  },
+  "edit": {
+    "directoryNote": "Bu grup dizinden içe aktarılıyor. Ad, açıklama ve üyeler yalnızca dizinde değiştirilebilir; buradan rol verebilirsiniz.",
+    "saveChanges": "Değişiklikleri kaydet"
+  },
+  "members": {
+    "title": "{name} — üyeler",
+    "description": "Bu grubun üyelerini ekleyin veya çıkarın.",
+    "directoryNote": "Üyelik dizinden geliyor ve burada değiştirilemez.",
+    "searchPlaceholder": "Eklemek için kullanıcı arayın…",
+    "none": "Üye yok.",
+    "remove": "Çıkar"
+  },
+  "roles": {
+    "title": "{name} — roller",
+    "description": "Seçilen roller bu grubun tüm üyelerine verilir. Üye gruptan çıkınca bu yetkileri kaybeder.",
+    "needPermission": "Rol vermek için rol düzenleme yetkisi gerekir."
+  },
+  "toast": {
+    "created": "Grup oluşturuldu.",
+    "createFailed": "Grup oluşturulamadı.",
+    "updated": "Grup güncellendi.",
+    "updateFailed": "Grup güncellenemedi.",
+    "memberAdded": "Üye eklendi.",
+    "memberAddFailed": "Üye eklenemedi.",
+    "memberRemoved": "Üye çıkarıldı.",
+    "memberRemoveFailed": "Üye çıkarılamadı.",
+    "rolesSaved": "Roller kaydedildi.",
+    "rolesSaveFailed": "Roller kaydedilemedi."
+  }
+}

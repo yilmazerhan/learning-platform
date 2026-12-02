@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -32,6 +33,7 @@ import {
   postJson,
   putJson,
 } from "@/lib/api-client";
+import { useRoleLabels } from "../role-labels";
 import { UserPicker } from "../user-picker";
 
 interface GroupDto {
@@ -51,15 +53,24 @@ interface GroupMemberDto {
   email: string;
 }
 
-const groupFormSchema = z.object({
-  key: z.string().min(1, "Required."),
-  name: z.string().min(1, "Required."),
-  description: z.string().optional(),
-});
-type GroupFormValues = z.infer<typeof groupFormSchema>;
+function makeGroupFormSchema(required: string) {
+  return z.object({
+    key: z.string().min(1, required),
+    name: z.string().min(1, required),
+    description: z.string().optional(),
+  });
+}
+type GroupFormValues = z.infer<ReturnType<typeof makeGroupFormSchema>>;
 
 export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
+  const t = useTranslations("adminGroups");
+  const tc = useTranslations("common");
+  const roleLabels = useRoleLabels();
   const { toast } = useToast();
+  const groupFormSchema = useMemo(
+    () => makeGroupFormSchema(t("validation.required")),
+    [t],
+  );
   const [groups, setGroups] = useState<GroupDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,7 +90,7 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
       const data = await getJson<GroupDto[]>("/api/v1/groups");
       setGroups(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong.");
+      setError(err instanceof ApiError ? err.message : tc("genericError"));
     }
   }
 
@@ -128,14 +139,14 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
         },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Group created." });
+      toast({ title: t("toast.created") });
       setCreateOpen(false);
       createForm.reset();
       setCreateIsActive(true);
       await load();
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Couldn't create group.",
+        title: err instanceof ApiError ? err.message : t("toast.createFailed"),
         variant: "destructive",
       });
     }
@@ -154,14 +165,14 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
         },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Group updated." });
+      toast({ title: t("toast.updated") });
       setGroups((prev) =>
         prev ? prev.map((g) => (g.id === updated.id ? updated : g)) : prev,
       );
       setEditGroup(null);
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Couldn't update group.",
+        title: err instanceof ApiError ? err.message : t("toast.updateFailed"),
         variant: "destructive",
       });
     }
@@ -188,10 +199,11 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
             )
           : prev,
       );
-      toast({ title: "Member added." });
+      toast({ title: t("toast.memberAdded") });
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Couldn't add member.",
+        title:
+          err instanceof ApiError ? err.message : t("toast.memberAddFailed"),
         variant: "destructive",
       });
     }
@@ -213,11 +225,11 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
             )
           : prev,
       );
-      toast({ title: "Member removed." });
+      toast({ title: t("toast.memberRemoved") });
     } catch (err) {
       toast({
         title:
-          err instanceof ApiError ? err.message : "Couldn't remove member.",
+          err instanceof ApiError ? err.message : t("toast.memberRemoveFailed"),
         variant: "destructive",
       });
     }
@@ -226,7 +238,7 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
   const columns: ColumnDef<GroupDto>[] = [
     {
       accessorKey: "name",
-      header: "Group",
+      header: t("columns.group"),
       cell: ({ row }) => (
         <button
           type="button"
@@ -239,20 +251,20 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
     },
     {
       accessorKey: "source",
-      header: "Kaynak",
+      header: t("columns.source"),
       cell: ({ row }) => (
         <Badge
           variant={
             row.original.source === "DIRECTORY" ? "default" : "secondary"
           }
         >
-          {row.original.source === "DIRECTORY" ? "Dizin" : "Yerel"}
+          {t(`source.${row.original.source}`)}
         </Badge>
       ),
     },
     {
       id: "roles",
-      header: "Roller",
+      header: t("columns.roles"),
       cell: ({ row }) => (
         <button
           type="button"
@@ -260,23 +272,25 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
           onClick={() => setRolesGroup(row.original)}
         >
           {row.original.roleKeys.length === 0
-            ? "Rol ver"
-            : row.original.roleKeys.join(", ")}
+            ? t("giveRole")
+            : row.original.roleKeys
+                .map((key) => roleLabels.role(key, key))
+                .join(", ")}
         </button>
       ),
     },
     {
       accessorKey: "isActive",
-      header: "Status",
+      header: tc("status"),
       cell: ({ row }) => (
         <Badge variant={row.original.isActive ? "success" : "secondary"}>
-          {row.original.isActive ? "Active" : "Inactive"}
+          {row.original.isActive ? t("active") : t("inactive")}
         </Badge>
       ),
     },
     {
       accessorKey: "memberCount",
-      header: "Members",
+      header: t("columns.members"),
       cell: ({ row }) => (
         <button
           type="button"
@@ -290,12 +304,13 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
   ];
 
   if (error) return <ErrorState message={error} onRetry={load} />;
-  if (!groups) return <p className="text-muted-foreground text-sm">Loading…</p>;
+  if (!groups)
+    return <p className="text-muted-foreground text-sm">{tc("loading")}</p>;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Groups</h2>
+        <h2 className="text-lg font-semibold">{t("title")}</h2>
         <Button
           onClick={() => {
             createForm.reset();
@@ -303,20 +318,24 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
             setCreateOpen(true);
           }}
         >
-          New group
+          {t("newGroup")}
         </Button>
       </div>
 
       {groups.length === 0 ? (
-        <EmptyState icon={UsersRound} title="No groups yet." />
+        <EmptyState icon={UsersRound} title={t("empty")} />
       ) : (
-        <DataTable columns={columns} data={groups} emptyMessage="No groups." />
+        <DataTable
+          columns={columns}
+          data={groups}
+          emptyMessage={t("emptyTable")}
+        />
       )}
 
       <Sheet open={createOpen} onOpenChange={setCreateOpen}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md">
           <SheetHeader>
-            <SheetTitle>New group</SheetTitle>
+            <SheetTitle>{t("newGroup")}</SheetTitle>
           </SheetHeader>
           <form
             onSubmit={createForm.handleSubmit(onCreateSubmit)}
@@ -324,7 +343,7 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
             noValidate
           >
             <div className="space-y-1.5">
-              <Label htmlFor="new-group-key">Key</Label>
+              <Label htmlFor="new-group-key">{t("fields.key")}</Label>
               <Input
                 id="new-group-key"
                 aria-invalid={!!createForm.formState.errors.key}
@@ -332,7 +351,7 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-group-name">Name</Label>
+              <Label htmlFor="new-group-name">{tc("name")}</Label>
               <Input
                 id="new-group-name"
                 aria-invalid={!!createForm.formState.errors.name}
@@ -340,7 +359,9 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-group-description">Description</Label>
+              <Label htmlFor="new-group-description">
+                {t("fields.description")}
+              </Label>
               <Textarea
                 id="new-group-description"
                 {...createForm.register("description")}
@@ -348,7 +369,7 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
             </div>
             <div className="flex items-center justify-between">
               <Label htmlFor="new-group-active" className="font-normal">
-                Active
+                {t("active")}
               </Label>
               <Switch
                 id="new-group-active"
@@ -361,7 +382,7 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
               className="w-full"
               disabled={createForm.formState.isSubmitting}
             >
-              Create group
+              {t("create.submit")}
             </Button>
           </form>
         </SheetContent>
@@ -384,13 +405,11 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
               >
                 {editGroup.source === "DIRECTORY" && (
                   <p className="text-muted-foreground text-sm">
-                    Bu grup dizinden içe aktarılıyor. Ad, açıklama ve üyeler
-                    yalnızca dizinde değiştirilebilir; buradan rol
-                    verebilirsiniz.
+                    {t("edit.directoryNote")}
                   </p>
                 )}
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-group-key">Key</Label>
+                  <Label htmlFor="edit-group-key">{t("fields.key")}</Label>
                   <Input
                     id="edit-group-key"
                     disabled={editGroup.source === "DIRECTORY"}
@@ -398,7 +417,7 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-group-name">Name</Label>
+                  <Label htmlFor="edit-group-name">{tc("name")}</Label>
                   <Input
                     id="edit-group-name"
                     disabled={editGroup.source === "DIRECTORY"}
@@ -406,7 +425,9 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-group-description">Description</Label>
+                  <Label htmlFor="edit-group-description">
+                    {t("fields.description")}
+                  </Label>
                   <Textarea
                     id="edit-group-description"
                     {...editForm.register("description")}
@@ -414,7 +435,7 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="edit-group-active" className="font-normal">
-                    Active
+                    {t("active")}
                   </Label>
                   <Switch
                     id="edit-group-active"
@@ -430,7 +451,7 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
                     editGroup.source === "DIRECTORY"
                   }
                 >
-                  Save changes
+                  {t("edit.saveChanges")}
                 </Button>
               </form>
             </>
@@ -446,26 +467,30 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
           {membersGroup && (
             <>
               <SheetHeader>
-                <SheetTitle>{membersGroup.name} — members</SheetTitle>
-                <SheetDescription>
-                  Add or remove members of this group.
-                </SheetDescription>
+                <SheetTitle>
+                  {t("members.title", { name: membersGroup.name })}
+                </SheetTitle>
+                <SheetDescription>{t("members.description")}</SheetDescription>
               </SheetHeader>
               <div className="space-y-4 px-4 pb-4">
                 {membersGroup.source === "DIRECTORY" ? (
                   <p className="text-muted-foreground text-sm">
-                    Üyelik dizinden geliyor ve burada değiştirilemez.
+                    {t("members.directoryNote")}
                   </p>
                 ) : (
                   <UserPicker
-                    placeholder="Search users to add…"
+                    placeholder={t("members.searchPlaceholder")}
                     onSelect={(u) => handleAddMember(u.id)}
                   />
                 )}
                 {members === null ? (
-                  <p className="text-muted-foreground text-sm">Loading…</p>
+                  <p className="text-muted-foreground text-sm">
+                    {tc("loading")}
+                  </p>
                 ) : members.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">No members.</p>
+                  <p className="text-muted-foreground text-sm">
+                    {t("members.none")}
+                  </p>
                 ) : (
                   <ul className="divide-y rounded-md border">
                     {members.map((m) => (
@@ -486,7 +511,7 @@ export function GroupsSection({ canEditRoles }: { canEditRoles: boolean }) {
                             size="sm"
                             onClick={() => handleRemoveMember(m.userId)}
                           >
-                            Remove
+                            {t("members.remove")}
                           </Button>
                         )}
                       </li>
@@ -532,6 +557,9 @@ function GroupRolesSheet({
   onClose: () => void;
   onSaved: (group: GroupDto) => void;
 }) {
+  const t = useTranslations("adminGroups");
+  const tc = useTranslations("common");
+  const roleLabels = useRoleLabels();
   const { toast } = useToast();
   const [roles, setRoles] = useState<RoleOption[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -554,11 +582,12 @@ function GroupRolesSheet({
         { roleKeys: [...selected] },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Roller kaydedildi." });
+      toast({ title: t("toast.rolesSaved") });
       onSaved(updated);
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Roller kaydedilemedi.",
+        title:
+          err instanceof ApiError ? err.message : t("toast.rolesSaveFailed"),
         variant: "destructive",
       });
     } finally {
@@ -572,15 +601,12 @@ function GroupRolesSheet({
         {group && (
           <>
             <SheetHeader>
-              <SheetTitle>{group.name} — roller</SheetTitle>
-              <SheetDescription>
-                Seçilen roller bu grubun tüm üyelerine verilir. Üye gruptan
-                çıkınca bu yetkileri kaybeder.
-              </SheetDescription>
+              <SheetTitle>{t("roles.title", { name: group.name })}</SheetTitle>
+              <SheetDescription>{t("roles.description")}</SheetDescription>
             </SheetHeader>
             <div className="space-y-3 px-4 pb-4">
               {roles === null ? (
-                <p className="text-muted-foreground text-sm">Yükleniyor…</p>
+                <p className="text-muted-foreground text-sm">{tc("loading")}</p>
               ) : (
                 <ul className="space-y-2">
                   {roles.map((r) => (
@@ -603,7 +629,7 @@ function GroupRolesSheet({
                         htmlFor={`group-role-${r.key}`}
                         className="font-normal"
                       >
-                        {r.name}
+                        {roleLabels.role(r.key, r.name)}
                       </Label>
                     </li>
                   ))}
@@ -611,11 +637,11 @@ function GroupRolesSheet({
               )}
               {canEdit ? (
                 <Button className="w-full" onClick={save} disabled={saving}>
-                  Kaydet
+                  {tc("save")}
                 </Button>
               ) : (
                 <p className="text-muted-foreground text-xs">
-                  Rol vermek için rol düzenleme yetkisi gerekir.
+                  {t("roles.needPermission")}
                 </p>
               )}
             </div>

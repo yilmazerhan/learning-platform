@@ -1,0 +1,81 @@
+{
+  "title": "Roller",
+  "newRole": "Yeni rol",
+  "empty": "Henüz rol yok.",
+  "emptyTable": "Rol yok.",
+  "columns": {
+    "role": "Rol",
+    "key": "Anahtar",
+    "type": "Tür",
+    "permissions": "Yetkiler"
+  },
+  "type": {
+    "system": "Sistem",
+    "custom": "Özel"
+  },
+  "validation": {
+    "required": "Zorunlu.",
+    "keyPattern": "Yalnızca büyük harf, rakam ve alt çizgi."
+  },
+  "create": {
+    "description": "Bu role yalnızca gerekenleri verin.",
+    "key": "Anahtar",
+    "descriptionLabel": "Açıklama",
+    "permissions": "Yetkiler",
+    "submit": "Rol oluştur"
+  },
+  "edit": {
+    "systemDescription": "Sistem rolü — yetkileri genişletilebilir.",
+    "customDescription": "Bu rolün yetkilerini düzenleyin.",
+    "save": "Yetkileri kaydet"
+  },
+  "toast": {
+    "created": "Rol oluşturuldu.",
+    "createFailed": "Rol oluşturulamadı.",
+    "permissionsUpdated": "Yetkiler güncellendi.",
+    "permissionsSaveFailed": "Yetkiler kaydedilemedi."
+  },
+  "roleNames": {
+    "PARTICIPANT": "Katılımcı",
+    "INSTRUCTOR": "Eğitmen",
+    "ADMIN": "Yönetici"
+  },
+  "permissionNames": {
+    "USER_VIEW": "Kullanıcıları görüntüle",
+    "USER_EDIT": "Kullanıcıları, rolleri ve oturumları oluştur ve düzenle",
+    "USER_DELETE": "Kullanıcıları devre dışı bırak",
+    "ROLE_VIEW": "Rolleri ve yetki matrisini görüntüle",
+    "ROLE_EDIT": "Rolleri ve yetki matrisini düzenle",
+    "GROUP_VIEW": "Grupları görüntüle",
+    "GROUP_EDIT": "Grupları ve rollerini düzenle",
+    "DEPARTMENT_VIEW": "Departmanları görüntüle",
+    "DEPARTMENT_EDIT": "Departmanları düzenle",
+    "COURSE_VIEW": "Kurs oluşturucuyu aç ve verdiğiniz kursları gör",
+    "COURSE_EDIT": "Kurs oluştur; sahibi veya ortak eğitmeni olduğunuz kursları düzenle",
+    "COURSE_DELETE": "Sahibi olduğunuz kursları sil veya arşivle",
+    "COURSE_MANAGE_ALL": "Yalnızca kendi kurslarınızı değil, tüm kursları düzenle, sil ve arşivle",
+    "COURSE_REVIEW": "Bir kurs sürümünü yayın için onayla veya değişiklik isteyerek geri gönder",
+    "ENROLLMENT_ASSIGN": "Kişilere (son tarihle) kurs ata ve bu atamaları iptal et",
+    "DIRECTORY_VIEW": "Dizin bağlantısını, eşitleme geçmişini ve giriş yöntemlerini görüntüle",
+    "DIRECTORY_EDIT": "Dizin bağlantısını düzenle, eşitleme çalıştır, giriş yöntemlerini değiştir",
+    "SETTINGS_VIEW": "Platform ayarlarını (ad, logo, SSL sertifikası, e-posta) görüntüle",
+    "SETTINGS_EDIT": "Platform ayarlarını (ad, logo, SSL sertifikası, e-posta) değiştir",
+    "JOB_VIEW": "Arka plan işlerini görüntüle",
+    "JOB_EDIT": "Arka plan işlerini yeniden dene ve iptal et",
+    "AUDIT_VIEW": "Denetim kaydını görüntüle",
+    "REPORT_VIEW": "Raporları görüntüle"
+  },
+  "categoryNames": {
+    "users": "Kullanıcılar",
+    "roles": "Roller",
+    "groups": "Gruplar",
+    "departments": "Departmanlar",
+    "courses": "Kurslar",
+    "assignments": "Atamalar",
+    "directory": "Dizin",
+    "settings": "Ayarlar",
+    "jobs": "Arka plan işleri",
+    "audit": "Denetim kaydı",
+    "reports": "Raporlar"
+  }
+}

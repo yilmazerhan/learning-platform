@@ -1,0 +1,101 @@
+{
+  "title": "Users",
+  "newUser": "New user",
+  "empty": "No users yet.",
+  "emptyTable": "No users.",
+  "columns": {
+    "department": "Department",
+    "roles": "Roles",
+    "source": "Source"
+  },
+  "source": {
+    "DIRECTORY": "Directory",
+    "LOCAL": "Local",
+    "directoryWithUsername": "Directory ({username})"
+  },
+  "status": {
+    "ACTIVE": "Active",
+    "DISABLED": "Disabled",
+    "LOCKED": "Locked",
+    "PENDING": "Pending"
+  },
+  "validation": {
+    "required": "Required.",
+    "invalidEmail": "Enter a valid email address."
+  },
+  "create": {
+    "description": "Created as a local account and pending — they receive a password-setup email.",
+    "submit": "Create user"
+  },
+  "fields": {
+    "firstName": "First name",
+    "lastName": "Last name",
+    "displayName": "Display name",
+    "jobTitle": "Job title",
+    "department": "Department",
+    "noDepartment": "No department",
+    "roles": "Roles",
+    "noRolesAvailable": "No roles available."
+  },
+  "toast": {
+    "created": "User created.",
+    "createFailed": "Couldn't create user.",
+    "updated": "User updated.",
+    "updateFailed": "Couldn't update user.",
+    "enabled": "User enabled.",
+    "disabled": "User disabled.",
+    "roleAssigned": "Role assigned.",
+    "roleAssignFailed": "Couldn't assign role.",
+    "roleRemoved": "Role removed.",
+    "roleRemoveFailed": "Couldn't remove role.",
+    "sessionsRevoked": "Sessions revoked.",
+    "passwordReset": "Password reset. Every session for this user was signed out.",
+    "passwordResetFailed": "Couldn't reset the password."
+  },
+  "detail": {
+    "directoryAccount": "Directory account",
+    "localAccount": "Local account",
+    "entraAccount": "Entra ID",
+    "lastLogin": "Last login {when}",
+    "directoryNote": "Profile details come from the directory and can only be changed there. Roles and account status are managed here.",
+    "profile": "Profile",
+    "saveChanges": "Save changes",
+    "roles": "Roles",
+    "noRoles": "No roles assigned.",
+    "removeRole": "Remove {role} role",
+    "addRolePlaceholder": "Add a role…",
+    "assign": "Assign",
+    "account": "Account",
+    "enableUser": "Enable user",
+    "disableUser": "Disable user",
+    "resetPassword": "Reset password",
+    "sessions": "Active sessions",
+    "revokeAll": "Revoke all",
+    "noSessions": "No active sessions.",
+    "unknownDevice": "Unknown device"
+  },
+  "enable": {
+    "enableTitle": "Enable this user?",
+    "disableTitle": "Disable this user?",
+    "enableDescription": "They will be able to sign in again.",
+    "disableDescription": "This immediately revokes every active session for this user, and they will not be able to sign in until re-enabled.",
+    "enableConfirm": "Enable",
+    "disableConfirm": "Disable"
+  },
+  "revoke": {
+    "title": "Revoke every session for this user?",
+    "description": "They will be signed out of every device immediately.",
+    "confirm": "Revoke all"
+  },
+  "reset": {
+    "title": "Reset password",
+    "description": "Sets a new password for {name} directly and signs them out of every session. They must change it at next login.",
+    "newPassword": "New password"
+  },
+  "effective": {
+    "heading": "Effective permissions",
+    "none": "This user has no permissions.",
+    "viaDirect": "{role} (direct)",
+    "viaGroup": "{role} ({group} group)"
+  }
+}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
 import { getServerSessionContext } from "@/server/http/request-context";
 import {
@@ -9,9 +10,10 @@ import {
 import { PageHeader } from "@/components/app/page-header";
 import { AdminShell } from "./admin-shell";
 
-export const metadata: Metadata = {
-  title: "Yönetim",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("adminShell");
+  return { title: t("title") };
+}
 
 /**
  * Same filter `(app)/layout.tsx` uses to decide whether "Administration"
@@ -49,10 +51,11 @@ export default async function AdminPage() {
   }
 
   const grants = serializeGrants(authz);
+  const t = await getTranslations("adminShell");
 
   return (
     <div>
-      <PageHeader title="Yönetim" breadcrumbs={[{ label: "Yönetim" }]} />
+      <PageHeader title={t("title")} breadcrumbs={[{ label: t("title") }]} />
       <AdminShell grants={grants} />
     </div>
   );

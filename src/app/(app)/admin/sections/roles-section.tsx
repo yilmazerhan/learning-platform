@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -30,6 +31,7 @@ import {
   patchJson,
   postJson,
 } from "@/lib/api-client";
+import { useRoleLabels } from "../role-labels";
 
 interface RoleDto {
   id: string;
@@ -46,18 +48,19 @@ interface PermissionEntry {
   description: string;
 }
 
-const createRoleFormSchema = z.object({
-  key: z
-    .string()
-    .min(1, "Required.")
-    .regex(
-      /^[A-Z][A-Z0-9_]*$/,
-      "Uppercase letters, digits and underscores only.",
-    ),
-  name: z.string().min(1, "Required."),
-  description: z.string().optional(),
-});
-type CreateRoleFormValues = z.infer<typeof createRoleFormSchema>;
+function makeCreateRoleFormSchema(required: string, keyPattern: string) {
+  return z.object({
+    key: z
+      .string()
+      .min(1, required)
+      .regex(/^[A-Z][A-Z0-9_]*$/, keyPattern),
+    name: z.string().min(1, required),
+    description: z.string().optional(),
+  });
+}
+type CreateRoleFormValues = z.infer<
+  ReturnType<typeof makeCreateRoleFormSchema>
+>;
 
 function groupByCategory(
   permissions: PermissionEntry[],
@@ -72,7 +75,18 @@ function groupByCategory(
 }
 
 export function RolesSection() {
+  const t = useTranslations("adminRoles");
+  const tc = useTranslations("common");
+  const labels = useRoleLabels();
   const { toast } = useToast();
+  const createRoleFormSchema = useMemo(
+    () =>
+      makeCreateRoleFormSchema(
+        t("validation.required"),
+        t("validation.keyPattern"),
+      ),
+    [t],
+  );
   const [roles, setRoles] = useState<RoleDto[] | null>(null);
   const [permissions, setPermissions] = useState<PermissionEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +108,7 @@ export function RolesSection() {
       const data = await getJson<RoleDto[]>("/api/v1/admin/roles");
       setRoles(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong.");
+      setError(err instanceof ApiError ? err.message : tc("genericError"));
     }
   }
 
@@ -123,14 +137,14 @@ export function RolesSection() {
         },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Role created." });
+      toast({ title: t("toast.created") });
       setCreateOpen(false);
       createForm.reset();
       setCreatePermissionKeys(new Set());
       await load();
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Couldn't create role.",
+        title: err instanceof ApiError ? err.message : t("toast.createFailed"),
         variant: "destructive",
       });
     }
@@ -150,7 +164,7 @@ export function RolesSection() {
         { permissionKeys: Array.from(editPermissionKeys) },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Permissions updated." });
+      toast({ title: t("toast.permissionsUpdated") });
       setRoles((prev) =>
         prev ? prev.map((r) => (r.id === updated.id ? updated : r)) : prev,
       );
@@ -158,7 +172,9 @@ export function RolesSection() {
     } catch (err) {
       toast({
         title:
-          err instanceof ApiError ? err.message : "Couldn't save permissions.",
+          err instanceof ApiError
+            ? err.message
+            : t("toast.permissionsSaveFailed"),
         variant: "destructive",
       });
     } finally {
@@ -169,41 +185,42 @@ export function RolesSection() {
   const columns: ColumnDef<RoleDto>[] = [
     {
       accessorKey: "name",
-      header: "Role",
+      header: t("columns.role"),
       cell: ({ row }) => (
         <button
           type="button"
           className="font-medium hover:underline"
           onClick={() => openEdit(row.original)}
         >
-          {row.original.name}
+          {labels.role(row.original.key, row.original.name)}
         </button>
       ),
     },
-    { accessorKey: "key", header: "Key" },
+    { accessorKey: "key", header: t("columns.key") },
     {
       accessorKey: "isSystem",
-      header: "Type",
+      header: t("columns.type"),
       cell: ({ row }) => (
         <Badge variant={row.original.isSystem ? "secondary" : "outline"}>
-          {row.original.isSystem ? "System" : "Custom"}
+          {row.original.isSystem ? t("type.system") : t("type.custom")}
         </Badge>
       ),
     },
     {
       accessorKey: "permissionKeys",
-      header: "Permissions",
+      header: t("columns.permissions"),
       cell: ({ row }) => row.original.permissionKeys.length,
     },
   ];
 
   if (error) return <ErrorState message={error} onRetry={load} />;
-  if (!roles) return <p className="text-muted-foreground text-sm">Loading…</p>;
+  if (!roles)
+    return <p className="text-muted-foreground text-sm">{tc("loading")}</p>;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Roles</h2>
+        <h2 className="text-lg font-semibold">{t("title")}</h2>
         <Button
           onClick={() => {
             createForm.reset();
@@ -211,23 +228,25 @@ export function RolesSection() {
             setCreateOpen(true);
           }}
         >
-          New role
+          {t("newRole")}
         </Button>
       </div>
 
       {roles.length === 0 ? (
-        <EmptyState icon={ShieldCheck} title="No roles yet." />
+        <EmptyState icon={ShieldCheck} title={t("empty")} />
       ) : (
-        <DataTable columns={columns} data={roles} emptyMessage="No roles." />
+        <DataTable
+          columns={columns}
+          data={roles}
+          emptyMessage={t("emptyTable")}
+        />
       )}
 
       <Sheet open={createOpen} onOpenChange={setCreateOpen}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           <SheetHeader>
-            <SheetTitle>New role</SheetTitle>
-            <SheetDescription>
-              Grant only what this role needs.
-            </SheetDescription>
+            <SheetTitle>{t("newRole")}</SheetTitle>
+            <SheetDescription>{t("create.description")}</SheetDescription>
           </SheetHeader>
           <form
             onSubmit={createForm.handleSubmit(onCreateSubmit)}
@@ -235,7 +254,7 @@ export function RolesSection() {
             noValidate
           >
             <div className="space-y-1.5">
-              <Label htmlFor="new-role-key">Key</Label>
+              <Label htmlFor="new-role-key">{t("create.key")}</Label>
               <Input
                 id="new-role-key"
                 placeholder="CONTENT_REVIEWER"
@@ -249,7 +268,7 @@ export function RolesSection() {
               )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-role-name">Name</Label>
+              <Label htmlFor="new-role-name">{tc("name")}</Label>
               <Input
                 id="new-role-name"
                 aria-invalid={!!createForm.formState.errors.name}
@@ -257,20 +276,24 @@ export function RolesSection() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-role-description">Description</Label>
+              <Label htmlFor="new-role-description">
+                {t("create.descriptionLabel")}
+              </Label>
               <Textarea
                 id="new-role-description"
                 {...createForm.register("description")}
               />
             </div>
             <div className="space-y-3">
-              <Label>Permissions</Label>
+              <Label>{t("create.permissions")}</Label>
               {Array.from(grouped.entries()).map(([category, entries]) => (
                 <div
                   key={category}
                   className="space-y-1.5 rounded-md border p-3"
                 >
-                  <p className="text-xs font-semibold uppercase">{category}</p>
+                  <p className="text-xs font-semibold uppercase">
+                    {labels.category(category)}
+                  </p>
                   {entries.map((p) => (
                     <div key={p.key} className="flex items-center gap-2">
                       <Checkbox
@@ -289,7 +312,7 @@ export function RolesSection() {
                         htmlFor={`create-perm-${p.key}`}
                         className="font-normal"
                       >
-                        {p.description}
+                        {labels.permission(p.key, p.description)}
                       </Label>
                     </div>
                   ))}
@@ -301,7 +324,7 @@ export function RolesSection() {
               className="w-full"
               disabled={createForm.formState.isSubmitting}
             >
-              Create role
+              {t("create.submit")}
             </Button>
           </form>
         </SheetContent>
@@ -315,11 +338,13 @@ export function RolesSection() {
           {editRole && (
             <>
               <SheetHeader>
-                <SheetTitle>{editRole.name}</SheetTitle>
+                <SheetTitle>
+                  {labels.role(editRole.key, editRole.name)}
+                </SheetTitle>
                 <SheetDescription>
                   {editRole.isSystem
-                    ? "A system role — its permission grants can be extended."
-                    : "Edit this role's permission grants."}
+                    ? t("edit.systemDescription")
+                    : t("edit.customDescription")}
                 </SheetDescription>
               </SheetHeader>
               <div className="space-y-4 px-4 pb-4">
@@ -330,7 +355,7 @@ export function RolesSection() {
                       className="space-y-1.5 rounded-md border p-3"
                     >
                       <p className="text-xs font-semibold uppercase">
-                        {category}
+                        {labels.category(category)}
                       </p>
                       {entries.map((p) => (
                         <div key={p.key} className="flex items-center gap-2">
@@ -350,7 +375,7 @@ export function RolesSection() {
                             htmlFor={`edit-perm-${p.key}`}
                             className="font-normal"
                           >
-                            {p.description}
+                            {labels.permission(p.key, p.description)}
                           </Label>
                         </div>
                       ))}
@@ -363,7 +388,7 @@ export function RolesSection() {
                   disabled={isSavingPermissions}
                   onClick={handleSavePermissions}
                 >
-                  Save permissions
+                  {t("edit.save")}
                 </Button>
               </div>
             </>

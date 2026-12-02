@@ -1,0 +1,29 @@
+{
+  "title": "Departments",
+  "newDepartment": "New department",
+  "empty": "No departments yet.",
+  "emptyTable": "No departments.",
+  "columns": {
+    "department": "Department",
+    "key": "Key",
+    "manager": "Manager"
+  },
+  "active": "Active",
+  "inactive": "Inactive",
+  "clear": "Clear",
+  "validation": {
+    "required": "Required."
+  },
+  "create": {
+    "submit": "Create department"
+  },
+  "edit": {
+    "saveChanges": "Save changes"
+  },
+  "toast": {
+    "created": "Department created.",
+    "createFailed": "Couldn't create department.",
+    "updated": "Department updated.",
+    "updateFailed": "Couldn't update department."
+  }
+}

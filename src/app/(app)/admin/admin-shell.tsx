@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UsersSection } from "./sections/users-section";
 import { RolesSection } from "./sections/roles-section";
@@ -46,64 +47,65 @@ interface SectionDef {
 }
 
 export function AdminShell({ grants }: { grants: AdminGrants }) {
+  const t = useTranslations("adminShell");
   const sections: SectionDef[] = [
     {
       value: "users",
-      label: "Kullanıcılar",
+      label: t("tabs.users"),
       visible: grants.USER_VIEW,
       render: () => <UsersSection canManage={grants.USER_EDIT} />,
     },
     {
       value: "roles",
-      label: "Roller ve yetkiler",
+      label: t("tabs.roles"),
       visible: grants.ROLE_VIEW,
       render: () => <RolesSection />,
     },
     {
       value: "groups",
-      label: "Gruplar",
+      label: t("tabs.groups"),
       visible: grants.GROUP_VIEW,
       render: () => <GroupsSection canEditRoles={grants.ROLE_EDIT} />,
     },
     {
       value: "departments",
-      label: "Departmanlar",
+      label: t("tabs.departments"),
       visible: grants.DEPARTMENT_VIEW,
       render: () => <DepartmentsSection />,
     },
     {
       value: "directory",
-      label: "Dizin ve giriş",
+      label: t("tabs.directory"),
       visible: grants.DIRECTORY_VIEW,
       render: () => <DirectorySection canEdit={grants.DIRECTORY_EDIT} />,
     },
     {
       value: "settings",
-      label: "Ayarlar",
+      label: t("tabs.settings"),
       visible: grants.SETTINGS_VIEW,
       render: () => <SettingsSection canEdit={grants.SETTINGS_EDIT} />,
     },
     {
       value: "email-templates",
-      label: "E-posta şablonları",
+      label: t("tabs.emailTemplates"),
       visible: grants.SETTINGS_EDIT,
       render: () => <EmailTemplatesSection />,
     },
     {
       value: "notifications",
-      label: "Bildirimler",
+      label: t("tabs.notifications"),
       visible: grants.SETTINGS_VIEW,
       render: () => <NotificationsSection />,
     },
     {
       value: "jobs",
-      label: "Arka plan işleri",
+      label: t("tabs.jobs"),
       visible: grants.JOB_VIEW,
       render: () => <JobsSection />,
     },
     {
       value: "audit-logs",
-      label: "Denetim kaydı",
+      label: t("tabs.auditLogs"),
       visible: grants.AUDIT_VIEW,
       render: () => <AuditLogsSection />,
     },
@@ -113,11 +115,7 @@ export function AdminShell({ grants }: { grants: AdminGrants }) {
   const [active, setActive] = useState(visibleSections[0]?.value ?? "");
 
   if (visibleSections.length === 0) {
-    return (
-      <p className="text-muted-foreground text-sm">
-        Herhangi bir yönetim bölümü için yetkiniz yok.
-      </p>
-    );
+    return <p className="text-muted-foreground text-sm">{t("noAccess")}</p>;
   }
 
   return (

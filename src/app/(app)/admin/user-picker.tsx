@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ApiError, getJson } from "@/lib/api-client";
@@ -19,7 +20,7 @@ export interface UserOption {
  */
 export function UserPicker({
   onSelect,
-  placeholder = "Search by name or email…",
+  placeholder,
   searchUrl = (q) => `/api/v1/users?q=${encodeURIComponent(q)}&pageSize=8`,
 }: {
   onSelect: (user: UserOption) => void;
@@ -27,6 +28,7 @@ export function UserPicker({
   /** Where to search. Defaults to the admin user list; the course builder passes the people search its callers may use. */
   searchUrl?: (query: string) => string;
 }) {
+  const t = useTranslations("adminShell");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<UserOption[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function UserPicker({
       setResults(data);
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.message : "Couldn't search users.",
+        err instanceof ApiError ? err.message : t("userPicker.searchFailed"),
       );
     } finally {
       setSearching(false);
@@ -63,8 +65,8 @@ export function UserPicker({
               search();
             }
           }}
-          placeholder={placeholder}
-          aria-label="Search users"
+          placeholder={placeholder ?? t("userPicker.placeholder")}
+          aria-label={t("userPicker.ariaLabel")}
         />
         <Button
           type="button"
@@ -72,13 +74,15 @@ export function UserPicker({
           onClick={search}
           disabled={searching}
         >
-          Search
+          {t("userPicker.search")}
         </Button>
       </div>
       {error && <p className="text-destructive text-sm">{error}</p>}
       {results &&
         (results.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No matching users.</p>
+          <p className="text-muted-foreground text-sm">
+            {t("userPicker.noResults")}
+          </p>
         ) : (
           <ul className="divide-y rounded-md border">
             {results.map((u) => (

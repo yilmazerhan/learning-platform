@@ -1,0 +1,58 @@
+{
+  "title": "Groups",
+  "newGroup": "New group",
+  "empty": "No groups yet.",
+  "emptyTable": "No groups.",
+  "columns": {
+    "group": "Group",
+    "source": "Source",
+    "roles": "Roles",
+    "members": "Members"
+  },
+  "source": {
+    "DIRECTORY": "Directory",
+    "LOCAL": "Local"
+  },
+  "giveRole": "Assign roles",
+  "active": "Active",
+  "inactive": "Inactive",
+  "validation": {
+    "required": "Required."
+  },
+  "fields": {
+    "key": "Key",
+    "description": "Description"
+  },
+  "create": {
+    "submit": "Create group"
+  },
+  "edit": {
+    "directoryNote": "This group is imported from the directory. Its name, description and members can only be changed in the directory; you can assign roles here.",
+    "saveChanges": "Save changes"
+  },
+  "members": {
+    "title": "{name} — members",
+    "description": "Add or remove members of this group.",
+    "directoryNote": "Membership comes from the directory and can't be changed here.",
+    "searchPlaceholder": "Search users to add…",
+    "none": "No members.",
+    "remove": "Remove"
+  },
+  "roles": {
+    "title": "{name} — roles",
+    "description": "Selected roles are granted to every member of this group. A member loses these permissions when removed from the group.",
+    "needPermission": "Assigning roles requires the permission to edit roles."
+  },
+  "toast": {
+    "created": "Group created.",
+    "createFailed": "Couldn't create group.",
+    "updated": "Group updated.",
+    "updateFailed": "Couldn't update group.",
+    "memberAdded": "Member added.",
+    "memberAddFailed": "Couldn't add member.",
+    "memberRemoved": "Member removed.",
+    "memberRemoveFailed": "Couldn't remove member.",
+    "rolesSaved": "Roles saved.",
+    "rolesSaveFailed": "Couldn't save roles."
+  }
+}
