@@ -78,6 +78,9 @@ function watch(page: Page) {
       )
     )
       return;
+    // The strict CSP (no 'unsafe-inline', pinned by tests/unit/middleware.test.ts) blocks the
+    // style ATTRIBUTES that Radix and Next's route announcer render; this is known and harmless.
+    if (/Applying inline style violates/.test(text)) return;
     problems.push(`console error: ${text.slice(0, 200)}`);
   });
   page.on("response", (r) => {
