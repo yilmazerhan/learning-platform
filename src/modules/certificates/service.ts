@@ -13,6 +13,7 @@ import { assert, type AuthorizedUser } from "@/modules/authorization";
 import { getFileStorage } from "@/modules/files";
 import { getPlatformName, readLogo } from "@/modules/branding";
 import { writeNotification } from "@/modules/notifications";
+import { readBackground } from "./background";
 import { renderCertificate } from "./render";
 
 // No 0/O/1/I/L: numbers get read aloud and typed in.
@@ -103,6 +104,26 @@ export async function updateTemplate(
   return getTemplate();
 }
 
+/** A sample certificate drawn with the saved wording and background, for the administrator to check the layout. Nothing is stored. */
+export async function renderTemplatePreview(): Promise<Buffer> {
+  const template = await getTemplate();
+  const logo = await readLogo();
+  return renderCertificate({
+    heading: template.heading,
+    body: template.body,
+    recipientName: "Ayşe Yılmaz",
+    courseTitle: "Örnek Eğitim",
+    issuedAt: new Date(),
+    number: "ORNEK-0000-0000",
+    verifyUrl: `${config.APP_URL}/verify/ORNEK-0000-0000`,
+    platformName: await getPlatformName(),
+    signerName: template.signerName,
+    signerTitle: template.signerTitle,
+    logoPng: logo ? await streamToBuffer(logo.stream) : null,
+    backgroundPdf: await readBackground(),
+  });
+}
+
 // -------------------------------------------------------------- issuing
 
 /** Creates and renders the certificate of a completed enrollment. Safe to run again after a failure. */
@@ -166,6 +187,7 @@ export async function issueCertificate(
     const template = await getTemplate();
     const logo = await readLogo();
     const logoPng = logo ? await streamToBuffer(logo.stream) : null;
+    const backgroundPdf = await readBackground();
     const pdf = await renderCertificate({
       heading: template.heading,
       body: template.body,
@@ -178,6 +200,7 @@ export async function issueCertificate(
       signerName: template.signerName,
       signerTitle: template.signerTitle,
       logoPng,
+      backgroundPdf,
     });
     const key = `certificates/${cert.id}.pdf`;
     await getFileStorage().save({ key, data: Readable.from(pdf) });

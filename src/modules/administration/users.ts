@@ -208,6 +208,7 @@ export async function createUser(
 }
 
 export interface UpdateUserInput {
+  email?: string;
   displayName?: string;
   jobTitle?: string | null;
   departmentId?: string | null;
@@ -227,13 +228,42 @@ export async function updateUser(
     );
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id }, data: input });
-    await writeAudit(
-      { actorId, action: "USER_UPDATED", entityType: "User", entityId: id },
-      tx,
+  const emailChanged =
+    input.email !== undefined && input.email !== existing.email.toLowerCase();
+  if (emailChanged && existing.authProvider !== "LOCAL") {
+    // SAML sign-in rewrites the email from the identity provider's claim, so a
+    // change made here would silently revert at the next login.
+    throw new ConflictError(
+      "Bu kullanıcı Entra ID ile giriş yapıyor; e-posta adresi kimlik sağlayıcıdan gelir.",
     );
-  });
+  }
+  const { email, ...rest } = input;
+  const data = emailChanged ? { ...rest, email } : rest;
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id }, data });
+      await writeAudit(
+        {
+          actorId,
+          action: "USER_UPDATED",
+          entityType: "User",
+          entityId: id,
+          metadata: emailChanged
+            ? { emailChangedFrom: existing.email, emailChangedTo: email }
+            : undefined,
+        },
+        tx,
+      );
+    });
+  } catch (err) {
+    if ((err as { code?: string }).code === "P2002") {
+      throw new ConflictError(
+        "Bu e-posta adresi başka bir kullanıcıda kayıtlı.",
+      );
+    }
+    throw err;
+  }
   return getUserDetail(id);
 }
 

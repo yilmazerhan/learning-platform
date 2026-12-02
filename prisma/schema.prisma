@@ -542,6 +542,8 @@ model SmtpSettings {
 
 enum BrandAssetKind {
   LOGO
+  /// One-page PDF drawn behind every certificate (borders, artwork).
+  CERTIFICATE_TEMPLATE
 }
 
 model BrandAsset {

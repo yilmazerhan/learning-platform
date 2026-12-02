@@ -12,6 +12,7 @@ export const createUserSchema = z.object({
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 
 export const updateUserSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(254).optional(),
   displayName: z.string().min(1).max(200).optional(),
   jobTitle: z.string().max(200).nullable().optional(),
   departmentId: z.string().uuid().nullable().optional(),

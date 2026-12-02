@@ -17,6 +17,8 @@ export interface CertificateContent {
   signerName: string;
   signerTitle: string;
   logoPng: Buffer | null;
+  /** Sanitised one-page PDF drawn behind the text; replaces the built-in border. */
+  backgroundPdf?: Buffer | null;
 }
 
 const FONT_DIR = path.join(process.cwd(), "assets", "fonts");
@@ -67,27 +69,44 @@ export async function renderCertificate(
     { subset: true },
   );
 
-  const W = 842;
-  const H = 595; // A4 landscape
+  let W = 842;
+  let H = 595; // A4 landscape
+  const background = c.backgroundPdf
+    ? await PDFDocument.load(c.backgroundPdf)
+    : null;
+  if (background) {
+    const size = background.getPage(0).getSize();
+    W = size.width;
+    H = size.height;
+  }
   const page = doc.addPage([W, H]);
   const ink = rgb(0.12, 0.16, 0.24);
   const muted = rgb(0.4, 0.43, 0.5);
-  page.drawRectangle({
-    x: 24,
-    y: 24,
-    width: W - 48,
-    height: H - 48,
-    borderColor: ink,
-    borderWidth: 2,
-  });
-  page.drawRectangle({
-    x: 32,
-    y: 32,
-    width: W - 64,
-    height: H - 64,
-    borderColor: muted,
-    borderWidth: 0.5,
-  });
+  if (background) {
+    page.drawPage(await doc.embedPage(background.getPage(0)), {
+      x: 0,
+      y: 0,
+      width: W,
+      height: H,
+    });
+  } else {
+    page.drawRectangle({
+      x: 24,
+      y: 24,
+      width: W - 48,
+      height: H - 48,
+      borderColor: ink,
+      borderWidth: 2,
+    });
+    page.drawRectangle({
+      x: 32,
+      y: 32,
+      width: W - 64,
+      height: H - 64,
+      borderColor: muted,
+      borderWidth: 0.5,
+    });
+  }
 
   const center = (
     text: string,

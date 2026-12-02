@@ -680,8 +680,130 @@ function CertificateTab({ canEdit }: { canEdit: boolean }) {
         {field("signerName", "İmzalayan")}
         {field("signerTitle", "İmzalayanın unvanı")}
         {canEdit && <Button onClick={() => void save()}>Kaydet</Button>}
+        <BackgroundPicker canEdit={canEdit} />
       </CardContent>
     </Card>
+  );
+}
+
+interface BackgroundInfo {
+  present: boolean;
+  width: number | null;
+  height: number | null;
+}
+
+/** Uploads the PDF page drawn behind every certificate (borders, artwork). */
+function BackgroundPicker({ canEdit }: { canEdit: boolean }) {
+  const { toast } = useToast();
+  const [info, setInfo] = useState<BackgroundInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    getJson<BackgroundInfo>("/api/v1/admin/certificate-template/background")
+      .then(setInfo)
+      .catch(() => undefined);
+  }, []);
+
+  async function upload(file: File) {
+    setBusy(true);
+    try {
+      setInfo(
+        await sendFile<BackgroundInfo>(
+          "/api/v1/admin/certificate-template/background",
+          "PUT",
+          file,
+          { csrfCookieName: CSRF_COOKIE_NAME },
+        ),
+      );
+      toast({ title: "Sertifika arka planı güncellendi." });
+    } catch (err) {
+      toast({
+        title: errorMessage(err, "PDF yüklenemedi."),
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    try {
+      await deleteJson("/api/v1/admin/certificate-template/background", {
+        csrfCookieName: CSRF_COOKIE_NAME,
+      });
+      setInfo({ present: false, width: null, height: null });
+      toast({ title: "Arka plan kaldırıldı." });
+    } catch (err) {
+      toast({
+        title: errorMessage(err, "Kaldırılamadı."),
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!info) return null;
+  return (
+    <div className="space-y-2 border-t pt-4">
+      <h3 className="text-sm font-semibold">Arka plan (PDF)</h3>
+      <p className="text-muted-foreground text-xs">
+        Kenarlık ve tasarımı PDF olarak yükleyin; ad, eğitim, tarih, numara,
+        imza ve QR kodu üzerine yazılır. A4 yatay (297 × 210 mm), en fazla 5 MB.
+        Yalnızca ilk sayfa kullanılır. Yerleşim: üstte logo ve başlık, ortada ad
+        ve metin, sol altta tarih ve numara, alt ortada imza, sağ altta QR kod;
+        bu alanları şablonda boş bırakın. Yeni şablon yalnızca bundan sonra
+        verilen sertifikalara uygulanır.
+      </p>
+      <p className="text-sm">
+        {info.present
+          ? `Yüklü şablon: ${info.width} × ${info.height} pt`
+          : "Şablon yüklenmedi; yerleşik kenarlık kullanılır."}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {canEdit && (
+          <>
+            <input
+              ref={inputRef}
+              type="file"
+              accept="application/pdf"
+              className="sr-only"
+              id="cert-background-file"
+              aria-label="Sertifika şablonu PDF dosyası seç"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void upload(file);
+              }}
+            />
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => inputRef.current?.click()}
+            >
+              {info.present ? "Şablonu değiştir" : "Şablon PDF'i yükle"}
+            </Button>
+            {info.present && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                Şablonu kaldır
+              </Button>
+            )}
+          </>
+        )}
+        <Button variant="outline" asChild>
+          <a href="/api/v1/admin/certificate-template/preview" download>
+            Örnek sertifikayı indir
+          </a>
+        </Button>
+      </div>
+    </div>
   );
 }
 

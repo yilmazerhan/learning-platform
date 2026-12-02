@@ -6,6 +6,7 @@ export {
   listMyCertificates,
   newCertificateNumber,
   openCertificate,
+  renderTemplatePreview,
   revokeCertificate,
   updateTemplate,
   verifyCertificate,
@@ -19,3 +20,10 @@ export {
   type RevokeInput,
   type TemplateInput,
 } from "./validation";
+export {
+  MAX_BACKGROUND_BYTES,
+  getBackgroundInfo,
+  removeBackground,
+  setBackground,
+  type BackgroundInfoDto,
+} from "./background";

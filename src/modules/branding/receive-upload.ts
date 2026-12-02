@@ -12,6 +12,10 @@ export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 export async function receiveLogoUpload(
   body: ReadableStream<Uint8Array> | null,
   contentType: string,
+  limit: { maxBytes: number; tooLargeMessage: string } = {
+    maxBytes: MAX_LOGO_BYTES,
+    tooLargeMessage: "Logo dosyası en fazla 2 MB olabilir.",
+  },
 ): Promise<Buffer> {
   if (!body) {
     throw new FileRejectedError("Dosya yüklenmedi.", "UPLOAD_FAILED");
@@ -28,7 +32,7 @@ export async function receiveLogoUpload(
 
     const bb = Busboy({
       headers: { "content-type": contentType },
-      limits: { files: 1, fileSize: MAX_LOGO_BYTES },
+      limits: { files: 1, fileSize: limit.maxBytes },
     });
     bb.on("file", (_field, stream) => {
       const collected: Buffer[] = [];
@@ -61,10 +65,7 @@ export async function receiveLogoUpload(
       done(() => {
         if (truncated) {
           reject(
-            new FileRejectedError(
-              "Logo dosyası en fazla 2 MB olabilir.",
-              "FILE_TOO_LARGE",
-            ),
+            new FileRejectedError(limit.tooLargeMessage, "FILE_TOO_LARGE"),
           );
         } else if (!chunks) {
           reject(new FileRejectedError("Dosya bulunamadı.", "UPLOAD_FAILED"));

@@ -3,15 +3,21 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { PDFDocument } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
 import { config } from "@/server/config";
-import { ConflictError, NotFoundError } from "@/server/http/handler";
+import {
+  ConflictError,
+  FileRejectedError,
+  NotFoundError,
+} from "@/server/http/handler";
 import { ForbiddenError } from "@/modules/authorization";
 import { enroll } from "@/modules/enrollment";
 import { startAttempt, submitAttempt } from "@/modules/assessments";
 import { getLearning } from "@/modules/progress";
 import {
+  getBackgroundInfo,
   getTemplate,
   issueCertificate,
   listCertificates,
@@ -19,10 +25,14 @@ import {
   newCertificateNumber,
   openCertificate,
   revokeCertificate,
+  removeBackground,
+  renderTemplatePreview,
   revokeSchema,
+  setBackground,
   updateTemplate,
   verifyCertificate,
 } from "@/modules/certificates";
+import { readBackground } from "@/modules/certificates/background";
 import { bootstrapSystemData } from "../../prisma/lib/bootstrap-system-data";
 import { cleanup, person, publishedCourse } from "../support/courses";
 import { watchLessons } from "../support/watching";
@@ -43,6 +53,9 @@ afterAll(async () => {
     where: { user: { email: { endsWith: "@editortest.local" } } },
   });
   await prisma.certificateTemplate.deleteMany();
+  await prisma.brandAsset.deleteMany({
+    where: { kind: "CERTIFICATE_TEMPLATE" },
+  });
   await cleanup();
   await rm(storage, { recursive: true, force: true });
   await prisma.$disconnect();
@@ -215,6 +228,62 @@ describe("issuing", () => {
       signerName: "",
       signerTitle: "",
     });
+  });
+});
+
+describe("the background PDF", () => {
+  async function pdfOf(width: number, height: number, pages = 1) {
+    const doc = await PDFDocument.create();
+    for (let i = 0; i < pages; i++) {
+      const page = doc.addPage([width, height]);
+      page.drawRectangle({
+        x: 20,
+        y: 20,
+        width: width - 40,
+        height: height - 40,
+        borderWidth: 6,
+      });
+    }
+    return Buffer.from(await doc.save());
+  }
+
+  it("rejects anything that is not a landscape PDF", async () => {
+    await expect(
+      setBackground(Buffer.from("not a pdf"), admin.authz.id),
+    ).rejects.toBeInstanceOf(FileRejectedError);
+    await expect(
+      setBackground(await pdfOf(595, 842), admin.authz.id),
+    ).rejects.toBeInstanceOf(FileRejectedError);
+    expect((await getBackgroundInfo()).present).toBe(false);
+  });
+
+  it("keeps only the first page, and certificates are drawn on it at its size", async () => {
+    const info = await setBackground(await pdfOf(1000, 700, 3), admin.authz.id);
+    expect(info).toMatchObject({ present: true, width: 1000, height: 700 });
+    const stored = await PDFDocument.load((await readBackground()) as Buffer);
+    expect(stored.getPageCount()).toBe(1);
+
+    const { enrollment, learner } = await completed();
+    await issueCertificate(enrollment.id);
+    const [cert] = await listMyCertificates(learner.authz);
+    const file = await openCertificate(learner.authz, cert.id);
+    const chunks: Buffer[] = [];
+    for await (const c of file.stream) chunks.push(Buffer.from(c));
+    const out = await PDFDocument.load(Buffer.concat(chunks));
+    expect(out.getPageCount()).toBe(1);
+    expect(out.getPage(0).getSize()).toEqual({ width: 1000, height: 700 });
+  });
+
+  it("replaces and removes cleanly, and the preview still renders", async () => {
+    await setBackground(await pdfOf(842, 595), admin.authz.id);
+    expect(await getBackgroundInfo()).toMatchObject({ width: 842 });
+    expect((await renderTemplatePreview()).subarray(0, 5).toString()).toBe(
+      "%PDF-",
+    );
+    await removeBackground(admin.authz.id);
+    expect((await getBackgroundInfo()).present).toBe(false);
+    expect(await readBackground()).toBeNull();
+    expect((await renderTemplatePreview()).length).toBeGreaterThan(1000);
   });
 });
 

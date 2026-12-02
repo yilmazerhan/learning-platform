@@ -106,6 +106,7 @@ const createUserFormSchema = z.object({
 type CreateUserFormValues = z.infer<typeof createUserFormSchema>;
 
 const editUserFormSchema = z.object({
+  email: z.string().email("Enter a valid email address."),
   displayName: z.string().min(1, "Required."),
   jobTitle: z.string().optional(),
   departmentId: z.string().optional(),
@@ -215,6 +216,7 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
   useEffect(() => {
     if (detailUser) {
       editForm.reset({
+        email: detailUser.email,
         displayName: detailUser.displayName,
         jobTitle: detailUser.jobTitle ?? "",
         departmentId: detailUser.departmentId ?? "",
@@ -229,6 +231,9 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
       const updated = await patchJson<UserRow>(
         `/api/v1/users/${detailUser.id}`,
         {
+          ...(detailUser.authProvider === "LOCAL" && {
+            email: values.email,
+          }),
           displayName: values.displayName,
           jobTitle: values.jobTitle || null,
           departmentId: values.departmentId || null,
@@ -611,6 +616,22 @@ export function UsersSection({ canManage }: { canManage: boolean }) {
                     noValidate
                   >
                     <h3 className="text-sm font-semibold">Profile</h3>
+                    {detailUser.authProvider === "LOCAL" && (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="edit-user-email">Email</Label>
+                        <Input
+                          id="edit-user-email"
+                          type="email"
+                          aria-invalid={!!editForm.formState.errors.email}
+                          {...editForm.register("email")}
+                        />
+                        {editForm.formState.errors.email && (
+                          <p className="text-destructive text-sm" role="alert">
+                            {editForm.formState.errors.email.message}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     <div className="space-y-1.5">
                       <Label htmlFor="edit-user-display">Display name</Label>
                       <Input

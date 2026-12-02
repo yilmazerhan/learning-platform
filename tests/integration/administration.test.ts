@@ -3,12 +3,14 @@ import { afterAll, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
 import { config } from "@/server/config";
 import {
+  ConflictError,
   ProviderMismatchError,
   PasswordPolicyError,
 } from "@/server/http/handler";
 import {
   createUser,
   updateUser,
+  getUserDetail,
   setUserEnabled,
   assignRole,
   removeRole,
@@ -256,6 +258,52 @@ describe("Users", () => {
       actor.id,
     );
     expect(updated.jobTitle).toBe("Senior Tester");
+  });
+
+  it("updateUser changes a local user's email, normalised, and audits both addresses", async () => {
+    const actor = await createActor("Admin Actor Email");
+    const target = await createActor("Email Target");
+    const next = `Renamed-${randomUUID()}@editortest.local`;
+    const updated = await updateUser(
+      target.id,
+      { email: next.toLowerCase() },
+      actor.id,
+    );
+    expect(updated.email).toBe(next.toLowerCase());
+    const log = await prisma.auditLog.findFirst({
+      where: { action: "USER_UPDATED", entityId: target.id },
+      orderBy: { seq: "desc" },
+    });
+    expect(log?.metadata).toMatchObject({
+      emailChangedFrom: target.email,
+      emailChangedTo: next.toLowerCase(),
+    });
+  });
+
+  it("updateUser refuses an email that another user already has, whatever its case", async () => {
+    const actor = await createActor("Admin Actor Email Dup");
+    const a = await createActor("Email Dup A");
+    const b = await createActor("Email Dup B");
+    await expect(
+      updateUser(a.id, { email: b.email.toUpperCase() }, actor.id),
+    ).rejects.toBeInstanceOf(ConflictError);
+    expect((await getUserDetail(a.id)).email).toBe(a.email);
+  });
+
+  it("updateUser leaves the email of an Entra ID user alone: sign-in would overwrite it", async () => {
+    const actor = await createActor("Admin Actor Email Saml");
+    const target = await createActor("Email Saml Target");
+    await prisma.user.update({
+      where: { id: target.id },
+      data: { authProvider: "SAML", externalIdentityId: randomUUID() },
+    });
+    await expect(
+      updateUser(
+        target.id,
+        { email: `x-${randomUUID()}@editortest.local` },
+        actor.id,
+      ),
+    ).rejects.toBeInstanceOf(ConflictError);
   });
 });
 
