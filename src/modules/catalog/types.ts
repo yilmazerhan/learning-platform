@@ -17,11 +17,20 @@ export interface LessonDto {
   kind: "VIDEO";
 }
 
+export interface SectionQuizSummaryDto {
+  id: string;
+  questionCount: number;
+  /** The override; null = the course's pass mark. */
+  passRate: number | null;
+  maxAttempts: number | null;
+}
+
 export interface SectionDto {
   id: string;
   position: number;
   title: string;
   lessons: LessonDto[];
+  quiz: SectionQuizSummaryDto | null;
 }
 
 export interface VisibilityRuleDto {

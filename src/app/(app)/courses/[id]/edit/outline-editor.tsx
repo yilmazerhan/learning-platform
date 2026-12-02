@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/select";
 import type { SectionDto, LessonDto } from "@/modules/catalog";
 import { LessonVideo } from "./lesson-video";
+import { QuizEditor } from "./quiz-editor";
 
 export interface OutlineHandlers {
   addSection: (title: string) => Promise<void>;
@@ -238,6 +239,8 @@ function SectionCard({
   disabled,
   handlers,
   layout,
+  courseId,
+  canTuneAttempts,
 }: {
   section: SectionDto;
   index: number;
@@ -245,6 +248,8 @@ function SectionCard({
   disabled: boolean;
   handlers: OutlineHandlers;
   layout: Layout;
+  courseId: string;
+  canTuneAttempts: boolean;
 }) {
   const sortable = useSortable({
     id: section.id,
@@ -359,6 +364,18 @@ function SectionCard({
         </p>
       )}
 
+      <div>
+        <QuizEditor
+          courseId={courseId}
+          sectionId={section.id}
+          sectionTitle={section.title}
+          quiz={section.quiz}
+          disabled={disabled}
+          canTuneAttempts={canTuneAttempts}
+          onSaved={handlers.refresh}
+        />
+      </div>
+
       {!disabled && (
         <form
           className="flex gap-2"
@@ -396,10 +413,14 @@ export function OutlineEditor({
   sections,
   disabled,
   handlers,
+  courseId,
+  canTuneAttempts,
 }: {
   sections: SectionDto[];
   disabled: boolean;
   handlers: OutlineHandlers;
+  courseId: string;
+  canTuneAttempts: boolean;
 }) {
   const [newSection, setNewSection] = useState("");
   const sensors = useSensors(
@@ -466,6 +487,8 @@ export function OutlineEditor({
                 disabled={disabled}
                 handlers={handlers}
                 layout={layout}
+                courseId={courseId}
+                canTuneAttempts={canTuneAttempts}
               />
             ))}
           </div>

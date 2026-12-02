@@ -78,7 +78,7 @@ Veri değiştiren her uç nokta: **kimlik doğrula → yetkilendir → Zod ile d
 
 **ADR-010 İzleme hesabı.** İstemci `[start,end]` aralıkları gönderir; sunucu birleştirir. Tamamlama: kapsanan süre ≥ süre − 2 sn. Bir sinyal, gerçek geçen süre × azami hız (varsayılan 2×) + tolerans kadar aralık bildirebilir.
 
-**ADR-011 Sınav durum makinesi.** Katılımcı×bölüm için `LOCKED → OPEN → PASSED | REWATCH`. Tek fonksiyondan geçer (`assessments/state-machine.ts`). Eski deneme ve izleme kayıtları `cycle` numarasıyla saklanır.
+**ADR-011 Sınav durum makinesi.** Katılımcı×bölüm için `LOCKED → OPEN → PASSED | REWATCH`. Tek fonksiyondan geçer (`assessments/state-machine.ts`). Eski deneme ve izleme kayıtları `cycle` numarasıyla saklanır. Hakkı biten bölüm `REWATCH` olur ve döngü bir artar; yeni döngüde videolar yeniden izlenir ve deneme sayısı baştan sayılır.
 
 **ADR-012 Sır şifreleme.** Veritabanındaki sırlar AES-256-GCM; anahtar `SECRETS_KEY` (veya `SECRETS_KEY_FILE`) ortam değişkeninden, SHA-256 ile 32 bayta türetilir. Sır API'den geri dönmez.
 

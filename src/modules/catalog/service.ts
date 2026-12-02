@@ -64,6 +64,14 @@ export async function currentVersion(db: Tx | typeof prisma, courseId: string) {
       sections: {
         orderBy: { position: "asc" },
         include: {
+          quiz: {
+            select: {
+              id: true,
+              passRate: true,
+              maxAttempts: true,
+              _count: { select: { questions: true } },
+            },
+          },
           lessons: {
             orderBy: { position: "asc" },
             include: {
@@ -109,7 +117,7 @@ export async function authorizeCourse(
   return course;
 }
 
-async function loadEditableVersion(tx: Tx, courseId: string) {
+export async function loadEditableVersion(tx: Tx, courseId: string) {
   const version = await currentVersion(tx, courseId);
   if (!EDITABLE.has(version.status)) {
     throw new ConflictError(
@@ -153,6 +161,14 @@ function toSections(
     id: s.id,
     position: s.position,
     title: s.title,
+    quiz: s.quiz
+      ? {
+          id: s.quiz.id,
+          questionCount: s.quiz._count.questions,
+          passRate: s.quiz.passRate,
+          maxAttempts: s.quiz.maxAttempts,
+        }
+      : null,
     lessons: s.lessons.map((l) => ({
       id: l.id,
       video: l.video,

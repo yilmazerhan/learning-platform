@@ -5,9 +5,12 @@ import Link from "next/link";
 import { CheckCircle2, Circle, Lock, LockOpen } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/app/page-header";
+import { Button } from "@/components/ui/button";
 import { VideoPlayer } from "@/components/app/video-player";
-import { CSRF_COOKIE_NAME, getCsrfToken } from "@/lib/api-client";
+import { CSRF_COOKIE_NAME, getCsrfToken, getJson } from "@/lib/api-client";
 import { formatDate, formatDuration } from "@/lib/format";
+import type { AttemptResultDto } from "@/modules/assessments";
+import { QuizPanel } from "./quiz-panel";
 import type {
   LearningDto,
   LearningLessonDto,
@@ -20,6 +23,7 @@ const SECTION_STATE_LABEL = {
   PASSED: "Sınav geçildi",
   REWATCH: "Yeniden izleyin",
 } as const;
+const NO_QUIZ_LABEL = "Sınav yok";
 
 export function LearnView({
   initial,
@@ -37,8 +41,27 @@ export function LearnView({
       initial.continueLessonId,
   );
   const [announcement, setAnnouncement] = useState("");
+  const [quizSectionId, setQuizSectionId] = useState<string | null>(null);
   const sessions = useRef(new Map<string, string>());
   const selected = lessons.find((l) => l.id === selectedId) ?? null;
+  const quizSection = view.sections.find((s) => s.id === quizSectionId) ?? null;
+  const lastResult = useRef<AttemptResultDto | undefined>(undefined);
+
+  async function reload() {
+    setView(
+      await getJson<LearningDto>(`/api/v1/courses/${view.course.id}/learning`),
+    );
+  }
+
+  function leaveQuiz(result?: AttemptResultDto) {
+    const sectionId = quizSectionId;
+    setQuizSectionId(null);
+    // After running out of attempts, send the learner to the section's first lesson.
+    if (result?.rewatchRequired && sectionId) {
+      const first = view.sections.find((s) => s.id === sectionId)?.lessons[0];
+      if (first) setSelectedId(first.id);
+    }
+  }
 
   /** Sends the player's report; applies the server's verdict to the screen. */
   const report = useCallback(
@@ -170,7 +193,7 @@ export function LearnView({
                   </li>
                 ))}
               </ul>
-              <p className="flex items-center gap-2 border-t px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2 text-xs">
                 {s.state === "LOCKED" ? (
                   <Lock className="size-3.5" aria-hidden />
                 ) : (
@@ -178,22 +201,65 @@ export function LearnView({
                 )}
                 <Badge
                   variant={
-                    s.state === "OPEN"
-                      ? "info"
-                      : s.state === "PASSED"
-                        ? "success"
-                        : "outline"
+                    !s.quiz
+                      ? "outline"
+                      : s.state === "OPEN"
+                        ? "info"
+                        : s.state === "PASSED"
+                          ? "success"
+                          : s.state === "REWATCH"
+                            ? "warning"
+                            : "outline"
                   }
                 >
-                  {SECTION_STATE_LABEL[s.state]}
+                  {s.quiz ? SECTION_STATE_LABEL[s.state] : NO_QUIZ_LABEL}
                 </Badge>
-              </p>
+                {s.quiz && s.state === "OPEN" && (
+                  <Button
+                    size="sm"
+                    onClick={() => setQuizSectionId(s.id)}
+                    aria-label={`${s.title} sınavına gir`}
+                  >
+                    {s.quiz.openAttemptId ? "Sınava devam et" : "Sınava gir"}{" "}
+                    (kalan hak: {s.quiz.attemptsLeft})
+                  </Button>
+                )}
+                {s.quiz &&
+                  s.state === "PASSED" &&
+                  s.quiz.lastScore !== null && (
+                    <span className="text-muted-foreground">
+                      Puan: %{s.quiz.lastScore}
+                    </span>
+                  )}
+                {s.quiz && s.state === "REWATCH" && (
+                  <span className="text-muted-foreground">
+                    Hakkınız bitti: videoları yeniden izleyin.
+                  </span>
+                )}
+              </div>
             </section>
           ))}
         </nav>
 
         <div className="min-w-0 space-y-4">
-          {selected?.videoId ? (
+          {quizSection?.quiz ? (
+            <QuizPanel
+              key={quizSection.quiz.quizId}
+              quizId={quizSection.quiz.quizId}
+              sectionTitle={quizSection.title}
+              onDone={(r) => {
+                lastResult.current = r;
+                void reload();
+                if (r.passed) setAnnouncement("Sınavı geçtiniz.");
+              }}
+              onClose={() => {
+                const last = lastResult.current;
+                lastResult.current = undefined;
+                void reload();
+                leaveQuiz(last);
+              }}
+            />
+          ) : selected?.videoId ? (
             <>
               <h2 className="text-lg font-semibold">{selected.title}</h2>
               <VideoPlayer

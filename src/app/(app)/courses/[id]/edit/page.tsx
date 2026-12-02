@@ -26,5 +26,11 @@ export default async function EditCoursePage({
       notFound();
     throw err;
   }
-  return <CourseBuilder courseId={id} currentUserId={session.user.id} />;
+  return (
+    <CourseBuilder
+      courseId={id}
+      currentUserId={session.user.id}
+      canTuneAttempts={authz.permissions.has("COURSE_MANAGE_ALL")}
+    />
+  );
 }

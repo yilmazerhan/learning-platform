@@ -16,6 +16,7 @@ import {
   getCourse,
   transitionVersion,
 } from "@/modules/catalog";
+import { saveQuiz } from "@/modules/assessments";
 import {
   appendChunk,
   completeUpload,
@@ -75,6 +76,21 @@ import {
   );
   const { videoId } = await completeUpload(authz, session.id);
   await transcodeVideo(videoId);
+  await saveQuiz(authz, course.id, course.sections[0].id, {
+    passRate: 50,
+    shuffleQuestions: false,
+    shuffleChoices: false,
+    questions: [
+      {
+        kind: "SINGLE",
+        text: "Hangisi doğru?",
+        choices: [
+          { text: "Doğru şık", isCorrect: true },
+          { text: "Yanlış şık", isCorrect: false },
+        ],
+      },
+    ],
+  });
   course = await getCourse(authz, course.id);
   await transitionVersion(authz, course.id, {
     action: "PUBLISH",

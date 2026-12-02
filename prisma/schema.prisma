@@ -247,6 +247,7 @@ model User {
   auditLogEntries         AuditLog[]               @relation("AuditLogActor")
   systemSettingEdits      SystemSetting[]          @relation("SystemSettingUpdatedBy")
   watchSessions           WatchSession[]
+  quizAttempts            QuizAttempt[]
 
   @@index([status])
   @@index([departmentId])
@@ -748,6 +749,7 @@ model Section {
   version  CourseVersion     @relation(fields: [versionId], references: [id], onDelete: Cascade)
   lessons  Lesson[]
   progress SectionProgress[]
+  quiz     Quiz?
 
   @@index([versionId, position])
 }
@@ -901,6 +903,7 @@ model Enrollment {
   lessonProgress  LessonProgress[]
   watchSessions   WatchSession[]
   sectionProgress SectionProgress[]
+  quizAttempts    QuizAttempt[]
 
   @@index([userId, status])
   @@index([courseId, status])
@@ -1006,4 +1009,87 @@ model SectionProgress {
   section    Section    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
 
   @@unique([enrollmentId, sectionId])
+}
+
+// =========================================================================
+// Section quizzes (F10)
+// =========================================================================
+
+enum QuestionKind {
+  SINGLE
+  MULTI
+  TRUE_FALSE
+}
+
+/// A section's end-of-section quiz. It belongs to the section, so it is part of
+/// the course version: a published version's questions never change.
+model Quiz {
+  id               String   @id @default(uuid()) @db.Uuid
+  sectionId        String   @unique @db.Uuid
+  /// Pass mark in percent; null = the course version's default.
+  passRate         Int?
+  /// Attempts per cycle; null = the system default. Only an admin sets either.
+  maxAttempts      Int?
+  shuffleQuestions Boolean  @default(false)
+  shuffleChoices   Boolean  @default(false)
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+
+  section   Section       @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  questions Question[]
+  attempts  QuizAttempt[]
+}
+
+model Question {
+  id          String       @id @default(uuid()) @db.Uuid
+  quizId      String       @db.Uuid
+  /// Stable across versions so two versions of a quiz can be compared question by question.
+  questionKey String       @default(uuid()) @db.Uuid
+  position    Int
+  kind        QuestionKind
+  text        String
+
+  quiz    Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  choices Choice[]
+
+  @@index([quizId, position])
+}
+
+model Choice {
+  id         String  @id @default(uuid()) @db.Uuid
+  questionId String  @db.Uuid
+  position   Int
+  text       String
+  isCorrect  Boolean @default(false)
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, position])
+}
+
+/// One sitting of a quiz. At most one is open per (enrollment, quiz): a partial
+/// unique index in the migration. The score is computed by the server.
+model QuizAttempt {
+  id           String    @id @default(uuid()) @db.Uuid
+  enrollmentId String    @db.Uuid
+  userId       String    @db.Uuid
+  quizId       String    @db.Uuid
+  cycle        Int
+  attemptNo    Int
+  startedAt    DateTime  @default(now()) @db.Timestamptz(6)
+  submittedAt  DateTime? @db.Timestamptz(6)
+  scorePercent Float?
+  passed       Boolean?
+  /// The order shown to this person: [{ questionId, choiceIds }].
+  layout       Json
+  /// What they answered: [{ questionId, choiceIds }]; null until submitted.
+  answers      Json?
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz       Quiz       @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, quizId, cycle, attemptNo])
+  @@index([userId])
+  @@index([quizId])
 }

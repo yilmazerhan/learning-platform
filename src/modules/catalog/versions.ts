@@ -75,6 +75,7 @@ export function publishIssues(version: LoadedVersion): string[] {
     if (section.lessons.length === 0) {
       issues.push(`"${section.title}" bölümünde ders yok.`);
     }
+    if (!section.quiz) issues.push(`"${section.title}" bölümünde sınav yok.`);
   }
   for (const lesson of lessons) {
     if (!lesson.video) issues.push(`"${lesson.title}" dersinde video yok.`);
@@ -368,6 +369,48 @@ async function notify(
   }
 }
 
+/** Copies a section's quiz, with the same question keys, into the section of a new draft. */
+async function cloneQuiz(tx: Tx, fromSectionId: string, toSectionId: string) {
+  const quiz = await tx.quiz.findUnique({
+    where: { sectionId: fromSectionId },
+    include: {
+      questions: {
+        orderBy: { position: "asc" },
+        include: { choices: { orderBy: { position: "asc" } } },
+      },
+    },
+  });
+  if (!quiz) return;
+  const copy = await tx.quiz.create({
+    data: {
+      sectionId: toSectionId,
+      passRate: quiz.passRate,
+      maxAttempts: quiz.maxAttempts,
+      shuffleQuestions: quiz.shuffleQuestions,
+      shuffleChoices: quiz.shuffleChoices,
+    },
+  });
+  for (const q of quiz.questions) {
+    const question = await tx.question.create({
+      data: {
+        quizId: copy.id,
+        questionKey: q.questionKey,
+        position: q.position,
+        kind: q.kind,
+        text: q.text,
+      },
+    });
+    await tx.choice.createMany({
+      data: q.choices.map((c) => ({
+        questionId: question.id,
+        position: c.position,
+        text: c.text,
+        isCorrect: c.isCorrect,
+      })),
+    });
+  }
+}
+
 /**
  * Opens a new draft from the live version: same details, outline, videos and
  * visibility rules. Lessons keep their `lessonKey` so progress can follow an
@@ -428,6 +471,7 @@ export async function openDraftVersion(
           title: section.title,
         },
       });
+      await cloneQuiz(tx, section.id, copy.id);
       if (section.lessons.length > 0) {
         await tx.lesson.createMany({
           data: section.lessons.map((l) => ({
@@ -472,6 +516,13 @@ export interface VersionDiffDto {
     removed: { title: string; section: string }[];
     changed: { title: string; changes: string[] }[];
   };
+  questions: {
+    added: { text: string; section: string }[];
+    removed: { text: string; section: string }[];
+    changed: { text: string; changes: string[] }[];
+  };
+  /** Pass mark, attempts or shuffling changed on a section's quiz. */
+  quizSettings: { section: string; changes: string[] }[];
 }
 
 async function loadForDiff(courseId: string, versionId: string) {
@@ -480,7 +531,17 @@ async function loadForDiff(courseId: string, versionId: string) {
     include: {
       sections: {
         orderBy: { position: "asc" },
-        include: { lessons: { orderBy: { position: "asc" } } },
+        include: {
+          lessons: { orderBy: { position: "asc" } },
+          quiz: {
+            include: {
+              questions: {
+                orderBy: { position: "asc" },
+                include: { choices: { orderBy: { position: "asc" } } },
+              },
+            },
+          },
+        },
       },
     },
   });
@@ -556,10 +617,73 @@ export async function compareVersions(
     }
     if (changes.length > 0) changed.push({ title: after.title, changes });
   }
+  const flatQuestions = (v: typeof a) =>
+    new Map(
+      v.sections.flatMap((s) =>
+        (s.quiz?.questions ?? []).map(
+          (q) => [q.questionKey, { ...q, section: s.title }] as const,
+        ),
+      ),
+    );
+  const qa = flatQuestions(a);
+  const qb = flatQuestions(b);
+  const choicesOf = (q: { choices: { text: string; isCorrect: boolean }[] }) =>
+    q.choices
+      .map((c) => `${c.isCorrect ? "+" : "-"}${c.text}`)
+      .sort()
+      .join("\n");
+  const changedQuestions: VersionDiffDto["questions"]["changed"] = [];
+  for (const [key, after] of qb) {
+    const before = qa.get(key);
+    if (!before) continue;
+    const changes: string[] = [];
+    if (before.text !== after.text)
+      changes.push(`Soru: "${before.text}" → "${after.text}"`);
+    if (before.kind !== after.kind) changes.push("Soru türü değişti");
+    if (choicesOf(before) !== choicesOf(after))
+      changes.push("Şıklar veya doğru cevap değişti");
+    if (changes.length > 0)
+      changedQuestions.push({ text: after.text, changes });
+  }
+  const settings = (v: typeof a) =>
+    new Map(
+      v.sections.flatMap((s) => (s.quiz ? [[s.title, s.quiz] as const] : [])),
+    );
+  const sa = settings(a);
+  const quizSettings: VersionDiffDto["quizSettings"] = [];
+  for (const [section, after] of settings(b)) {
+    const before = sa.get(section);
+    if (!before) continue;
+    const changes: string[] = [];
+    if (before.passRate !== after.passRate)
+      changes.push(
+        `Geçme yüzdesi: ${before.passRate ?? "kurs varsayılanı"} → ${after.passRate ?? "kurs varsayılanı"}`,
+      );
+    if (before.maxAttempts !== after.maxAttempts)
+      changes.push(
+        `Deneme hakkı: ${before.maxAttempts ?? "sistem varsayılanı"} → ${after.maxAttempts ?? "sistem varsayılanı"}`,
+      );
+    if (before.shuffleQuestions !== after.shuffleQuestions)
+      changes.push("Soru karıştırma değişti");
+    if (before.shuffleChoices !== after.shuffleChoices)
+      changes.push("Şık karıştırma değişti");
+    if (changes.length > 0) quizSettings.push({ section, changes });
+  }
+
   return {
     from: { id: a.id, number: a.number },
     to: { id: b.id, number: b.number },
     details,
+    questions: {
+      added: [...qb]
+        .filter(([k]) => !qa.has(k))
+        .map(([, q]) => ({ text: q.text, section: q.section })),
+      removed: [...qa]
+        .filter(([k]) => !qb.has(k))
+        .map(([, q]) => ({ text: q.text, section: q.section })),
+      changed: changedQuestions,
+    },
+    quizSettings,
     sections: {
       added: bTitles.filter((t) => !aTitles.includes(t)),
       removed: aTitles.filter((t) => !bTitles.includes(t)),

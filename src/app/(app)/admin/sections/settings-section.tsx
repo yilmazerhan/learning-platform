@@ -29,8 +29,8 @@ import {
 import { TlsCertificateSection } from "./tls-certificate-section";
 
 /**
- * Administration -> Ayarlar. Four tabs: platform name, logo, SSL
- * certificate and SMTP. Anyone with SETTINGS_VIEW sees the page; only
+ * Administration -> Ayarlar. Five tabs: platform name, logo, SSL
+ * certificate, SMTP and the quiz attempt default. Anyone with SETTINGS_VIEW sees the page; only
  * SETTINGS_EDIT holders get working controls (the API enforces it either
  * way).
  */
@@ -44,6 +44,7 @@ export function SettingsSection({ canEdit }: { canEdit: boolean }) {
           <TabsTrigger value="logo">Logo</TabsTrigger>
           <TabsTrigger value="ssl">SSL sertifikası</TabsTrigger>
           <TabsTrigger value="email">E-posta</TabsTrigger>
+          <TabsTrigger value="quiz">Sınav</TabsTrigger>
         </TabsList>
         <TabsContent value="general">
           <GeneralTab canEdit={canEdit} />
@@ -56,6 +57,9 @@ export function SettingsSection({ canEdit }: { canEdit: boolean }) {
         </TabsContent>
         <TabsContent value="email">
           <EmailTab canEdit={canEdit} />
+        </TabsContent>
+        <TabsContent value="quiz">
+          <QuizTab canEdit={canEdit} />
         </TabsContent>
       </Tabs>
     </div>
@@ -537,6 +541,72 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
               )}
             </div>
           </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function QuizTab({ canEdit }: { canEdit: boolean }) {
+  const { toast } = useToast();
+  const [value, setValue] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    getJson<{ maxAttempts: number }>("/api/v1/admin/quiz-settings")
+      .then((d) => setValue(String(d.maxAttempts)))
+      .catch(() => setValue("3"));
+  }, []);
+
+  async function save() {
+    setSaving(true);
+    try {
+      await putJson(
+        "/api/v1/admin/quiz-settings",
+        { maxAttempts: Number(value) },
+        { csrfCookieName: CSRF_COOKIE_NAME },
+      );
+      toast({ title: "Deneme hakkı kaydedildi." });
+    } catch (err) {
+      toast({
+        title: errorMessage(err, "Kaydedilemedi."),
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (value === null)
+    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Sınav deneme hakkı</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="space-y-1">
+          <Label htmlFor="quiz-attempts">Varsayılan deneme sayısı</Label>
+          <Input
+            id="quiz-attempts"
+            type="number"
+            min={1}
+            max={20}
+            className="w-24"
+            value={value}
+            disabled={!canEdit}
+            onChange={(e) => setValue(e.target.value)}
+          />
+          <p className="text-muted-foreground text-xs">
+            Hakkı biten katılımcı bölümün videolarını yeniden izler ve hakkı
+            baştan başlar. Tek bir sınav için ayrı bir sayı, kurs oluşturucuda
+            belirlenir.
+          </p>
+        </div>
+        {canEdit && (
+          <Button disabled={saving} onClick={() => void save()}>
+            Kaydet
+          </Button>
         )}
       </CardContent>
     </Card>

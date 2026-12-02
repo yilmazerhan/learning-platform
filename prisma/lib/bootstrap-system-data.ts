@@ -141,6 +141,13 @@ const SYSTEM_SETTINGS: Array<{
     initialValue: config.APP_NAME,
   },
   {
+    key: "quiz.defaultMaxAttempts",
+    type: "INT",
+    category: "quiz",
+    description: "Default number of attempts per quiz cycle.",
+    initialValue: "3",
+  },
+  {
     key: "system.backup.lastRunAt",
     type: "STRING",
     category: "backup",

@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1–F9 tamamlandı. F10 sırada.
+**Durum:** F1–F10 tamamlandı. F11 sırada.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -1072,7 +1072,7 @@ Kararlar ve sapmalar:
 - Hileye karşı sınır: gerçek zamanda oynatılmış gibi görünen ama izlenmemiş (sessiz, arka planda açık) video ayırt edilemez; dokümanın da kabul ettiği gibi bu sınır yalnızca hızlı atlatmayı ve toplu sahte iddiayı engeller.
 - Bildirim sırasında ağ hatası olursa oynatıcı aralıkları saklar ve bir sonraki bildirimle yollar; sekme kapanırken `keepalive` ile son bildirim gönderilir. Bu kayıp tolere edilen tek durumdur: son 15 saniye eksik kalabilir, ders yeniden açılınca tamamlanır.
 
-#### F10 · Bölüm sonu sınavları ve deneme kuralı — L
+#### F10 · Bölüm sonu sınavları ve deneme kuralı — L — **tamamlandı**
 
 **Kapsam:**
 
@@ -1087,6 +1087,51 @@ Kararlar ve sapmalar:
 **Bitti sayılır:** TC6 geçiyor; durum makinesinin her geçişi için birim testi
 var; istekte gönderilen puan alanı yok sayılıyor; başka kullanıcı adına deneme
 gönderilemiyor; yeniden izleme tamamlanmadan yeni deneme açılamıyor.
+
+**Faz raporu (F10).** `src/modules/assessments`: durum makinesi
+(`state-machine.ts`, saf), tek geçiş noktası (`applySectionEvent`: durumu okur,
+makineye sorar, yazar, denetler, döngüyü artırır, son bölüm geçilince kaydı
+tamamlar), yazım (`quiz.ts`), deneme (`attempts.ts`). Sınav bölüme bağlı olduğundan
+sürümün parçası: yayındaki sürümün soruları değişmez, yeni taslak soruları aynı
+`questionKey`'lerle kopyalar, sürüm karşılaştırması soru ve sınav ayarı
+farklarını gösterir. Yayın için her bölümde en az bir sorulu sınav gerekir.
+Oluşturucuda bölüm başına "Sınav" penceresi (tür, soru, şık, doğru işareti,
+geçme yüzdesi, karıştırma); öğrenme ekranında "Sınava gir", sınav, sonuç ve
+yeniden izleme mesajı; Yönetim > Ayarlar > Sınav'da varsayılan deneme hakkı.
+
+Kurallar: sınav yalnızca bölüm `OPEN` iken açılır; kişi başına tek açık deneme
+(yeniden istek açık olanı döndürür, eşzamanlı iki istek tek deneme üretir);
+puan sunucuda hesaplanır, bir soru ancak tam doğru şık kümesiyle doğru sayılır,
+geçme `>=` eşiği; cevap gövdesi `.strict()` (puan, geçti, kimlik reddedilir) ve
+yalnızca sorunun kendi şıklarını kabul eder; deneme başkasının adına açılamaz
+veya gönderilemez (404). Doğru cevaplar hiçbir yanıtta yok; yalnızca geçtikten
+sonra sonuç yanıtında gösterilir, başarısız denemede soru başına doğru/yanlış
+bilgisi var ama cevap yok. Son hak da başarısızsa bölüm `REWATCH` olur ve döngü
+2'ye geçer: dersler ve deneme sayacı bu döngüde sıfırdan sayılır, eski kayıtlar
+
+1. döngü olarak kalır; videolar yeniden izlenince `OPEN` ve hak 3/3. Tüm bölümler
+   geçilince kayıt `COMPLETED` olur (`ENROLLMENT_COMPLETED` denetim kaydı).
+
+Testler: 14 birim (durum makinesi: her geçiş ve her red tek tek) ve 29 entegrasyon
+(şema doğrulaması; kaydet-oku-değiştir; sahiplik; yalnızca yöneticinin deneme
+sayısını değiştirmesi; sistem varsayılanı; yayındaki sürümde değişmezlik ve yayın
+şartı; taslağa kopya ve karşılaştırma; kilitliyken açılamama; yanıtta doğru cevap
+yok; tek açık deneme ve eşzamanlılık; başkasının denemesi; karıştırma; puanlama
+(tek/çoklu/doğru-yanlış, eşik, boş cevap); geçersiz cevaplar; ikinci gönderim;
+eşzamanlı iki gönderim; TC6 üç başarısızlık → yeniden izleme → yeni döngü; son
+hakta geçiş; tek haklık sınav; sistem varsayılanı; denetim kayıtları; kursun
+tamamlanması; sınavsız bölüm) ve 2 uçtan uca (sınav yazımı; TC6'nın tamamı: kayıt →
+izle → 3 başarısız → videolara dön → yeniden izle → geç → kurs tamamlandı; başkası
+denemeyi okuyamaz veya puan gönderemez). Toplam 25 uçtan uca test.
+
+Kararlar ve sapmalar:
+
+- Her bölüm için sınav yayın şartı (dokümanın "her bölüm sonunda quiz"i). F10 öncesi sınavsız yayımlanmış sürümlerde bölüm, videoları bitince tamamlanmış sayılır; kurs onlarla da tamamlanabilir. Yeni yayında sınavsız bölüm kalmaz.
+- Başarısız denemede doğru cevap gösterilmiyor (paylaşılmasın), geçince gösteriliyor. İstenirse eğitmen bazında "cevapları göster" seçeneği eklenebilir.
+- Deneme süresi sınırı yok; açık deneme sayfa kapanınca saklanır ve "Sınava devam et" ile sürer. Süreli sınav istenirse F19 önerileri arasında.
+- Soru ve şık karıştırma kişi ve deneme başına bir kez yapılıp `layout` olarak saklanır; devam edince aynı sıra gelir.
+- Deneme sayısını yalnızca `COURSE_MANAGE_ALL` sahibi (Admin) değiştirir; sınav yazarken eğitmen mevcut değeri bozmadan sorulara devam edebilir. Sistem varsayılanı `SETTINGS_EDIT` ile.
+- Kayıt tamamlanınca sertifika F11'de üretilecek; tamamlanma anı (`completedAt`) ve denetim kaydı hazır.
 
 #### F11 · Sertifikalar — M
 

@@ -29,9 +29,12 @@ import { WorkflowPanel } from "./workflow-panel";
 export function CourseBuilder({
   courseId,
   currentUserId,
+  canTuneAttempts,
 }: {
   courseId: string;
   currentUserId: string;
+  /** Only an admin changes a quiz's number of attempts. */
+  canTuneAttempts: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -237,12 +240,14 @@ export function CourseBuilder({
             sections={course.sections}
             disabled={!course.editable}
             handlers={handlers}
+            courseId={course.id}
+            canTuneAttempts={canTuneAttempts}
           />
         </div>
         <div className="space-y-6">
           <WorkflowPanel
             courseId={course.id}
-            refreshKey={`${course.version.id}:${course.version.status}:${JSON.stringify(course.sections.map((s) => [s.title, s.lessons.map((l) => [l.title, l.video?.status])]))}`}
+            refreshKey={`${course.version.id}:${course.version.status}:${JSON.stringify(course.sections.map((s) => [s.title, s.quiz?.questionCount ?? 0, s.lessons.map((l) => [l.title, l.video?.status])]))}`}
             onChanged={load}
           />
           <DetailsPanel

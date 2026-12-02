@@ -39,9 +39,9 @@ PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış mi
 - `Video` — uploaderId, status (UPLOADED|PROCESSING|READY|FAILED), originalName/originalKey/originalBytes, durationSec, width, height, renditions, hlsPrefix, posterKey, progressPercent, error
 - `Subtitle` — videoId, language, label; benzersiz (videoId, language)
 - `UploadSession` — userId, lessonId, sizeBytes, receivedBytes, status (OPEN|COMPLETE|ABORTED), videoId, expiresAt
-- `Quiz` — sectionId, passRate, maxAttempts (varsayılan 3)
-- `Question` — quizId, position, kind (SINGLE|MULTI|TRUE_FALSE), text
-- `Choice` — questionId, text, isCorrect
+- `Quiz` — sectionId (benzersiz), passRate (boşsa kursunki), maxAttempts (boşsa sistem varsayılanı, `quiz.defaultMaxAttempts`), shuffleQuestions, shuffleChoices
+- `Question` — quizId, questionKey (sürümler arası sabit), position, kind (SINGLE|MULTI|TRUE_FALSE), text
+- `Choice` — questionId, position, text, isCorrect
 
 **Öğrenme**
 
@@ -51,7 +51,7 @@ PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış mi
 - `WatchInterval` — watchSessionId, startSec, endSec
 - `LessonProgress` — enrollmentId, lessonId, cycle, covered (birleşik aralıklar), coveredSec, completed, lastPosition, lastSignalAt
 - `SectionProgress` — enrollmentId, sectionId, state (`SectionState`: LOCKED|OPEN|PASSED|REWATCH), cycle; satır yoksa LOCKED
-- `QuizAttempt` — userId, quizId, cycle, attemptNo, startedAt, submittedAt, scorePercent, passed, answers (jsonb); kısmi benzersiz: (userId, quizId) where submittedAt is null
+- `QuizAttempt` — enrollmentId, userId, quizId, cycle, attemptNo, startedAt, submittedAt, scorePercent, passed, layout (kişiye gösterilen sıra), answers (jsonb); kısmi benzersiz: (enrollmentId, quizId) where submittedAt is null
 - `Certificate` — userId, courseId, versionId, number (benzersiz, rastgele), issuedAt, revokedAt, revokeReason, storageKey
 
 **Altyapı**

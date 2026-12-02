@@ -57,6 +57,16 @@ test("an instructor publishes, the live version is frozen, and a new version can
   await section.getByLabel("Giriş bölümüne yeni ders başlığı").fill("Tanıtım");
   await section.getByRole("button", { name: "Ders ekle" }).click();
   await expect(page.getByText('"Tanıtım" dersinde video yok.')).toBeVisible();
+  await expect(page.getByText('"Giriş" bölümünde sınav yok.')).toBeVisible();
+
+  // Every section needs a quiz before it can go live.
+  await section.getByRole("button", { name: "Giriş bölümünün sınavı" }).click();
+  const quiz = page.getByRole("dialog");
+  await quiz.getByLabel("Soru 1 metni").fill("Bu bir deneme sorusu mu?");
+  await quiz.getByLabel("Soru 1 şık 1 metni").fill("Evet");
+  await quiz.getByLabel("Soru 1 şık 2 metni").fill("Hayır");
+  await quiz.getByRole("button", { name: "Kaydet" }).click();
+  await expect(page.getByText('"Giriş" bölümünde sınav yok.')).toHaveCount(0);
 
   await section.getByLabel("Tanıtım için video dosyası").setInputFiles(clip);
   await expect(section.getByText("Sırada bekliyor…")).toBeVisible({

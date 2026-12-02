@@ -5,6 +5,7 @@ import {
   loadAuthorizedUser,
   type AuthorizedUser,
 } from "@/modules/authorization";
+import { saveQuiz } from "@/modules/assessments";
 import {
   addLesson,
   addSection,
@@ -47,6 +48,35 @@ export async function person(
   return { user, authz: await loadAuthorizedUser(user.id) };
 }
 
+/** A quiz with `count` single-choice questions; the first choice of each is right. */
+export async function addQuiz(
+  authz: AuthorizedUser,
+  courseId: string,
+  sectionId: string,
+  opts: {
+    count?: number;
+    passRate?: number | null;
+    maxAttempts?: number | null;
+  } = {},
+) {
+  return saveQuiz(authz, courseId, sectionId, {
+    passRate: opts.passRate ?? null,
+    ...(opts.maxAttempts === undefined
+      ? {}
+      : { maxAttempts: opts.maxAttempts }),
+    shuffleQuestions: false,
+    shuffleChoices: false,
+    questions: Array.from({ length: opts.count ?? 2 }, (_, i) => ({
+      kind: "SINGLE" as const,
+      text: `Soru ${i + 1}`,
+      choices: [
+        { text: "Doğru şık", isCorrect: true },
+        { text: "Yanlış şık", isCorrect: false },
+      ],
+    })),
+  });
+}
+
 export async function attachReadyVideo(
   uploaderId: string,
   lessonId: string,
@@ -82,6 +112,12 @@ export async function publishedCourse(
     /** Lessons per section, e.g. [2, 1]; default one section with one lesson. */
     outline?: number[];
     lessonDurationSec?: number;
+    /** Give every section a quiz (default true). */
+    quiz?: boolean;
+    quizPassRate?: number | null;
+    quizMaxAttempts?: number | null;
+    /** Who writes the quizzes (default: the teacher). Setting an attempt limit needs an admin. */
+    quizAuthz?: AuthorizedUser;
     rules?: { kind: "DEPARTMENT" | "GROUP"; targetId: string }[];
   } = {},
 ) {
@@ -107,6 +143,17 @@ export async function publishedCourse(
         opts.lessonDurationSec ?? 90,
       );
       videoId ||= id;
+    }
+    if (opts.quiz !== false) {
+      await addQuiz(
+        opts.quizAuthz ?? teacher,
+        course.id,
+        course.sections[i].id,
+        {
+          passRate: opts.quizPassRate,
+          maxAttempts: opts.quizMaxAttempts,
+        },
+      );
     }
   }
   await updateVersion(teacher, course.id, {

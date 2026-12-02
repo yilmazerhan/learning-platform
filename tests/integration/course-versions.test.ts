@@ -32,6 +32,7 @@ import {
 import { listNotifications } from "@/modules/notifications";
 import { createUploadSession } from "@/modules/media";
 import { bootstrapSystemData } from "../../prisma/lib/bootstrap-system-data";
+import { addQuiz } from "../support/courses";
 
 const userIds: string[] = [];
 const courseIds: string[] = [];
@@ -62,6 +63,7 @@ async function readyCourse(authz: AuthorizedUser, title = "Yayın kursu") {
     title: "Ders 1",
   });
   await attachReadyVideo(authz, course.sections[0].lessons[0].id);
+  await addQuiz(authz, course.id, course.sections[0].id);
   return getCourse(authz, course.id);
 }
 

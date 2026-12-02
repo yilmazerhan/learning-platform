@@ -1,3 +1,5 @@
+import type { SectionQuizStatusDto } from "@/modules/assessments";
+
 export interface LearningLessonDto {
   id: string;
   title: string;
@@ -18,6 +20,10 @@ export interface LearningSectionDto {
   id: string;
   title: string;
   state: "LOCKED" | "OPEN" | "PASSED" | "REWATCH";
+  /** How many times the section has been sent back to the videos, plus one. */
+  cycle: number;
+  /** null: this section has no quiz. */
+  quiz: SectionQuizStatusDto | null;
   lessons: LearningLessonDto[];
 }
 

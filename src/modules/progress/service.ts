@@ -12,7 +12,13 @@ import { config } from "@/server/config";
 import { ConflictError, NotFoundError } from "@/server/http/handler";
 import { writeAudit } from "@/modules/audit";
 import type { AuthorizedUser } from "@/modules/authorization";
-import { nextSectionState, type SectionState } from "@/modules/assessments";
+import {
+  applySectionEvent,
+  completeEnrollmentIfDone,
+  quizStatuses,
+  type SectionQuizStatusDto,
+  type SectionState,
+} from "@/modules/assessments";
 import {
   acceptClaim,
   coveredLength,
@@ -250,38 +256,18 @@ export async function recordWatch(
         },
       });
       if (done === siblings.length) {
-        const next = nextSectionState(state, "VIDEOS_WATCHED");
-        unlocked = next !== state;
-        state = next;
-        if (unlocked) {
-          await tx.sectionProgress.upsert({
-            where: {
-              enrollmentId_sectionId: {
-                enrollmentId: enrollment.id,
-                sectionId: lesson.section.id,
-              },
-            },
-            create: {
-              enrollmentId: enrollment.id,
-              sectionId: lesson.section.id,
-              cycle,
-              state,
-              unlockedAt: now,
-            },
-            update: { state, unlockedAt: now },
-          });
-          await writeAudit(
-            {
-              actorId: authz.id,
-              action: "SECTION_UNLOCKED",
-              entityType: "Section",
-              entityId: lesson.section.id,
-              metadata: { enrollmentId: enrollment.id, cycle },
-            },
-            tx,
-          );
-        }
+        const transition = await applySectionEvent(tx, {
+          enrollmentId: enrollment.id,
+          sectionId: lesson.section.id,
+          event: "VIDEOS_WATCHED",
+          actorId: authz.id,
+          now,
+        });
+        unlocked = transition.changed;
+        state = transition.state;
       }
+      // A section published without a quiz is finished when its videos are.
+      await completeEnrollmentIfDone(tx, enrollment.id, authz.id, now);
     }
 
     return {
@@ -388,9 +374,16 @@ export async function getLearning(
       id: s.id,
       title: s.title,
       state: sec?.state ?? ("LOCKED" as const),
+      cycle,
+      quiz: null as SectionQuizStatusDto | null,
       lessons,
     };
   });
+  const quizzes = await quizStatuses(
+    enrollment.id,
+    out.map((s) => ({ id: s.id, cycle: s.cycle })),
+  );
+  for (const s of out) s.quiz = quizzes.get(s.id) ?? null;
 
   return {
     enrollment: {
