@@ -5,3 +5,4 @@ playwright-report/
 test-results/
 package-lock.json
 prisma/migrations/
+src/i18n/catalog.generated.ts
