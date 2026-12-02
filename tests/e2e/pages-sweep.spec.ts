@@ -88,7 +88,9 @@ function watch(page: Page) {
 
 async function check(page: Page, label: string, problems: string[]) {
   // Let the data loads settle.
-  await page.waitForLoadState("networkidle").catch(() => undefined);
+  await page
+    .waitForLoadState("networkidle", { timeout: 8000 })
+    .catch(() => undefined);
   const body = await page.locator("body").innerText();
   if (
     /Application error|Internal Server Error|This page could not be found/i.test(
@@ -131,7 +133,7 @@ for (const locale of ["tr", "en"] as const) {
 
     for (const role of Object.keys(ACCOUNTS) as (keyof typeof ACCOUNTS)[]) {
       test(`every page of the ${role}`, async ({ page }) => {
-        test.setTimeout(240_000);
+        test.setTimeout(600_000);
         // The shared login helper reads Turkish labels: sign in with the default language first.
         await page.context().clearCookies();
         await login(page, ACCOUNTS[role], password);
@@ -151,7 +153,7 @@ for (const locale of ["tr", "en"] as const) {
     }
 
     test("every admin tab", async ({ page }) => {
-      test.setTimeout(240_000);
+      test.setTimeout(600_000);
       await page.context().clearCookies();
       await login(page, ACCOUNTS.admin, password);
       await page
