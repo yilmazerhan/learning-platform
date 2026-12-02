@@ -382,6 +382,17 @@ export function protectedHandler<TInput = undefined, TResource = undefined>(
           err.violations.map((message) => ({ field: "newPassword", message })),
         );
       }
+      // A malformed id in the path (not a UUID) reaches the database as an invalid
+      // value: the resource does not exist, which is a 404, not a server error.
+      const dbCode = (err as { code?: unknown } | null)?.code;
+      if (dbCode === "P2023") return jsonError(404, "NOT_FOUND", "Not found.");
+      // Two parallel requests racing for the same unique row: the loser conflicts.
+      if (dbCode === "P2002")
+        return jsonError(
+          409,
+          "INVALID_TRANSITION",
+          "Bu işlem şu anki durumla çakışıyor. Yeniden deneyin.",
+        );
       // The same id goes into the response, so a reported error can be found in the log.
       const traceId = randomUUID();
       logger.error({ err, traceId }, "Unhandled error in protected handler");

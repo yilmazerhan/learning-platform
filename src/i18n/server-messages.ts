@@ -143,6 +143,10 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
       en: "This group is imported from the directory; its members and name can only be changed there.",
     },
   "Rol bulunamadı.": { tr: "Rol bulunamadı.", en: "Role not found." },
+  "Bu işlem şu anki durumla çakışıyor. Yeniden deneyin.": {
+    tr: "Bu işlem şu anki durumla çakışıyor. Yeniden deneyin.",
+    en: "This conflicts with the current state. Try again.",
+  },
   "Şablon sayfası boş veya çizilemiyor. İçeriği olan bir sayfa yükleyin.": {
     tr: "Şablon sayfası boş veya çizilemiyor. İçeriği olan bir sayfa yükleyin.",
     en: "The template page is empty or cannot be drawn. Upload a page that has content.",

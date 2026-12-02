@@ -30,10 +30,19 @@ export async function receiveLogoUpload(
     let chunks: Buffer[] | null = null;
     let truncated = false;
 
-    const bb = Busboy({
-      headers: { "content-type": contentType },
-      limits: { files: 1, fileSize: limit.maxBytes },
-    });
+    let bb: ReturnType<typeof Busboy>;
+    try {
+      bb = Busboy({
+        headers: { "content-type": contentType },
+        limits: { files: 1, fileSize: limit.maxBytes },
+      });
+    } catch {
+      // Busboy refuses anything that is not multipart/form-data.
+      done(() =>
+        reject(new FileRejectedError("Dosya yüklenmedi.", "UPLOAD_FAILED")),
+      );
+      return;
+    }
     bb.on("file", (_field, stream) => {
       const collected: Buffer[] = [];
       chunks = collected;

@@ -26,7 +26,13 @@ import {
 
 const bodySchema = z
   .object({
-    identifier: z.string().trim().min(1).max(320),
+    identifier: z
+      .string()
+      .trim()
+      .min(1)
+      .max(320)
+      // A NUL byte (or any control character) is never part of an e-mail or username; the database rejects it.
+      .regex(/^[^\u0000-\u001f\u007f]*$/),
     password: z.string().min(1).max(1024),
   })
   .strict();

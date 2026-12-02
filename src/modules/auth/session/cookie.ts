@@ -18,6 +18,8 @@ export function encodeCookieValue(sessionId: string, secret: string): string {
   return `${sessionId}.${secret}`;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function decodeCookieValue(
   value: string,
 ): { sessionId: string; secret: string } | null {
@@ -26,6 +28,8 @@ export function decodeCookieValue(
   const sessionId = value.slice(0, separatorIndex);
   const secret = value.slice(separatorIndex + 1);
   if (!sessionId || !secret) return null;
+  // The id is a UUID: anything else would be an invalid database value, not a session.
+  if (!UUID.test(sessionId)) return null;
   return { sessionId, secret };
 }
 

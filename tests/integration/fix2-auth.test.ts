@@ -250,3 +250,68 @@ describe("PT-5: expired and long-revoked sessions are cleaned up", () => {
     expect(left).not.toContain(revokedOld.id);
   });
 });
+
+describe("PT-4: malformed input is a client error, not a server error", () => {
+  it("ignores a session cookie whose id is not a UUID, without touching the database", async () => {
+    expect(await validateSession("not-a-uuid.secret")).toBeNull();
+    expect(await validateSession("\u0000.secret")).toBeNull();
+  });
+
+  it("answers 422 to a sign-in identifier with a NUL byte", async () => {
+    const { POST } = await import("@/app/api/v1/auth/login/route");
+    const { NextRequest } = await import("next/server");
+    const response = await POST(
+      new NextRequest("http://localhost:3000/api/v1/auth/login", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: config.APP_URL,
+          "x-forwarded-for": "10.88.1.1",
+        },
+        body: JSON.stringify({ identifier: "a\u0000b@x.local", password: "x" }),
+      }),
+    );
+    expect(response.status).toBe(422);
+  });
+
+  it("maps an invalid-id database error to 404 and a unique-constraint race to 409", async () => {
+    const { NextRequest } = await import("next/server");
+    const { protectedHandler } = await import("@/server/http/handler");
+    const { acceptCurrentNotice } = await import("../support/consent");
+    const user = await makeUser();
+    await acceptCurrentNotice(user.id);
+    const { cookieValue } = await createSession({
+      userId: user.id,
+      authProvider: "LOCAL",
+    });
+    const request = () =>
+      new NextRequest("http://localhost:3000/api/v1/x", {
+        headers: { cookie: `${config.SESSION_COOKIE_NAME}=${cookieValue}` },
+      });
+    const failing = (code: string) =>
+      protectedHandler({}, async () => {
+        throw Object.assign(new Error("db"), { code });
+      });
+    expect(
+      (await failing("P2023")(request(), { params: Promise.resolve({}) }))
+        .status,
+    ).toBe(404);
+    expect(
+      (await failing("P2002")(request(), { params: Promise.resolve({}) }))
+        .status,
+    ).toBe(409);
+    expect(
+      (await failing("P9999")(request(), { params: Promise.resolve({}) }))
+        .status,
+    ).toBe(500);
+  });
+
+  it("answers a logo upload that is not multipart with a client error", async () => {
+    const { receiveLogoUpload } = await import("@/modules/branding");
+    const { FileRejectedError } = await import("@/server/http/handler");
+    const body = new Response("plain text").body;
+    await expect(receiveLogoUpload(body, "text/plain")).rejects.toBeInstanceOf(
+      FileRejectedError,
+    );
+  });
+});
