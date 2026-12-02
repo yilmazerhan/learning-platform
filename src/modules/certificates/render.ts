@@ -53,9 +53,25 @@ export function fillBody(
   return template.replaceAll("{name}", v.name).replaceAll("{course}", v.course);
 }
 
+/**
+ * Upper-cases the first letter of every word of a person's name, whatever case
+ * the account was typed in ("ali veli" -> "Ali Veli"). Turkish rules apply
+ * ("ismail" -> "İsmail", "ışık" -> "Işık"); the rest of each word is left as it is,
+ * so "McDonald" and "DE LA CRUZ" are not damaged.
+ */
+export function capitalizeName(name: string): string {
+  return name
+    .trim()
+    .replace(
+      /(^|[\s\-'’.])(\p{L})/gu,
+      (_m, sep: string, letter: string) => sep + letter.toLocaleUpperCase("tr"),
+    );
+}
+
 export async function renderCertificate(
-  c: CertificateContent,
+  input: CertificateContent,
 ): Promise<Buffer> {
+  const c = { ...input, recipientName: capitalizeName(input.recipientName) };
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   doc.setTitle(`${c.heading} - ${c.number}`);

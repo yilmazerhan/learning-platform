@@ -15,7 +15,7 @@ import { getFileStorage } from "@/modules/files";
 import { getPlatformName, readLogo } from "@/modules/branding";
 import { writeNotification } from "@/modules/notifications";
 import { readBackground } from "./background";
-import { renderCertificate } from "./render";
+import { capitalizeName, renderCertificate } from "./render";
 
 // No 0/O/1/I/L: numbers get read aloud and typed in.
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -58,7 +58,7 @@ const toDto = (c: Row): CertificateDto => ({
   number: c.number,
   courseId: c.courseId,
   courseTitle: c.courseTitle,
-  recipientName: c.recipientName,
+  recipientName: capitalizeName(c.recipientName),
   issuedAt: c.issuedAt.toISOString(),
   revoked: c.revokedAt !== null,
   revokedAt: c.revokedAt?.toISOString() ?? null,
@@ -157,7 +157,7 @@ export async function issueCertificate(
               courseId: enrollment.courseId,
               versionId: enrollment.versionId,
               number: newCertificateNumber(),
-              recipientName: enrollment.user.displayName,
+              recipientName: capitalizeName(enrollment.user.displayName),
               courseTitle: enrollment.version.title,
               issuedAt: enrollment.completedAt ?? new Date(),
             },
@@ -410,7 +410,7 @@ export async function verifyCertificate(
   return {
     valid: cert.revokedAt === null,
     number: cert.number,
-    recipientName: cert.recipientName,
+    recipientName: capitalizeName(cert.recipientName),
     courseTitle: cert.courseTitle,
     issuedAt: cert.issuedAt.toISOString(),
     revokedAt: cert.revokedAt?.toISOString() ?? null,

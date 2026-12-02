@@ -14,7 +14,7 @@ export {
   type CertificateDto,
   type VerificationDto,
 } from "./service";
-export { fillBody, wrap } from "./render";
+export { capitalizeName, fillBody, wrap } from "./render";
 export {
   revokeSchema,
   templateSchema,
