@@ -81,7 +81,7 @@ export function SidebarNav({ items }: { items: SidebarNavItem[] }) {
     <nav
       aria-label="Ana gezinme"
       className={cn(
-        "flex h-full flex-col justify-between border-r py-3 transition-[width]",
+        "bg-sidebar text-sidebar-foreground flex h-full flex-col justify-between border-r border-white/10 py-3 transition-[width]",
         collapsed ? "w-16" : "w-56",
       )}
     >
@@ -94,10 +94,10 @@ export function SidebarNav({ items }: { items: SidebarNavItem[] }) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
+                "relative flex items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium outline-offset-2 transition-colors focus-visible:outline-[var(--yellow)]",
                 active
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                  ? "bg-highlight text-highlight-foreground font-bold shadow-[3px_3px_0_0_var(--blue)]"
+                  : "text-sidebar-foreground/85 hover:bg-white/10 hover:text-white",
                 collapsed && "justify-center",
               )}
             >
@@ -127,7 +127,7 @@ export function SidebarNav({ items }: { items: SidebarNavItem[] }) {
           aria-pressed={collapsed}
           aria-label={collapsed ? "Menüyü genişlet" : "Menüyü daralt"}
           className={cn(
-            "text-muted-foreground hover:bg-accent hover:text-accent-foreground flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm",
+            "text-sidebar-muted flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-white/10 hover:text-white focus-visible:outline-[var(--yellow)]",
             collapsed && "justify-center",
           )}
         >

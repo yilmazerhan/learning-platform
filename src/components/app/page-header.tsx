@@ -14,7 +14,9 @@ export function PageHeader({
     <div className="flex flex-col gap-2 pb-4">
       {breadcrumbs && <Breadcrumbs items={breadcrumbs} />}
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">{title}</h1>
+        <h1 className="title-mark font-display text-3xl font-extrabold tracking-tight">
+          {title}
+        </h1>
         {actions && <div className="flex items-center gap-2">{actions}</div>}
       </div>
     </div>

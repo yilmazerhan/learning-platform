@@ -35,7 +35,7 @@ export function TopBar({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b px-3">
+    <header className="bg-background/75 flex h-14 shrink-0 items-center gap-3 border-b px-3 backdrop-blur-md">
       <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
         <Button
           variant="ghost"

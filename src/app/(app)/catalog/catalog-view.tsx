@@ -128,13 +128,13 @@ export function CatalogView() {
       )}
       {courses && courses.length > 0 && (
         <ul
-          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+          className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
           aria-label="Kurslar"
         >
           {courses.map((c) => (
             <li
               key={c.id}
-              className="flex flex-col gap-2 rounded-lg border p-4"
+              className="lift bg-card flex flex-col gap-2 rounded-lg border p-4"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline">{LEVEL_LABEL[c.level]}</Badge>

@@ -1,5 +1,3 @@
-import { GraduationCap } from "lucide-react";
-
 export interface BrandProps {
   name: string;
   /** Present when a logo is uploaded; the value busts the browser cache on change. */
@@ -23,8 +21,12 @@ export function Brand({
     );
   }
   return (
-    <span className="flex items-center gap-2 font-semibold">
-      <GraduationCap className="text-primary size-5" aria-hidden />
+    <span className="font-display flex items-center gap-2.5 text-lg font-extrabold tracking-tight">
+      <svg viewBox="0 0 32 32" className="size-7 shrink-0" aria-hidden>
+        <rect width="32" height="32" rx="4" fill="#2A63F6" />
+        <path d="M0 32 L32 32 L32 8 Q12 8 0 32 Z" fill="#E7E84E" />
+        <circle cx="10" cy="10" r="4" fill="#fff" />
+      </svg>
       {name}
     </span>
   );

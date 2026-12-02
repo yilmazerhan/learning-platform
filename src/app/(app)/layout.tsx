@@ -90,7 +90,7 @@ export default async function AppLayout({
           authProvider={user.authProvider}
           brand={{ name: platformName, logoVersion: logo.version }}
         />
-        <main className="flex-1 overflow-y-auto p-6">{children}</main>
+        <main className="app-main flex-1 overflow-y-auto p-6">{children}</main>
       </div>
       <Toaster />
     </div>

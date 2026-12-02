@@ -26,3 +26,11 @@ Her liste için yükleniyor / boş / hata durumu. Hata mesajları Türkçe, ne o
 ## Erişilebilirlik
 
 Odak halkası, klavye ile tam kullanım (oynatıcı dâhil), `aria-live` ile ilerleme duyuruları, kontrast ≥ 4.5:1, axe taraması CI'da.
+
+## Görsel kimlik (güncelleme)
+
+- **Yazı tipi:** Roboto ailesi, uygulamayla paketlenir (`@fontsource-variable`, dış kaynak yok): gövde Roboto, başlıklar Roboto Condensed (ağır), sayılar ve numaralar Roboto Mono. Türkçe karakterler için `latin-ext` alt kümesi gelir.
+- **Renk:** Baskın renkler elektrik mavisi `#2A63F6` (eylem, bağlantı, odak) ve asit sarısı `#E7E84E` (vurgu kalemi: etkin menü, başlık işareti, ilerleme çubuğunun dolgusu, öne çıkan düğme). Sarı yalnızca koyu mürekkep (`#0A1128`) metinle birlikte kullanılır. Açık ve koyu tema aynı belirteçleri (`globals.css`) kullanır; kenar çubuğu her iki temada koyu mürekkep renklidir.
+- **Arka plan:** Nokta ızgarası üzerine sağ üstte mavi, sol altta sarı yumuşak ışıma; giriş sayfasında geometrik şekiller.
+- **Hareket:** Her sayfa girişinde içerik kademeli (`animation-delay`) yükselerek gelir; kartlar imleçle kalkar ve altlarında sarı çizgi çizilir; başlık işareti açılır. Yalnızca CSS; `prefers-reduced-motion` ile kapanır.
+- **Dikkat:** Sarı metin rengi olarak kullanılmaz (kontrast); `text-transform: uppercase` kullanılmaz (Türkçe i/İ).

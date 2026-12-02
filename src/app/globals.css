@@ -4,92 +4,97 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Design tokens — see UI_UX_SPEC.md §2.
- * Light palette is the source of truth; the dark block only overrides
- * what changes. Both meet WCAG 2.2 AA contrast for body text and UI
- * boundaries. A future explicit theme toggle can add `.dark` without
- * touching these values — the media query and the class share the
- * same variables.
+ * Design tokens. Two brand colours carry the whole look: electric blue
+ * (#2A63F6) and acid yellow (#E7E84E), set against deep ink navy. Blue is
+ * for action and links; yellow is a highlighter — fills, markers, the filled
+ * part of a progress bar — and is only ever paired with ink text. Both themes
+ * keep WCAG AA contrast for text and UI boundaries.
  */
 :root {
-  --radius: 0.5rem;
+  --radius: 0.375rem;
 
-  --background: hsl(0 0% 100%);
-  --foreground: hsl(222 47% 11%);
+  --ink: #0a1128;
+  --blue: #2a63f6;
+  --yellow: #e7e84e;
 
-  --card: hsl(0 0% 100%);
-  --card-foreground: hsl(222 47% 11%);
+  --background: #f3f4ec;
+  --foreground: var(--ink);
 
-  --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(222 47% 11%);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
 
-  --primary: hsl(221 83% 40%);
-  --primary-foreground: hsl(0 0% 100%);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
 
-  --secondary: hsl(210 40% 96%);
-  --secondary-foreground: hsl(222 47% 11%);
+  --primary: var(--blue);
+  --primary-foreground: #ffffff;
 
-  --muted: hsl(210 40% 96%);
-  --muted-foreground: hsl(215 16% 40%);
+  --secondary: #e6e9f5;
+  --secondary-foreground: var(--ink);
 
-  --accent: hsl(210 40% 94%);
-  --accent-foreground: hsl(222 47% 11%);
+  --muted: #eceee4;
+  --muted-foreground: #4a5578;
+
+  --accent: #f0f2bd;
+  --accent-foreground: var(--ink);
+
+  --highlight: var(--yellow);
+  --highlight-foreground: var(--ink);
 
   --destructive: hsl(0 72% 42%);
-  --destructive-foreground: hsl(0 0% 100%);
+  --destructive-foreground: #ffffff;
 
   --warning: hsl(32 90% 30%);
-  --warning-foreground: hsl(0 0% 100%);
+  --warning-foreground: #ffffff;
 
   --success: hsl(142 71% 25%);
-  --success-foreground: hsl(0 0% 100%);
+  --success-foreground: #ffffff;
 
-  --info: hsl(199 89% 32%);
-  --info-foreground: hsl(0 0% 100%);
+  --info: hsl(221 83% 38%);
+  --info-foreground: #ffffff;
 
-  --border: hsl(214 32% 91%);
-  --input: hsl(214 32% 91%);
-  --ring: hsl(221 83% 40%);
+  --border: #d3d7c6;
+  --input: #bfc4b0;
+  --ring: var(--blue);
+
+  --sidebar: var(--ink);
+  --sidebar-foreground: #e8ecfb;
+  --sidebar-muted: #9aa6cf;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: hsl(222 47% 7%);
-    --foreground: hsl(210 40% 98%);
+    --background: #070c1d;
+    --foreground: #eef1fb;
 
-    --card: hsl(222 47% 9%);
-    --card-foreground: hsl(210 40% 98%);
+    --card: #0d1530;
+    --card-foreground: #eef1fb;
 
-    --popover: hsl(222 47% 9%);
-    --popover-foreground: hsl(210 40% 98%);
+    --popover: #0d1530;
+    --popover-foreground: #eef1fb;
 
-    --primary: hsl(217 91% 60%);
-    --primary-foreground: hsl(222 47% 11%);
+    --primary: #5b86ff;
+    --primary-foreground: #070c1d;
 
-    --secondary: hsl(217 33% 17%);
-    --secondary-foreground: hsl(210 40% 98%);
+    --secondary: #16214a;
+    --secondary-foreground: #eef1fb;
 
-    --muted: hsl(217 33% 17%);
-    --muted-foreground: hsl(215 20% 65%);
+    --muted: #121b3d;
+    --muted-foreground: #a3aed2;
 
-    --accent: hsl(217 33% 20%);
-    --accent-foreground: hsl(210 40% 98%);
+    --accent: #1b2552;
+    --accent-foreground: #eef1fb;
 
-    --destructive: hsl(0 72% 45%);
-    --destructive-foreground: hsl(0 0% 100%);
+    --destructive: hsl(0 72% 50%);
+    --warning: hsl(32 90% 42%);
+    --success: hsl(142 71% 34%);
+    --info: hsl(217 91% 56%);
 
-    --warning: hsl(32 90% 40%);
-    --warning-foreground: hsl(0 0% 100%);
+    --border: #1f2a5a;
+    --input: #2a3770;
+    --ring: #5b86ff;
 
-    --success: hsl(142 71% 32%);
-    --success-foreground: hsl(0 0% 100%);
-
-    --info: hsl(199 89% 38%);
-    --info-foreground: hsl(0 0% 100%);
-
-    --border: hsl(217 33% 20%);
-    --input: hsl(217 33% 20%);
-    --ring: hsl(217 91% 60%);
+    --sidebar: #050914;
   }
 }
 
@@ -136,16 +141,220 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  --font-sans:
-    var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
-    Arial, sans-serif;
+  --font-sans: "Roboto Variable", Roboto, sans-serif;
+  --font-display:
+    "Roboto Condensed Variable", "Roboto Condensed", Roboto, sans-serif;
+  --font-mono: "Roboto Mono Variable", "Roboto Mono", monospace;
+
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-ink: var(--ink);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    font-family: var(--font-sans);
+    font-feature-settings:
+      "tnum" 1,
+      "cv11" 1;
+  }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
+    background-color: var(--background);
+    /* Atmosphere: a blue wash from the top right, a yellow one from the bottom left, over a fine dot grid. */
+    background-image:
+      radial-gradient(
+        900px 520px at 100% -8%,
+        color-mix(in srgb, var(--blue) 13%, transparent),
+        transparent 62%
+      ),
+      radial-gradient(
+        720px 460px at -8% 108%,
+        color-mix(in srgb, var(--yellow) 24%, transparent),
+        transparent 58%
+      ),
+      radial-gradient(
+        color-mix(in srgb, var(--ink) 9%, transparent) 1px,
+        transparent 1.2px
+      );
+    background-size:
+      auto,
+      auto,
+      22px 22px;
+    background-attachment: fixed;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.005em;
+  }
+  code,
+  kbd,
+  samp {
+    font-family: var(--font-mono);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  progress {
+    appearance: none;
+    height: 0.5rem;
+    border: 0;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  progress::-webkit-progress-bar {
+    background: transparent;
+  }
+  progress::-webkit-progress-value {
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--blue), var(--yellow));
+    transition: width 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  progress::-moz-progress-bar {
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--blue), var(--yellow));
+  }
+}
+
+/* ---- Motion: one orchestrated entrance per page, staggered by CSS alone ---- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes slide-mark {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--r, 0deg));
+  }
+  50% {
+    transform: translateY(-10px) rotate(var(--r, 0deg));
+  }
+}
+
+.app-main > div > * {
+  animation: rise 0.62s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.app-main > div > *:nth-child(1) {
+  animation-delay: 0ms;
+}
+.app-main > div > *:nth-child(2) {
+  animation-delay: 70ms;
+}
+.app-main > div > *:nth-child(3) {
+  animation-delay: 140ms;
+}
+.app-main > div > *:nth-child(4) {
+  animation-delay: 210ms;
+}
+.app-main > div > *:nth-child(5) {
+  animation-delay: 280ms;
+}
+.app-main > div > *:nth-child(6) {
+  animation-delay: 350ms;
+}
+.app-main > div > *:nth-child(n + 7) {
+  animation-delay: 420ms;
+}
+
+.stagger > * {
+  animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.stagger > *:nth-child(1) {
+  animation-delay: 60ms;
+}
+.stagger > *:nth-child(2) {
+  animation-delay: 120ms;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 180ms;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 240ms;
+}
+.stagger > *:nth-child(5) {
+  animation-delay: 300ms;
+}
+.stagger > *:nth-child(6) {
+  animation-delay: 360ms;
+}
+.stagger > *:nth-child(n + 7) {
+  animation-delay: 420ms;
+}
+
+/* A card that answers the pointer: lifts, and a yellow edge draws in underneath. */
+.lift {
+  position: relative;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.lift::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--highlight);
+  border-radius: 0 0 var(--radius) var(--radius);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.lift:hover,
+.lift:focus-within {
+  transform: translateY(-3px);
+  box-shadow: 6px 6px 0 -1px color-mix(in srgb, var(--blue) 30%, transparent);
+}
+.lift:hover::after,
+.lift:focus-within::after {
+  transform: scaleX(1);
+}
+
+/* The yellow marker in front of page titles. */
+.title-mark::before {
+  content: "";
+  display: inline-block;
+  width: 0.7rem;
+  height: 1.7rem;
+  margin-right: 0.6rem;
+  vertical-align: -0.2rem;
+  background: var(--highlight);
+  box-shadow: 3px 3px 0 var(--blue);
+  transform-origin: left;
+  animation: slide-mark 0.5s 0.15s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.001ms !important;
   }
 }

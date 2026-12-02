@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { getPlatformName } from "@/modules/branding";
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/500.css";
-import "@fontsource/inter/600.css";
-import "@fontsource/inter/700.css";
+import "@fontsource-variable/roboto";
+import "@fontsource-variable/roboto-condensed";
+import "@fontsource-variable/roboto-mono";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {

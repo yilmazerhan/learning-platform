@@ -4,7 +4,6 @@ import { getServerSessionContext } from "@/server/http/request-context";
 import { loadAuthorizedUser } from "@/modules/authorization";
 import { homeFeed, type EnrollmentDto } from "@/modules/enrollment";
 import { Badge } from "@/components/ui/badge";
-import { PageHeader } from "@/components/app/page-header";
 import { LEVEL_LABEL, formatDate } from "@/lib/format";
 
 function CourseRow({ e }: { e: EnrollmentDto }) {
@@ -36,10 +35,41 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader
-        title={`Hoş geldiniz, ${sessionContext.user.firstName}`}
-        breadcrumbs={[{ label: "Ana sayfa" }]}
-      />
+      <header className="bg-ink relative overflow-hidden rounded-lg p-6 text-white shadow-[6px_6px_0_0_var(--blue)]">
+        <div
+          aria-hidden
+          className="absolute -top-16 -right-10 size-56 rounded-full bg-[#2A63F6]"
+        />
+        <div
+          aria-hidden
+          className="absolute -right-4 bottom-[-3rem] size-32 rounded-full bg-[#E7E84E]"
+        />
+        <div className="relative space-y-4">
+          <h1 className="font-display text-4xl font-extrabold tracking-tight">
+            Hoş geldiniz, {sessionContext.user.firstName}
+          </h1>
+          <ul aria-label="Özet" className="flex flex-wrap gap-3 text-sm">
+            <li className="rounded-md bg-white/10 px-3 py-1.5">
+              <strong className="mr-1 font-mono text-lg text-[#E7E84E]">
+                {feed.assigned.length}
+              </strong>
+              atanan eğitim
+            </li>
+            <li className="rounded-md bg-white/10 px-3 py-1.5">
+              <strong className="mr-1 font-mono text-lg text-[#E7E84E]">
+                {feed.inProgress.length}
+              </strong>
+              devam eden
+            </li>
+            <li className="rounded-md bg-white/10 px-3 py-1.5">
+              <strong className="mr-1 font-mono text-lg text-[#E7E84E]">
+                {feed.completed.length}
+              </strong>
+              tamamlanan
+            </li>
+          </ul>
+        </div>
+      </header>
 
       <section aria-labelledby="assigned" className="space-y-2">
         <h2 id="assigned" className="text-lg font-semibold">
@@ -50,7 +80,7 @@ export default async function DashboardPage() {
             Size atanmış bir eğitim yok.
           </p>
         ) : (
-          <ul className="divide-y rounded-lg border px-4">
+          <ul className="bg-card divide-y rounded-lg border px-4">
             {feed.assigned.map((e) => (
               <CourseRow key={e.id} e={e} />
             ))}
@@ -70,7 +100,7 @@ export default async function DashboardPage() {
             </Link>
           </p>
         ) : (
-          <ul className="divide-y rounded-lg border px-4">
+          <ul className="bg-card divide-y rounded-lg border px-4">
             {feed.inProgress.map((e) => (
               <CourseRow key={e.id} e={e} />
             ))}
@@ -83,7 +113,7 @@ export default async function DashboardPage() {
           <h2 id="completed" className="text-lg font-semibold">
             Tamamlananlar
           </h2>
-          <ul className="divide-y rounded-lg border px-4">
+          <ul className="bg-card divide-y rounded-lg border px-4">
             {feed.completed.map((e) => (
               <CourseRow key={e.id} e={e} />
             ))}
@@ -98,9 +128,9 @@ export default async function DashboardPage() {
         {feed.newCourses.length === 0 ? (
           <p className="text-muted-foreground text-sm">Yeni kurs yok.</p>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {feed.newCourses.map((c) => (
-              <li key={c.id} className="rounded-lg border p-3">
+              <li key={c.id} className="lift bg-card rounded-lg border p-3">
                 <Link
                   href={`/catalog/${c.id}`}
                   className="font-medium hover:underline"
