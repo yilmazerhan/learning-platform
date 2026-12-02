@@ -306,16 +306,16 @@ systemctl restart lms-web lms-worker
 if [ "$WITH_NGINX" -eq 1 ]; then
   step "Nginx"
   cat > /etc/nginx/sites-available/lms <<NGINX
-server_tokens off;
-
 # Adını bilmediğimiz Host başlığına (IP, başka bir DNS adı) cevap verilmez.
 server {
+    server_tokens off;
     listen 80 default_server;
     server_name _;
     return 444;
 }
 
 server {
+    server_tokens off;
     listen 443 ssl default_server;
     http2 on;
     server_name _;
@@ -325,12 +325,14 @@ server {
 }
 
 server {
+    server_tokens off;
     listen 80;
     server_name ${HOST_NAME};
     return 301 https://\$host\$request_uri;
 }
 
 server {
+    server_tokens off;
     listen 443 ssl;
     http2 on;
     server_name ${HOST_NAME};
