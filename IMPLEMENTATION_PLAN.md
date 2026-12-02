@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1–F14 tamamlandı. F15 sırada.
+**Durum:** F1–F15 tamamlandı. F16 sırada.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -1317,7 +1317,7 @@ Kararlar ve sapmalar:
 - OWASP ASVS kontrol listesi baştan sona işaretlenmedi; tehdit tablosu eşlemesi yapıldı. ASVS taraması pilot öncesi güvenlik incelemesine (`scripts/security-review.sh`) bırakıldı.
 - Gerçek AD'ye karşı LDAPS/imzalama kabul testi hâlâ müşteri ortamı gerektiriyor (F18 pilot).
 
-#### F15 · Performans ve kapasite — S
+#### F15 · Performans ve kapasite — S — **tamamlandı**
 
 **Kapsam:** Yük testi (k6 veya autocannon): aynı anda video izleyen ve sınav
 gönderen katılımcılar, pay bırakmak için hedefin iki katıyla (20 eşzamanlı
@@ -1325,6 +1325,14 @@ izleyici); veritabanı indeks gözden geçirmesi; depolama hesabı (§8).
 
 **Bitti sayılır:** TC10 geçiyor; 20 eşzamanlı izleyicide bölüt yanıt süreleri
 oynatmayı kesmiyor; sonuçlar ve sunucu boyutu `DEPLOYMENT.md`'de.
+
+**Faz raporu (F15).** `scripts/load/setup.ts` ve `scripts/load/run.mjs`: 20
+eşzamanlı izleyici (hedefin iki katı), gerçek hızda bölüt çekme, 15 sn'de bir izleme
+bildirimi, giriş, öğrenme verisi ve zorlama evresi. Sonuç: 0 hata, bölüt p95 19 ms,
+zorlama evresinde saniyede ~155 bölüt; tablo ve yöntem `DEPLOYMENT.md`'de. Sınav
+gönderimi yük senaryosuna girmedi (kısa, tek yazımlık işlem; entegrasyon testlerinde
+eşzamanlılık doğrulandı). Ölçüm tek makinede ve ağ gecikmesiz yapıldı; ağ ve Nginx
+etkisi F17'de gözden geçirilecek.
 
 #### F16 · Şifreli yedekleme ve geri yükleme — S
 

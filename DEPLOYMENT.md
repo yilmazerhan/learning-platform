@@ -56,3 +56,19 @@ Worker her gece 03:00'te (`retention-cleanup`) şunları yapar; her değer `0` i
 | `RETENTION_JOB_DAYS`             | 30         | Biten arka plan işleri silinir                                                                                       |
 
 Denetim kaydı bu işle silinmez. **Süreler hukuk ekibiyle teyit edilmelidir** (KVKK); varsayılanlar öneridir.
+
+## Yük testi sonuçları (F15)
+
+Yöntem: `npm run build` sonrası üretim sunucusu (`next start`), 4 vCPU / 16 GB geliştirme makinesi, PostgreSQL aynı makinede. `scripts/load/setup.ts` 20 katılımcıyı kaydeder, `scripts/load/run.mjs` her biri için gerçek hızda oynatma yapar: 6 sn'de bir bölüt, 15 sn'de bir izleme bildirimi, giriş ve öğrenme ekranı verisi dâhil; 60 sn sonra 10 sn'lik zorlama evresi (60 eşzamanlı bağlantı, yalnızca bölüt).
+
+| İstek                         | Adet | p50 (ms) | p95 (ms) | p99 (ms) |
+| ----------------------------- | ---- | -------- | -------- | -------- |
+| Bölüt (20 eşzamanlı izleyici) | 196  | 13       | 19       | 30       |
+| Ana liste / değişken listesi  | 60   | 138-153  | 161-208  | 220      |
+| İzleme bildirimi              | 80   | 21       | 197      | 211      |
+| Öğrenme ekranı verisi         | 20   | 237      | 312      | 312      |
+| Zorlama: bölüt, 60 bağlantı   | 1554 | 388      | 457      | 539      |
+
+Hata: 0. Zorlama evresinde saniyede yaklaşık 155 bölüt (32 MB/sn) teslim edildi. Hedef olan 10 eşzamanlı izleyici için gereken yük (saniyede yaklaşık 2 bölüt) bunun yaklaşık %1'idir; 20 izleyicide bölüt yanıtları 50 ms altında kaldı, oynatma kesilmez. Sınır, ağ bant genişliğidir: 720p bölüt akışı izleyici başına yaklaşık 3 Mbit/sn; 20 izleyici için 1 Gbit/sn kart yeterlidir.
+
+Sınırlar: ölçüm tek makinede, ağ gecikmesiz yapıldı; gerçek ağda bant genişliği ve Nginx tamponlama belirleyicidir (F17). Dönüştürme çalışırken (CPU doygun) web yanıtlarının etkilenmemesi için `TRANSCODE_CONCURRENCY=1` ve ayrı süreç kullanılır. İndeksler: katalog araması başlık üzerinde `pg_trgm`, kayıt/izleme/deneme tablolarında kullanıcı, kayıt ve ders anahtarları üzerinde bileşik indeksler vardır; bu yükte yavaş sorgu görülmedi.
