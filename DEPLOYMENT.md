@@ -72,3 +72,16 @@ Yöntem: `npm run build` sonrası üretim sunucusu (`next start`), 4 vCPU / 16 G
 Hata: 0. Zorlama evresinde saniyede yaklaşık 155 bölüt (32 MB/sn) teslim edildi. Hedef olan 10 eşzamanlı izleyici için gereken yük (saniyede yaklaşık 2 bölüt) bunun yaklaşık %1'idir; 20 izleyicide bölüt yanıtları 50 ms altında kaldı, oynatma kesilmez. Sınır, ağ bant genişliğidir: 720p bölüt akışı izleyici başına yaklaşık 3 Mbit/sn; 20 izleyici için 1 Gbit/sn kart yeterlidir.
 
 Sınırlar: ölçüm tek makinede, ağ gecikmesiz yapıldı; gerçek ağda bant genişliği ve Nginx tamponlama belirleyicidir (F17). Dönüştürme çalışırken (CPU doygun) web yanıtlarının etkilenmemesi için `TRANSCODE_CONCURRENCY=1` ve ayrı süreç kullanılır. İndeksler: katalog araması başlık üzerinde `pg_trgm`, kayıt/izleme/deneme tablolarında kullanıcı, kayıt ve ders anahtarları üzerinde bileşik indeksler vardır; bu yükte yavaş sorgu görülmedi.
+
+## Ubuntu'ya tek betikle kurulum (`scripts/install-ubuntu.sh`)
+
+Ubuntu 24.04 (22.04 denenmedi) bir sunucuya, internet erişimi varken, kapsayıcısız kurulum yapar: Node.js 22 (NodeSource), PostgreSQL 16, FFmpeg, Nginx; `lms` sistem kullanıcısı; `/etc/lms/lms.env` (rastgele `SESSION_SECRET`, `SECRETS_KEY`, veritabanı parolası); derleme, migration, ilk yönetici; `lms-web` ve `lms-worker` systemd birimleri; HTTP→HTTPS yönlendirmeli TLS'li Nginx (sertifika verilmezse kendinden imzalı).
+
+```bash
+# Depoyu sunucuya kopyalayın, proje kökünde:
+sudo bash scripts/install-ubuntu.sh --host egitim.sirket.local --admin-email admin@sirket.local
+# Önce yalnızca ön koşulları denetlemek için: --check
+# Kurumsal sertifika için: --cert /yol/server.crt --key /yol/server.key
+```
+
+Betik yeniden çalıştırılabilir: gizli anahtarlar ve veriler korunur, kod ve migration güncellenir (güncelleme yolu budur). Veri `/var/lib/lms/storage` altındadır; yedeği `BACKUP_RESTORE.md` ile alın. Yönetici parolası verilmezse rastgele üretilir ve kurulum çıktısında bir kez gösterilir. Eski `scripts/install.sh` ve `update.sh` önceki bir projeden kalan kapsayıcı betikleridir ve F17'de değiştirilecektir.
