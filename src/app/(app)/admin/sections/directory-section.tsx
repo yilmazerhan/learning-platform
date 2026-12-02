@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { format } from "date-fns";
+import { useFormatter, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,14 +33,15 @@ import {
  * is write-only: the API only ever says whether one is stored.
  */
 export function DirectorySection({ canEdit }: { canEdit: boolean }) {
+  const t = useTranslations("adminDirectory");
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">Dizin ve giriş</h2>
+      <h2 className="text-lg font-semibold">{t("title")}</h2>
       <Tabs defaultValue="methods">
         <TabsList>
-          <TabsTrigger value="methods">Giriş yöntemleri</TabsTrigger>
-          <TabsTrigger value="connection">Dizin bağlantısı</TabsTrigger>
-          <TabsTrigger value="sync">Senkronizasyon</TabsTrigger>
+          <TabsTrigger value="methods">{t("tabMethods")}</TabsTrigger>
+          <TabsTrigger value="connection">{t("tabConnection")}</TabsTrigger>
+          <TabsTrigger value="sync">{t("tabSync")}</TabsTrigger>
         </TabsList>
         <TabsContent value="methods">
           <MethodsTab canEdit={canEdit} />
@@ -69,30 +70,13 @@ interface MethodsDto {
 }
 
 const METHOD_INFO = [
-  {
-    key: "local" as const,
-    method: "LOCAL",
-    title: "Yerel hesap",
-    text: "Dizinde olmayan kullanıcılar için. Parola burada Argon2id ile saklanır.",
-    unavailable: "",
-  },
-  {
-    key: "ldap" as const,
-    method: "LDAP",
-    title: "LDAP ile giriş",
-    text: "Kullanıcı dizindeki kullanıcı adı ve parolasıyla girer; parola dizine doğrulatılır, burada saklanmaz. Entra çok faktörlü doğrulamasını atlar.",
-    unavailable: "Önce dizin bağlantısını tanımlayıp açın.",
-  },
-  {
-    key: "saml" as const,
-    method: "SAML",
-    title: "Entra ID (SAML)",
-    text: "Tek oturum açma. Parola LMS'e hiç gelmez.",
-    unavailable: "Sunucu yapılandırmasında SAML ayarları tanımlı değil.",
-  },
+  { key: "local" as const, method: "LOCAL" },
+  { key: "ldap" as const, method: "LDAP" },
+  { key: "saml" as const, method: "SAML" },
 ];
 
 function MethodsTab({ canEdit }: { canEdit: boolean }) {
+  const t = useTranslations("adminDirectory");
   const { toast } = useToast();
   const [data, setData] = useState<MethodsDto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -102,16 +86,16 @@ function MethodsTab({ canEdit }: { canEdit: boolean }) {
     try {
       setData(await getJson<MethodsDto>("/api/v1/admin/auth-methods"));
     } catch (err) {
-      setError(message(err, "Bir sorun oluştu."));
+      setError(message(err, t("genericError")));
     }
-  }, []);
+  }, [t]);
   useEffect(() => {
     load();
   }, [load]);
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!data)
-    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+    return <p className="text-muted-foreground text-sm">{t("loading")}</p>;
 
   async function toggle(method: string, enabled: boolean) {
     try {
@@ -124,7 +108,7 @@ function MethodsTab({ canEdit }: { canEdit: boolean }) {
       );
     } catch (err) {
       toast({
-        title: message(err, "Değiştirilemedi."),
+        title: message(err, t("methods.toggleFailed")),
         variant: "destructive",
       });
     }
@@ -133,7 +117,7 @@ function MethodsTab({ canEdit }: { canEdit: boolean }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Giriş yöntemleri</CardTitle>
+        <CardTitle className="text-base">{t("methods.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {METHOD_INFO.map((m) => {
@@ -142,11 +126,15 @@ function MethodsTab({ canEdit }: { canEdit: boolean }) {
             <div key={m.key} className="flex items-start justify-between gap-4">
               <div className="space-y-0.5">
                 <Label htmlFor={`method-${m.key}`} className="font-medium">
-                  {m.title}
+                  {t(`methods.${m.key}.title`)}
                 </Label>
-                <p className="text-muted-foreground text-sm">{m.text}</p>
-                {!state.available && (
-                  <p className="text-sm text-amber-700">{m.unavailable}</p>
+                <p className="text-muted-foreground text-sm">
+                  {t(`methods.${m.key}.text`)}
+                </p>
+                {!state.available && m.key !== "local" && (
+                  <p className="text-sm text-amber-700">
+                    {t(`methods.${m.key}.unavailable`)}
+                  </p>
                 )}
               </div>
               <Switch
@@ -158,10 +146,7 @@ function MethodsTab({ canEdit }: { canEdit: boolean }) {
             </div>
           );
         })}
-        <p className="text-muted-foreground text-xs">
-          Kapalı bir yöntemle giriş, giriş sayfasında gizlenmekle kalmaz API
-          tarafından da reddedilir. En az bir yöntem açık kalmalıdır.
-        </p>
+        <p className="text-muted-foreground text-xs">{t("methods.note")}</p>
       </CardContent>
     </Card>
   );
@@ -272,6 +257,7 @@ interface TestResult {
 }
 
 function ConnectionTab({ canEdit }: { canEdit: boolean }) {
+  const t = useTranslations("adminDirectory");
   const { toast } = useToast();
   const [stored, setStored] = useState<ConnectionDto | null>(null);
   const [form, setForm] = useState<ConnectionDto | null>(null);
@@ -293,16 +279,16 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
       setMapText(JSON.stringify(data.attributeMap, null, 2));
       setPassword("");
     } catch (err) {
-      setError(message(err, "Bir sorun oluştu."));
+      setError(message(err, t("genericError")));
     }
-  }, []);
+  }, [t]);
   useEffect(() => {
     load();
   }, [load]);
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!form || !stored)
-    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+    return <p className="text-muted-foreground text-sm">{t("loading")}</p>;
 
   function set<K extends keyof ConnectionDto>(key: K, value: ConnectionDto[K]) {
     setForm((f) => (f ? { ...f, [key]: value } : f));
@@ -320,7 +306,7 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
     try {
       attributeMap = JSON.parse(mapText);
     } catch {
-      throw new Error("Öznitelik eşlemesi geçerli bir JSON değil.");
+      throw new Error(t("connection.invalidMap"));
     }
     return {
       enabled: f.enabled,
@@ -346,13 +332,13 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
       await putJson("/api/v1/admin/directory/connection", body(), {
         csrfCookieName: CSRF_COOKIE_NAME,
       });
-      toast({ title: "Dizin bağlantısı kaydedildi." });
+      toast({ title: t("connection.saved") });
       await load();
     } catch (err) {
       const detail =
         err instanceof ApiError && err.details?.[0]
           ? err.details[0].message
-          : message(err, "Kaydedilemedi.");
+          : message(err, t("connection.saveFailed"));
       toast({ title: detail, variant: "destructive" });
     } finally {
       setSaving(false);
@@ -371,7 +357,10 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
         ),
       );
     } catch (err) {
-      setResult({ ok: false, message: message(err, "Test başarısız.") });
+      setResult({
+        ok: false,
+        message: message(err, t("connection.testFailed")),
+      });
     } finally {
       setTesting(false);
     }
@@ -400,12 +389,12 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Active Directory / LDAP</CardTitle>
+        <CardTitle className="text-base">{t("connection.cardTitle")}</CardTitle>
       </CardHeader>
       <CardContent className="max-w-2xl space-y-4">
         <div className="flex items-center justify-between">
           <Label htmlFor="dir-enabled" className="font-normal">
-            Dizin entegrasyonu açık
+            {t("connection.enabled")}
           </Label>
           <Switch
             id="dir-enabled"
@@ -416,7 +405,7 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="dir-type">Sunucu türü</Label>
+            <Label htmlFor="dir-type">{t("connection.serverType")}</Label>
             <Select
               value={form.type}
               disabled={disabled}
@@ -426,26 +415,25 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="AD">Active Directory</SelectItem>
-                <SelectItem value="LDAP">LDAP (OpenLDAP, FreeIPA…)</SelectItem>
+                <SelectItem value="AD">{t("connection.typeAd")}</SelectItem>
+                <SelectItem value="LDAP">{t("connection.typeLdap")}</SelectItem>
               </SelectContent>
             </Select>
             <p className="text-muted-foreground text-xs">
-              Türü değiştirmek filtreleri ve eşlemeyi o türün varsayılanlarına
-              döndürür.
+              {t("connection.typeHint")}
             </p>
           </div>
           {field(
             "dir-url",
-            "Sunucu adresi",
+            t("connection.url"),
             form.url,
             (v) => set("url", v),
-            "ldaps://dc.sirket.local:636",
+            t("connection.urlPlaceholder"),
           )}
         </div>
         <div className="flex items-center justify-between">
           <Label htmlFor="dir-starttls" className="font-normal">
-            StartTLS kullan (ldap:// için)
+            {t("connection.startTls")}
           </Label>
           <Switch
             id="dir-starttls"
@@ -455,26 +443,26 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="dir-ca">CA sertifikası (isteğe bağlı, PEM)</Label>
+          <Label htmlFor="dir-ca">{t("connection.ca")}</Label>
           <Textarea
             id="dir-ca"
             rows={3}
             value={form.caCertificate ?? ""}
             disabled={disabled}
-            placeholder="Dizin sertifikası şirket içi bir CA'dan ise buraya yapıştırın."
+            placeholder={t("connection.caPlaceholder")}
             onChange={(e) => set("caCertificate", e.target.value)}
           />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {field(
             "dir-binddn",
-            "Servis hesabı (Bind DN)",
+            t("connection.bindDn"),
             form.bindDn,
             (v) => set("bindDn", v),
-            "CN=lms-svc,OU=Service,DC=sirket,DC=local",
+            t("connection.bindDnPlaceholder"),
           )}
           <div className="space-y-1.5">
-            <Label htmlFor="dir-bindpw">Servis hesabı parolası</Label>
+            <Label htmlFor="dir-bindpw">{t("connection.bindPassword")}</Label>
             <Input
               id="dir-bindpw"
               type="password"
@@ -482,7 +470,7 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
               value={password}
               disabled={disabled}
               placeholder={
-                stored.hasBindPassword ? "Tanımlı — değiştirmek için yazın" : ""
+                stored.hasBindPassword ? t("connection.bindPasswordStored") : ""
               }
               onChange={(e) => setPassword(e.target.value)}
             />
@@ -491,28 +479,34 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
         <div className="grid gap-4 sm:grid-cols-2">
           {field(
             "dir-userbase",
-            "Kullanıcı arama tabanı",
+            t("connection.userBase"),
             form.userBase,
             (v) => set("userBase", v),
-            "OU=Users,DC=sirket,DC=local",
+            t("connection.userBasePlaceholder"),
           )}
           {field(
             "dir-groupbase",
-            "Grup arama tabanı",
+            t("connection.groupBase"),
             form.groupBase,
             (v) => set("groupBase", v),
-            "OU=Groups,DC=sirket,DC=local",
+            t("connection.groupBasePlaceholder"),
           )}
         </div>
-        {field("dir-userfilter", "Kullanıcı filtresi", form.userFilter, (v) =>
-          set("userFilter", v),
+        {field(
+          "dir-userfilter",
+          t("connection.userFilter"),
+          form.userFilter,
+          (v) => set("userFilter", v),
         )}
-        {field("dir-groupfilter", "Grup filtresi", form.groupFilter, (v) =>
-          set("groupFilter", v),
+        {field(
+          "dir-groupfilter",
+          t("connection.groupFilter"),
+          form.groupFilter,
+          (v) => set("groupFilter", v),
         )}
         <div className="flex items-center justify-between">
           <Label htmlFor="dir-nested" className="font-normal">
-            İç içe grupları çöz (alt grubun üyeleri üst grubun da üyesi sayılır)
+            {t("connection.nested")}
           </Label>
           <Switch
             id="dir-nested"
@@ -522,9 +516,7 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="dir-interval">
-            Otomatik senkronizasyon aralığı (dakika)
-          </Label>
+          <Label htmlFor="dir-interval">{t("connection.interval")}</Label>
           <Input
             id="dir-interval"
             type="number"
@@ -537,10 +529,10 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
         </div>
         <details className="rounded-md border p-3">
           <summary className="cursor-pointer text-sm font-medium">
-            Öznitelik eşlemesi (gelişmiş)
+            {t("connection.attributeMap")}
           </summary>
           <Textarea
-            aria-label="Öznitelik eşlemesi"
+            aria-label={t("connection.attributeMapLabel")}
             className="mt-3 font-mono text-xs"
             rows={14}
             value={mapText}
@@ -552,10 +544,10 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
         {canEdit && (
           <div className="flex flex-wrap gap-2">
             <Button onClick={save} disabled={saving}>
-              Kaydet
+              {t("connection.save")}
             </Button>
             <Button variant="outline" onClick={test} disabled={testing}>
-              {testing ? "Test ediliyor…" : "Bağlantıyı test et"}
+              {testing ? t("connection.testing") : t("connection.test")}
             </Button>
           </div>
         )}
@@ -566,7 +558,9 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
             </p>
             {result.sampleUsers && result.sampleUsers.length > 0 && (
               <p className="text-muted-foreground">
-                Örnek: {result.sampleUsers.join(", ")}
+                {t("connection.sample", {
+                  users: result.sampleUsers.join(", "),
+                })}
               </p>
             )}
             {result.warnings && result.warnings.length > 0 && (
@@ -617,28 +611,40 @@ interface RunDto {
 }
 
 function SummaryView({ summary }: { summary: Summary }) {
+  const t = useTranslations("adminDirectory");
   const u = summary.users;
   const g = summary.groups;
   return (
     <div className="space-y-2 text-sm">
       <p>
-        <strong>Kullanıcılar:</strong> {u.created} yeni, {u.updated}{" "}
-        güncellenen, {u.linked} bağlanan, {u.deactivated} pasifleşen,{" "}
-        {u.reactivated} yeniden etkinleşen, {u.unchanged} değişmeyen.
+        {t("sync.usersSummary", {
+          created: u.created,
+          updated: u.updated,
+          linked: u.linked,
+          deactivated: u.deactivated,
+          reactivated: u.reactivated,
+          unchanged: u.unchanged,
+        })}
       </p>
       <p>
-        <strong>Gruplar:</strong> {g.created} yeni, {g.updated} güncellenen,{" "}
-        {g.deactivated} pasifleşen; {g.membershipsAdded} üyelik eklendi,{" "}
-        {g.membershipsRemoved} kaldırıldı.
+        {t("sync.groupsSummary", {
+          created: g.created,
+          updated: g.updated,
+          deactivated: g.deactivated,
+          added: g.membershipsAdded,
+          removed: g.membershipsRemoved,
+        })}
       </p>
       {summary.preview.deactivated.length > 0 && (
         <p className="text-amber-700">
-          Pasifleşecekler: {summary.preview.deactivated.join(", ")}
+          {t("sync.willDeactivate", {
+            names: summary.preview.deactivated.join(", "),
+          })}
         </p>
       )}
       {summary.preview.created.length > 0 && (
         <p className="text-muted-foreground">
-          Yeni: {summary.preview.created.join(", ")}
+          {t("sync.newOnes", { names: summary.preview.created.join(", ") })}
         </p>
       )}
       {summary.warnings.length > 0 && (
@@ -647,7 +653,9 @@ function SummaryView({ summary }: { summary: Summary }) {
             <li key={w}>{w}</li>
           ))}
           {summary.warnings.length > 10 && (
-            <li>… ve {summary.warnings.length - 10} uyarı daha</li>
+            <li>
+              {t("sync.moreWarnings", { count: summary.warnings.length - 10 })}
+            </li>
           )}
         </ul>
       )}
@@ -656,6 +664,8 @@ function SummaryView({ summary }: { summary: Summary }) {
 }
 
 function SyncTab({ canEdit }: { canEdit: boolean }) {
+  const t = useTranslations("adminDirectory");
+  const format = useFormatter();
   const { toast } = useToast();
   const [runs, setRuns] = useState<RunDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -668,9 +678,9 @@ function SyncTab({ canEdit }: { canEdit: boolean }) {
     try {
       setRuns(await getJson<RunDto[]>("/api/v1/admin/directory/runs"));
     } catch (err) {
-      setError(message(err, "Bir sorun oluştu."));
+      setError(message(err, t("genericError")));
     }
-  }, []);
+  }, [t]);
   useEffect(() => {
     load();
   }, [load]);
@@ -686,13 +696,11 @@ function SyncTab({ canEdit }: { canEdit: boolean }) {
       );
       setLatest(result);
       toast({
-        title: dryRun
-          ? "Önizleme hazır. Hiçbir şey değiştirilmedi."
-          : "Senkronizasyon tamamlandı.",
+        title: dryRun ? t("sync.previewReady") : t("sync.done"),
       });
     } catch (err) {
       setLatest(null);
-      setFailure(message(err, "Senkronizasyon başarısız."));
+      setFailure(message(err, t("sync.failed")));
     } finally {
       setBusy(false);
       await load();
@@ -701,31 +709,27 @@ function SyncTab({ canEdit }: { canEdit: boolean }) {
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!runs)
-    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+    return <p className="text-muted-foreground text-sm">{t("loading")}</p>;
 
   return (
     <div className="space-y-4">
       {canEdit && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Senkronizasyon</CardTitle>
+            <CardTitle className="text-base">{t("sync.cardTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-muted-foreground text-sm">
-              Önce önizleme yapın: ne eklenecek, ne pasifleşecek göreceksiniz;
-              hiçbir şey değişmez. Dizinden kaybolan kullanıcılar silinmez,
-              pasifleşir ve oturumları kapanır.
-            </p>
+            <p className="text-muted-foreground text-sm">{t("sync.help")}</p>
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
                 disabled={busy}
                 onClick={() => run(true)}
               >
-                Önizle (kuru çalıştırma)
+                {t("sync.preview")}
               </Button>
               <Button disabled={busy} onClick={() => run(false)}>
-                Şimdi senkronize et
+                {t("sync.runNow")}
               </Button>
             </div>
             {failure && (
@@ -736,7 +740,7 @@ function SyncTab({ canEdit }: { canEdit: boolean }) {
             {latest?.summary && (
               <div className="rounded-md border p-3">
                 <p className="mb-2 text-sm font-medium">
-                  {latest.dryRun ? "Önizleme sonucu" : "Sonuç"}
+                  {latest.dryRun ? t("sync.previewResult") : t("sync.result")}
                 </p>
                 <SummaryView summary={latest.summary} />
               </div>
@@ -747,20 +751,21 @@ function SyncTab({ canEdit }: { canEdit: boolean }) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Geçmiş</CardTitle>
+          <CardTitle className="text-base">{t("sync.history")}</CardTitle>
         </CardHeader>
         <CardContent>
           {runs.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              Henüz senkronizasyon çalışmadı.
-            </p>
+            <p className="text-muted-foreground text-sm">{t("sync.noRuns")}</p>
           ) : (
             <ul className="divide-y">
               {runs.map((r) => (
                 <li key={r.id} className="space-y-1 py-3 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <span>
-                      {format(new Date(r.startedAt), "d MMM yyyy HH:mm")}
+                      {format.dateTime(new Date(r.startedAt), {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
                     </span>
                     <Badge
                       variant={
@@ -771,15 +776,15 @@ function SyncTab({ canEdit }: { canEdit: boolean }) {
                             : "secondary"
                       }
                     >
-                      {r.status === "SUCCEEDED"
-                        ? "Başarılı"
-                        : r.status === "FAILED"
-                          ? "Başarısız"
-                          : "Sürüyor"}
+                      {t(`sync.status.${r.status}`)}
                     </Badge>
-                    {r.dryRun && <Badge variant="secondary">Önizleme</Badge>}
+                    {r.dryRun && (
+                      <Badge variant="secondary">{t("sync.dryRunBadge")}</Badge>
+                    )}
                     <span className="text-muted-foreground">
-                      {r.trigger === "schedule" ? "zamanlanmış" : "elle"}
+                      {r.trigger === "schedule"
+                        ? t("sync.trigger.schedule")
+                        : t("sync.trigger.manual")}
                     </span>
                   </div>
                   {r.error && <p className="text-destructive">{r.error}</p>}

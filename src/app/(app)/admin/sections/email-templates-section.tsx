@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -43,14 +44,22 @@ interface PreviewResult {
   body: string;
 }
 
-const templateFormSchema = z.object({
-  name: z.string().min(1, "Required."),
-  subjectTemplate: z.string().min(1, "Required."),
-  bodyTemplate: z.string().min(1, "Required."),
-});
-type TemplateFormValues = z.infer<typeof templateFormSchema>;
+function makeTemplateFormSchema(required: string) {
+  return z.object({
+    name: z.string().min(1, required),
+    subjectTemplate: z.string().min(1, required),
+    bodyTemplate: z.string().min(1, required),
+  });
+}
+type TemplateFormValues = z.infer<ReturnType<typeof makeTemplateFormSchema>>;
 
 export function EmailTemplatesSection() {
+  const t = useTranslations("adminEmail");
+  const tc = useTranslations("common");
+  const templateFormSchema = useMemo(
+    () => makeTemplateFormSchema(t("required")),
+    [t],
+  );
   const { toast } = useToast();
   const [templates, setTemplates] = useState<EmailTemplateDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +86,7 @@ export function EmailTemplatesSection() {
       );
       setTemplates(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong.");
+      setError(err instanceof ApiError ? err.message : tc("genericError"));
     }
   }
 
@@ -117,15 +126,16 @@ export function EmailTemplatesSection() {
         },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Template updated." });
+      toast({ title: t("updated") });
       setTemplates((prev) =>
-        prev ? prev.map((t) => (t.key === updated.key ? updated : t)) : prev,
+        prev
+          ? prev.map((tpl) => (tpl.key === updated.key ? updated : tpl))
+          : prev,
       );
       setEditTemplate(updated);
     } catch (err) {
       toast({
-        title:
-          err instanceof ApiError ? err.message : "Couldn't update template.",
+        title: err instanceof ApiError ? err.message : t("updateFailed"),
         variant: "destructive",
       });
     }
@@ -149,7 +159,7 @@ export function EmailTemplatesSection() {
       setPreviewResult(result);
     } catch (err) {
       setPreviewError(
-        err instanceof ApiError ? err.message : "Couldn't render preview.",
+        err instanceof ApiError ? err.message : t("previewFailed"),
       );
     } finally {
       setPreviewLoading(false);
@@ -159,7 +169,7 @@ export function EmailTemplatesSection() {
   const columns: ColumnDef<EmailTemplateDto>[] = [
     {
       accessorKey: "name",
-      header: "Template",
+      header: t("template"),
       cell: ({ row }) => (
         <button
           type="button"
@@ -170,13 +180,13 @@ export function EmailTemplatesSection() {
         </button>
       ),
     },
-    { accessorKey: "key", header: "Key" },
+    { accessorKey: "key", header: t("key") },
     {
       accessorKey: "isActive",
-      header: "Status",
+      header: tc("status"),
       cell: ({ row }) => (
         <Badge variant={row.original.isActive ? "success" : "secondary"}>
-          {row.original.isActive ? "Active" : "Inactive"}
+          {row.original.isActive ? t("active") : t("inactive")}
         </Badge>
       ),
     },
@@ -184,19 +194,19 @@ export function EmailTemplatesSection() {
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!templates)
-    return <p className="text-muted-foreground text-sm">Loading…</p>;
+    return <p className="text-muted-foreground text-sm">{tc("loading")}</p>;
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">Email templates</h2>
+      <h2 className="text-lg font-semibold">{t("title")}</h2>
 
       {templates.length === 0 ? (
-        <EmptyState icon={Mail} title="No email templates yet." />
+        <EmptyState icon={Mail} title={t("empty")} />
       ) : (
         <DataTable
           columns={columns}
           data={templates}
-          emptyMessage="No templates."
+          emptyMessage={t("emptyTable")}
         />
       )}
 
@@ -217,18 +227,18 @@ export function EmailTemplatesSection() {
                   noValidate
                 >
                   <div className="space-y-1.5">
-                    <Label htmlFor="template-name">Name</Label>
+                    <Label htmlFor="template-name">{t("name")}</Label>
                     <Input id="template-name" {...editForm.register("name")} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="template-subject">Subject</Label>
+                    <Label htmlFor="template-subject">{t("subject")}</Label>
                     <Input
                       id="template-subject"
                       {...editForm.register("subjectTemplate")}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="template-body">Body</Label>
+                    <Label htmlFor="template-body">{t("body")}</Label>
                     <Textarea
                       id="template-body"
                       rows={8}
@@ -237,7 +247,7 @@ export function EmailTemplatesSection() {
                   </div>
                   <div className="flex items-center justify-between">
                     <Label htmlFor="template-active" className="font-normal">
-                      Active
+                      {t("active")}
                     </Label>
                     <Switch
                       id="template-active"
@@ -250,19 +260,19 @@ export function EmailTemplatesSection() {
                     className="w-full"
                     disabled={editForm.formState.isSubmitting}
                   >
-                    Save changes
+                    {t("saveChanges")}
                   </Button>
                 </form>
 
                 <div className="space-y-3 border-t pt-4">
-                  <h3 className="text-sm font-semibold">Preview</h3>
+                  <h3 className="text-sm font-semibold">{t("preview")}</h3>
                   <p className="text-muted-foreground text-sm">
-                    Render this template with sample variables.
+                    {t("previewHelp")}
                   </p>
                   {previewVariables.map((row, index) => (
                     <div key={index} className="flex gap-2">
                       <Input
-                        placeholder="variable name"
+                        placeholder={t("variableName")}
                         value={row.key}
                         onChange={(e) =>
                           setPreviewVariables((prev) =>
@@ -273,7 +283,7 @@ export function EmailTemplatesSection() {
                         }
                       />
                       <Input
-                        placeholder="value"
+                        placeholder={t("variableValue")}
                         value={row.value}
                         onChange={(e) =>
                           setPreviewVariables((prev) =>
@@ -287,7 +297,7 @@ export function EmailTemplatesSection() {
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label="Remove variable"
+                        aria-label={t("removeVariable")}
                         onClick={() =>
                           setPreviewVariables((prev) =>
                             prev.filter((_, i) => i !== index),
@@ -309,7 +319,7 @@ export function EmailTemplatesSection() {
                       ])
                     }
                   >
-                    <Plus aria-hidden /> Add variable
+                    <Plus aria-hidden /> {t("addVariable")}
                   </Button>
                   <div>
                     <Button
@@ -318,7 +328,7 @@ export function EmailTemplatesSection() {
                       disabled={previewLoading}
                       onClick={handlePreview}
                     >
-                      Render preview
+                      {t("renderPreview")}
                     </Button>
                   </div>
                   {previewError && (
@@ -327,11 +337,15 @@ export function EmailTemplatesSection() {
                   {previewResult && (
                     <div className="space-y-2 rounded-md border p-3 text-sm">
                       <p>
-                        <span className="font-semibold">Subject: </span>
+                        <span className="font-semibold">
+                          {t("previewSubject")}
+                        </span>
                         {previewResult.subject}
                       </p>
                       <div>
-                        <span className="font-semibold">Body:</span>
+                        <span className="font-semibold">
+                          {t("previewBody")}
+                        </span>
                         {/* Shown as text, not rendered HTML — SECURITY.md
                         reserves `dangerouslySetInnerHTML` for sanitized post
                         HTML alone; an email template's own markup is trusted

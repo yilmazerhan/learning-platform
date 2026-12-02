@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { format } from "date-fns";
+import { useFormatter, useTranslations } from "next-intl";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ListChecks } from "lucide-react";
 import { DataTable } from "@/components/app/data-table";
@@ -83,7 +83,23 @@ const STATUS_FILTERS: (JobStatus | "ALL")[] = [
   "CANCELLED",
 ];
 
+const JOB_TYPES = new Set([
+  "EMAIL_SEND",
+  "DIRECTORY_SYNC",
+  "VIDEO_TRANSCODE",
+  "CERTIFICATE_RENDER",
+  "ASSIGNMENT_REMINDER",
+  "TEMP_FILE_CLEANUP",
+  "SESSION_CLEANUP",
+  "RETENTION_CLEANUP",
+]);
+
 export function JobsSection() {
+  const t = useTranslations("adminJobs");
+  const tc = useTranslations("common");
+  const format = useFormatter();
+  const jobTypeLabel = (type: string) =>
+    JOB_TYPES.has(type) ? t(`types.${type}`) : type;
   const { toast } = useToast();
   const [jobs, setJobs] = useState<JobDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +122,7 @@ export function JobsSection() {
       );
       setJobs(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong.");
+      setError(err instanceof ApiError ? err.message : tc("genericError"));
     }
   }
 
@@ -119,7 +135,7 @@ export function JobsSection() {
       setSchedules(data);
     } catch (err) {
       setSchedulesError(
-        err instanceof ApiError ? err.message : "Couldn't load schedules.",
+        err instanceof ApiError ? err.message : t("schedulesLoadFailed"),
       );
     }
   }
@@ -137,11 +153,11 @@ export function JobsSection() {
         {},
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Job queued for retry." });
+      toast({ title: t("retried") });
       await loadJobs(statusFilter);
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Couldn't retry job.",
+        title: err instanceof ApiError ? err.message : t("retryFailed"),
         variant: "destructive",
       });
     }
@@ -154,11 +170,11 @@ export function JobsSection() {
         {},
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Job cancelled." });
+      toast({ title: t("cancelled") });
       await loadJobs(statusFilter);
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Couldn't cancel job.",
+        title: err instanceof ApiError ? err.message : t("cancelFailed"),
         variant: "destructive",
       });
     }
@@ -184,15 +200,14 @@ export function JobsSection() {
         },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Schedule updated." });
+      toast({ title: t("scheduleUpdated") });
       setSchedules((prev) =>
         prev ? prev.map((s) => (s.key === updated.key ? updated : s)) : prev,
       );
       setEditSchedule(null);
     } catch (err) {
       toast({
-        title:
-          err instanceof ApiError ? err.message : "Couldn't save schedule.",
+        title: err instanceof ApiError ? err.message : t("scheduleSaveFailed"),
         variant: "destructive",
       });
     } finally {
@@ -207,41 +222,48 @@ export function JobsSection() {
         {},
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Job enqueued." });
+      toast({ title: t("enqueued") });
       await loadJobs(statusFilter);
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Couldn't enqueue job.",
+        title: err instanceof ApiError ? err.message : t("enqueueFailed"),
         variant: "destructive",
       });
     }
   }
 
   const columns: ColumnDef<JobDto>[] = [
-    { accessorKey: "type", header: "Type" },
+    {
+      accessorKey: "type",
+      header: t("type"),
+      cell: ({ row }) => jobTypeLabel(row.original.type),
+    },
     {
       accessorKey: "status",
-      header: "Status",
+      header: t("statusCol"),
       cell: ({ row }) => (
         <Badge variant={STATUS_VARIANT[row.original.status]}>
-          {row.original.status}
+          {t(`status.${row.original.status}`)}
         </Badge>
       ),
     },
     {
       accessorKey: "attempts",
-      header: "Attempts",
+      header: t("attempts"),
       cell: ({ row }) => `${row.original.attempts}/${row.original.maxAttempts}`,
     },
     {
       accessorKey: "scheduledAt",
-      header: "Scheduled for",
+      header: t("scheduledFor"),
       cell: ({ row }) =>
-        format(new Date(row.original.scheduledAt), "d MMM yyyy HH:mm"),
+        format.dateTime(new Date(row.original.scheduledAt), {
+          dateStyle: "medium",
+          timeStyle: "short",
+        }),
     },
     {
       id: "actions",
-      header: "Actions",
+      header: t("actions"),
       cell: ({ row }) => (
         <div className="flex gap-2">
           {(row.original.status === "DEAD" ||
@@ -252,7 +274,7 @@ export function JobsSection() {
               size="sm"
               onClick={() => handleRetry(row.original)}
             >
-              Retry
+              {t("retry")}
             </Button>
           )}
           {row.original.status === "PENDING" && (
@@ -262,7 +284,7 @@ export function JobsSection() {
               size="sm"
               onClick={() => handleCancel(row.original)}
             >
-              Cancel
+              {tc("cancel")}
             </Button>
           )}
         </div>
@@ -274,7 +296,7 @@ export function JobsSection() {
     <div className="space-y-6">
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Background jobs</h2>
+          <h2 className="text-lg font-semibold">{t("title")}</h2>
           <Select
             value={statusFilter}
             onValueChange={(v) => {
@@ -289,7 +311,7 @@ export function JobsSection() {
             <SelectContent>
               {STATUS_FILTERS.map((s) => (
                 <SelectItem key={s} value={s}>
-                  {s === "ALL" ? "All statuses" : s}
+                  {s === "ALL" ? t("allStatuses") : t(`status.${s}`)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -299,35 +321,37 @@ export function JobsSection() {
         {error ? (
           <ErrorState message={error} onRetry={() => loadJobs(statusFilter)} />
         ) : !jobs ? (
-          <p className="text-muted-foreground text-sm">Loading…</p>
+          <p className="text-muted-foreground text-sm">{tc("loading")}</p>
         ) : jobs.length === 0 ? (
-          <EmptyState icon={ListChecks} title="No jobs match this filter." />
+          <EmptyState icon={ListChecks} title={t("none")} />
         ) : (
-          <DataTable columns={columns} data={jobs} emptyMessage="No jobs." />
+          <DataTable
+            columns={columns}
+            data={jobs}
+            emptyMessage={t("noneTable")}
+          />
         )}
       </div>
 
       <div className="space-y-4">
-        <h3 className="text-sm font-semibold">Job schedules</h3>
+        <h3 className="text-sm font-semibold">{t("schedules")}</h3>
         {schedulesError ? (
           <ErrorState message={schedulesError} onRetry={loadSchedules} />
         ) : schedules === null ? (
-          <p className="text-muted-foreground text-sm">Loading…</p>
+          <p className="text-muted-foreground text-sm">{tc("loading")}</p>
         ) : schedules.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            No job schedules configured.
-          </p>
+          <p className="text-muted-foreground text-sm">{t("noSchedules")}</p>
         ) : (
           <div className="rounded-md border">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Job type</TableHead>
-                  <TableHead>Cron</TableHead>
-                  <TableHead>Timezone</TableHead>
-                  <TableHead>Enabled</TableHead>
-                  <TableHead>Next run</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{t("jobType")}</TableHead>
+                  <TableHead>{t("cron")}</TableHead>
+                  <TableHead>{t("timezone")}</TableHead>
+                  <TableHead>{t("enabled")}</TableHead>
+                  <TableHead>{t("nextRun")}</TableHead>
+                  <TableHead className="text-right">{t("actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -339,19 +363,22 @@ export function JobsSection() {
                         className="font-medium hover:underline"
                         onClick={() => openEditSchedule(s)}
                       >
-                        {s.jobType}
+                        {jobTypeLabel(s.jobType)}
                       </button>
                     </TableCell>
                     <TableCell>{s.cronExpression}</TableCell>
                     <TableCell>{s.timezone}</TableCell>
                     <TableCell>
                       <Badge variant={s.isEnabled ? "success" : "secondary"}>
-                        {s.isEnabled ? "Enabled" : "Disabled"}
+                        {s.isEnabled ? t("enabled") : t("disabled")}
                       </Badge>
                     </TableCell>
                     <TableCell>
                       {s.nextRunAt
-                        ? format(new Date(s.nextRunAt), "d MMM yyyy HH:mm")
+                        ? format.dateTime(new Date(s.nextRunAt), {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })
                         : "—"}
                     </TableCell>
                     <TableCell className="text-right">
@@ -361,7 +388,7 @@ export function JobsSection() {
                         size="sm"
                         onClick={() => handleRunNow(s)}
                       >
-                        Run now
+                        {t("runNow")}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -375,11 +402,13 @@ export function JobsSection() {
       <ConfirmationDialog
         open={editSchedule !== null}
         onOpenChange={(open) => !open && setEditSchedule(null)}
-        title={`Edit ${editSchedule?.jobType ?? ""} schedule`}
+        title={t("editTitle", {
+          type: jobTypeLabel(editSchedule?.jobType ?? ""),
+        })}
         description={
           <div className="space-y-3 text-left">
             <div className="space-y-1.5">
-              <Label htmlFor="schedule-cron">Cron expression</Label>
+              <Label htmlFor="schedule-cron">{t("cronLabel")}</Label>
               <Input
                 id="schedule-cron"
                 value={editCron}
@@ -387,7 +416,7 @@ export function JobsSection() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="schedule-timezone">Timezone</Label>
+              <Label htmlFor="schedule-timezone">{t("timezone")}</Label>
               <Input
                 id="schedule-timezone"
                 value={editTimezone}
@@ -396,7 +425,7 @@ export function JobsSection() {
             </div>
             <div className="flex items-center justify-between">
               <Label htmlFor="schedule-enabled" className="font-normal">
-                Enabled
+                {t("enabled")}
               </Label>
               <Switch
                 id="schedule-enabled"
@@ -406,7 +435,8 @@ export function JobsSection() {
             </div>
           </div>
         }
-        confirmLabel="Save"
+        confirmLabel={tc("save")}
+        cancelLabel={tc("cancel")}
         isConfirming={isSaving}
         onConfirm={handleSaveSchedule}
       />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { format } from "date-fns";
+import { useFormatter, useTranslations } from "next-intl";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ScrollText } from "lucide-react";
 import { DataTable } from "@/components/app/data-table";
@@ -24,6 +24,9 @@ interface AuditLogDto {
 
 /** Read-only — AuditLog is append-only (CLAUDE.md, SECURITY.md): no edit or delete affordance exists anywhere in this section. */
 export function AuditLogsSection() {
+  const t = useTranslations("adminAudit");
+  const tc = useTranslations("common");
+  const format = useFormatter();
   const [logs, setLogs] = useState<AuditLogDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,7 +60,7 @@ export function AuditLogsSection() {
       );
       setLogs(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong.");
+      setError(err instanceof ApiError ? err.message : tc("genericError"));
     }
   }
 
@@ -75,20 +78,30 @@ export function AuditLogsSection() {
   const columns: ColumnDef<AuditLogDto>[] = [
     {
       accessorKey: "createdAt",
-      header: "When",
+      header: t("when"),
       cell: ({ row }) =>
-        format(new Date(row.original.createdAt), "d MMM yyyy HH:mm:ss"),
+        format.dateTime(new Date(row.original.createdAt), {
+          dateStyle: "medium",
+          timeStyle: "medium",
+        }),
     },
     {
       accessorKey: "actorEmail",
-      header: "Actor",
-      cell: ({ row }) => row.original.actorEmail ?? "System",
+      header: t("actor"),
+      cell: ({ row }) => row.original.actorEmail ?? t("system"),
     },
-    { accessorKey: "action", header: "Action" },
-    { accessorKey: "entityType", header: "Entity type" },
+    {
+      accessorKey: "action",
+      header: t("action"),
+      cell: ({ row }) =>
+        t.has(`actions.${row.original.action}`)
+          ? t(`actions.${row.original.action}`)
+          : row.original.action,
+    },
+    { accessorKey: "entityType", header: t("entityType") },
     {
       accessorKey: "entityId",
-      header: "Entity id",
+      header: t("entityId"),
       cell: ({ row }) => row.original.entityId ?? "—",
     },
   ];
@@ -98,9 +111,9 @@ export function AuditLogsSection() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Audit logs</h2>
+        <h2 className="text-lg font-semibold">{t("title")}</h2>
         <Button asChild variant="outline" size="sm">
-          <a href={exportHref}>Export CSV</a>
+          <a href={exportHref}>{t("exportCsv")}</a>
         </Button>
       </div>
       <form
@@ -111,7 +124,7 @@ export function AuditLogsSection() {
         className="flex flex-wrap items-end gap-2"
       >
         <div className="space-y-1.5">
-          <Label htmlFor="audit-filter-action">Action</Label>
+          <Label htmlFor="audit-filter-action">{t("action")}</Label>
           <Input
             id="audit-filter-action"
             value={actionFilter}
@@ -120,7 +133,7 @@ export function AuditLogsSection() {
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="audit-filter-entity-type">Entity type</Label>
+          <Label htmlFor="audit-filter-entity-type">{t("entityType")}</Label>
           <Input
             id="audit-filter-entity-type"
             value={entityTypeFilter}
@@ -129,7 +142,7 @@ export function AuditLogsSection() {
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="audit-filter-entity-id">Entity id</Label>
+          <Label htmlFor="audit-filter-entity-id">{t("entityId")}</Label>
           <Input
             id="audit-filter-entity-id"
             value={entityIdFilter}
@@ -137,7 +150,7 @@ export function AuditLogsSection() {
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="audit-filter-actor">Actor id</Label>
+          <Label htmlFor="audit-filter-actor">{t("actorId")}</Label>
           <Input
             id="audit-filter-actor"
             value={actorIdFilter}
@@ -145,7 +158,7 @@ export function AuditLogsSection() {
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="audit-filter-from">From</Label>
+          <Label htmlFor="audit-filter-from">{t("from")}</Label>
           <Input
             id="audit-filter-from"
             type="date"
@@ -154,7 +167,7 @@ export function AuditLogsSection() {
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="audit-filter-to">To</Label>
+          <Label htmlFor="audit-filter-to">{t("to")}</Label>
           <Input
             id="audit-filter-to"
             type="date"
@@ -163,22 +176,19 @@ export function AuditLogsSection() {
           />
         </div>
         <Button type="submit" variant="outline">
-          Apply filters
+          {t("apply")}
         </Button>
       </form>
 
       {!logs ? (
-        <p className="text-muted-foreground text-sm">Loading…</p>
+        <p className="text-muted-foreground text-sm">{tc("loading")}</p>
       ) : logs.length === 0 ? (
-        <EmptyState
-          icon={ScrollText}
-          title="No audit entries match these filters."
-        />
+        <EmptyState icon={ScrollText} title={t("empty")} />
       ) : (
         <DataTable
           columns={columns}
           data={logs}
-          emptyMessage="No audit entries."
+          emptyMessage={t("emptyTable")}
         />
       )}
     </div>

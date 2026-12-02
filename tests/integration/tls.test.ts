@@ -283,7 +283,7 @@ describe("POST /api/v1/admin/certificate", () => {
     );
     expect(response.status).toBe(422);
     const error = (await response.json()).error;
-    expect(error.message).toMatch(/expired/i);
+    expect(error.message).toMatch(/doldu/i);
   });
 
   it("422s a certificate that does not cover the platform's host name", async () => {

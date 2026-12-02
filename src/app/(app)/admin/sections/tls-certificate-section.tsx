@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { format } from "date-fns";
+import { useFormatter, useTranslations } from "next-intl";
 import { ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,14 +34,16 @@ type CertificateInfoDto =
       })
   | ({ present: false } & UploadHistory);
 
-function expiryBadge(validTo: string) {
+function expiryBadge(validTo: string, t: ReturnType<typeof useTranslations>) {
   const daysLeft = Math.floor(
     (new Date(validTo).getTime() - Date.now()) / 86_400_000,
   );
-  if (daysLeft < 0) return <Badge variant="destructive">Expired</Badge>;
+  if (daysLeft < 0) return <Badge variant="destructive">{t("expired")}</Badge>;
   if (daysLeft <= 30)
-    return <Badge variant="warning">Expires in {daysLeft} days</Badge>;
-  return <Badge variant="success">Valid</Badge>;
+    return (
+      <Badge variant="warning">{t("expiresIn", { count: daysLeft })}</Badge>
+    );
+  return <Badge variant="success">{t("valid")}</Badge>;
 }
 
 /**
@@ -52,6 +54,9 @@ function expiryBadge(validTo: string) {
  * — no restart, no other action needed here.
  */
 export function TlsCertificateSection() {
+  const t = useTranslations("adminTls");
+  const tc = useTranslations("common");
+  const format = useFormatter();
   const { toast } = useToast();
   const [info, setInfo] = useState<CertificateInfoDto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +75,7 @@ export function TlsCertificateSection() {
       );
       setInfo(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong.");
+      setError(err instanceof ApiError ? err.message : tc("genericError"));
     }
   }
 
@@ -98,7 +103,7 @@ export function TlsCertificateSection() {
       if (!response.ok) throw new ApiError(json.error);
 
       setInfo(json.data as CertificateInfoDto);
-      toast({ title: "Certificate uploaded." });
+      toast({ title: t("uploaded") });
       setConfirmOpen(false);
       setFile(null);
       setKeystorePassword("");
@@ -106,10 +111,7 @@ export function TlsCertificateSection() {
       if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (err) {
       toast({
-        title:
-          err instanceof ApiError
-            ? err.message
-            : "Couldn't upload the certificate.",
+        title: err instanceof ApiError ? err.message : t("uploadFailed"),
         variant: "destructive",
       });
     } finally {
@@ -118,52 +120,68 @@ export function TlsCertificateSection() {
   }
 
   if (error) return <ErrorState message={error} onRetry={load} />;
-  if (!info) return <p className="text-muted-foreground text-sm">Loading…</p>;
+  if (!info)
+    return <p className="text-muted-foreground text-sm">{tc("loading")}</p>;
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">TLS certificate</h2>
+      <h2 className="text-lg font-semibold">{t("title")}</h2>
 
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <ShieldCheck className="size-4" aria-hidden />
-            Current certificate
+            {t("current")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           {info.present ? (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                {expiryBadge(info.validTo)}
+                {expiryBadge(info.validTo, t)}
                 {info.isSelfSigned && (
-                  <Badge variant="secondary">Self-signed</Badge>
+                  <Badge variant="secondary">{t("selfSigned")}</Badge>
                 )}
               </div>
               <p>
-                <span className="text-muted-foreground">Subject: </span>
+                <span className="text-muted-foreground">{t("subject")}</span>
                 {info.subject}
               </p>
               <p>
-                <span className="text-muted-foreground">Issuer: </span>
+                <span className="text-muted-foreground">{t("issuer")}</span>
                 {info.issuer}
               </p>
               <p>
-                <span className="text-muted-foreground">Valid: </span>
-                {format(new Date(info.validFrom), "d MMM yyyy")} –{" "}
-                {format(new Date(info.validTo), "d MMM yyyy")}
+                <span className="text-muted-foreground">{t("validRange")}</span>
+                {t("validRangeValue", {
+                  from: format.dateTime(new Date(info.validFrom), {
+                    dateStyle: "medium",
+                  }),
+                  to: format.dateTime(new Date(info.validTo), {
+                    dateStyle: "medium",
+                  }),
+                })}
               </p>
             </>
           ) : (
-            <p className="text-muted-foreground">
-              No certificate found on disk.
-            </p>
+            <p className="text-muted-foreground">{t("none")}</p>
           )}
           {info.lastUploadedAt && (
             <p className="text-muted-foreground text-xs">
-              Last uploaded{" "}
-              {format(new Date(info.lastUploadedAt), "d MMM yyyy, HH:mm")}
-              {info.lastUploadedBy ? ` by ${info.lastUploadedBy}` : ""}.
+              {info.lastUploadedBy
+                ? t("lastUploadedBy", {
+                    when: format.dateTime(new Date(info.lastUploadedAt), {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }),
+                    who: info.lastUploadedBy,
+                  })
+                : t("lastUploaded", {
+                    when: format.dateTime(new Date(info.lastUploadedAt), {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }),
+                  })}
             </p>
           )}
         </CardContent>
@@ -171,17 +189,12 @@ export function TlsCertificateSection() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Upload a new certificate</CardTitle>
+          <CardTitle className="text-base">{t("uploadTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="text-muted-foreground text-sm">
-            Upload a Java KeyStore (.jks) containing exactly one private key
-            entry — the server certificate and its private key. This replaces
-            the certificate nginx serves for every user; a bad upload is
-            rejected before anything changes.
-          </p>
+          <p className="text-muted-foreground text-sm">{t("uploadHelp")}</p>
           <div className="space-y-2">
-            <Label htmlFor="jks-file">Keystore file (.jks)</Label>
+            <Label htmlFor="jks-file">{t("fileLabel")}</Label>
             <Input
               id="jks-file"
               type="file"
@@ -191,7 +204,7 @@ export function TlsCertificateSection() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="keystore-password">Keystore password</Label>
+            <Label htmlFor="keystore-password">{t("keystorePassword")}</Label>
             <Input
               id="keystore-password"
               type="password"
@@ -201,10 +214,7 @@ export function TlsCertificateSection() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="key-password">
-              Private key password (leave blank if the same as the keystore
-              password)
-            </Label>
+            <Label htmlFor="key-password">{t("keyPassword")}</Label>
             <Input
               id="key-password"
               type="password"
@@ -218,7 +228,7 @@ export function TlsCertificateSection() {
             disabled={!file || !keystorePassword}
             onClick={() => setConfirmOpen(true)}
           >
-            Upload certificate
+            {t("uploadButton")}
           </Button>
         </CardContent>
       </Card>
@@ -226,9 +236,10 @@ export function TlsCertificateSection() {
       <ConfirmationDialog
         open={confirmOpen}
         onOpenChange={(open) => !uploading && setConfirmOpen(open)}
-        title="Replace the TLS certificate?"
-        description="This replaces the certificate every user's browser sees over HTTPS. It's validated before anything changes, but double-check you have the right file."
-        confirmLabel="Upload"
+        title={t("confirmTitle")}
+        description={t("confirmDescription")}
+        confirmLabel={t("confirmLabel")}
+        cancelLabel={tc("cancel")}
         variant="destructive"
         isConfirming={uploading}
         onConfirm={confirmUpload}

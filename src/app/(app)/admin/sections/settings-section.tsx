@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,18 +36,19 @@ import { TlsCertificateSection } from "./tls-certificate-section";
  * way).
  */
 export function SettingsSection({ canEdit }: { canEdit: boolean }) {
+  const t = useTranslations("adminSettings");
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">Ayarlar</h2>
+      <h2 className="text-lg font-semibold">{t("title")}</h2>
       <Tabs defaultValue="general">
         <TabsList>
-          <TabsTrigger value="general">Genel</TabsTrigger>
-          <TabsTrigger value="logo">Logo</TabsTrigger>
-          <TabsTrigger value="ssl">SSL sertifikası</TabsTrigger>
-          <TabsTrigger value="email">E-posta</TabsTrigger>
-          <TabsTrigger value="quiz">Sınav</TabsTrigger>
-          <TabsTrigger value="certificate">Sertifika</TabsTrigger>
-          <TabsTrigger value="privacy">Gizlilik</TabsTrigger>
+          <TabsTrigger value="general">{t("tabGeneral")}</TabsTrigger>
+          <TabsTrigger value="logo">{t("tabLogo")}</TabsTrigger>
+          <TabsTrigger value="ssl">{t("tabSsl")}</TabsTrigger>
+          <TabsTrigger value="email">{t("tabEmail")}</TabsTrigger>
+          <TabsTrigger value="quiz">{t("tabQuiz")}</TabsTrigger>
+          <TabsTrigger value="certificate">{t("tabCertificate")}</TabsTrigger>
+          <TabsTrigger value="privacy">{t("tabPrivacy")}</TabsTrigger>
         </TabsList>
         <TabsContent value="general">
           <GeneralTab canEdit={canEdit} />
@@ -85,6 +87,7 @@ interface Branding {
 }
 
 function useBranding() {
+  const t = useTranslations("adminSettings");
   const [data, setData] = useState<Branding | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
@@ -92,9 +95,9 @@ function useBranding() {
     try {
       setData(await getJson<Branding>("/api/v1/admin/branding"));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Bir sorun oluştu.");
+      setError(err instanceof ApiError ? err.message : t("genericError"));
     }
-  }, []);
+  }, [t]);
   useEffect(() => {
     load();
   }, [load]);
@@ -106,6 +109,7 @@ function errorMessage(err: unknown, fallback: string): string {
 }
 
 function GeneralTab({ canEdit }: { canEdit: boolean }) {
+  const t = useTranslations("adminSettings");
   const { toast } = useToast();
   const router = useRouter();
   const { data, error, reload } = useBranding();
@@ -118,7 +122,7 @@ function GeneralTab({ canEdit }: { canEdit: boolean }) {
 
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data)
-    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+    return <p className="text-muted-foreground text-sm">{t("loading")}</p>;
 
   async function save() {
     setSaving(true);
@@ -128,12 +132,12 @@ function GeneralTab({ canEdit }: { canEdit: boolean }) {
         { name },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Platform adı kaydedildi." });
+      toast({ title: t("general.saved") });
       await reload();
       router.refresh(); // the header is a server component
     } catch (err) {
       toast({
-        title: errorMessage(err, "Platform adı kaydedilemedi."),
+        title: errorMessage(err, t("general.saveFailed")),
         variant: "destructive",
       });
     } finally {
@@ -144,11 +148,11 @@ function GeneralTab({ canEdit }: { canEdit: boolean }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Platform adı</CardTitle>
+        <CardTitle className="text-base">{t("general.title")}</CardTitle>
       </CardHeader>
       <CardContent className="max-w-md space-y-3">
         <div className="space-y-1.5">
-          <Label htmlFor="platform-name">Ad</Label>
+          <Label htmlFor="platform-name">{t("general.name")}</Label>
           <Input
             id="platform-name"
             value={name}
@@ -156,17 +160,14 @@ function GeneralTab({ canEdit }: { canEdit: boolean }) {
             disabled={!canEdit}
             onChange={(e) => setName(e.target.value)}
           />
-          <p className="text-muted-foreground text-xs">
-            Üst menüde, tarayıcı sekmesinde, giriş sayfasında, e-postalarda ve
-            sertifikalarda görünür.
-          </p>
+          <p className="text-muted-foreground text-xs">{t("general.hint")}</p>
         </div>
         {canEdit && (
           <Button
             onClick={save}
             disabled={saving || !name.trim() || name === data.name}
           >
-            Kaydet
+            {t("save")}
           </Button>
         )}
       </CardContent>
@@ -175,6 +176,7 @@ function GeneralTab({ canEdit }: { canEdit: boolean }) {
 }
 
 function LogoTab({ canEdit }: { canEdit: boolean }) {
+  const t = useTranslations("adminSettings");
   const { toast } = useToast();
   const router = useRouter();
   const { data, error, reload } = useBranding();
@@ -183,7 +185,7 @@ function LogoTab({ canEdit }: { canEdit: boolean }) {
 
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data)
-    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+    return <p className="text-muted-foreground text-sm">{t("loading")}</p>;
 
   async function upload(file: File) {
     setBusy(true);
@@ -191,12 +193,12 @@ function LogoTab({ canEdit }: { canEdit: boolean }) {
       await sendFile("/api/v1/admin/branding/logo", "PUT", file, {
         csrfCookieName: CSRF_COOKIE_NAME,
       });
-      toast({ title: "Logo güncellendi." });
+      toast({ title: t("logo.updated") });
       await reload();
       router.refresh();
     } catch (err) {
       toast({
-        title: errorMessage(err, "Logo yüklenemedi."),
+        title: errorMessage(err, t("logo.uploadFailed")),
         variant: "destructive",
       });
     } finally {
@@ -211,12 +213,12 @@ function LogoTab({ canEdit }: { canEdit: boolean }) {
       await deleteJson("/api/v1/admin/branding/logo", {
         csrfCookieName: CSRF_COOKIE_NAME,
       });
-      toast({ title: "Logo kaldırıldı." });
+      toast({ title: t("logo.removed") });
       await reload();
       router.refresh();
     } catch (err) {
       toast({
-        title: errorMessage(err, "Logo kaldırılamadı."),
+        title: errorMessage(err, t("logo.removeFailed")),
         variant: "destructive",
       });
     } finally {
@@ -227,7 +229,7 @@ function LogoTab({ canEdit }: { canEdit: boolean }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Logo</CardTitle>
+        <CardTitle className="text-base">{t("logo.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="bg-muted flex h-28 w-64 items-center justify-center rounded-md border">
@@ -235,19 +237,16 @@ function LogoTab({ canEdit }: { canEdit: boolean }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={`/api/v1/branding/logo?v=${data.logo.version}`}
-              alt={`${data.name} logosu`}
+              alt={t("logo.alt", { name: data.name })}
               className="max-h-24 max-w-56 object-contain"
             />
           ) : (
             <span className="text-muted-foreground text-sm">
-              Logo yüklenmedi; platform adı gösterilir.
+              {t("logo.none")}
             </span>
           )}
         </div>
-        <p className="text-muted-foreground text-xs">
-          PNG, JPEG veya WebP, en fazla 2 MB. SVG güvenlik nedeniyle kabul
-          edilmez. Görsel en fazla 512 × 512 piksele küçültülür.
-        </p>
+        <p className="text-muted-foreground text-xs">{t("logo.hint")}</p>
         {canEdit && (
           <div className="flex flex-wrap gap-2">
             <input
@@ -256,7 +255,7 @@ function LogoTab({ canEdit }: { canEdit: boolean }) {
               accept="image/png,image/jpeg,image/webp"
               className="sr-only"
               id="logo-file"
-              aria-label="Logo dosyası seç"
+              aria-label={t("logo.fileLabel")}
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) void upload(file);
@@ -267,7 +266,7 @@ function LogoTab({ canEdit }: { canEdit: boolean }) {
               disabled={busy}
               onClick={() => inputRef.current?.click()}
             >
-              {data.logo.present ? "Logoyu değiştir" : "Logo yükle"}
+              {data.logo.present ? t("logo.change") : t("logo.upload")}
             </Button>
             {data.logo.present && (
               <Button
@@ -276,7 +275,7 @@ function LogoTab({ canEdit }: { canEdit: boolean }) {
                 disabled={busy}
                 onClick={remove}
               >
-                Logoyu kaldır
+                {t("logo.remove")}
               </Button>
             )}
           </div>
@@ -298,6 +297,7 @@ interface SmtpDto {
 }
 
 function EmailTab({ canEdit }: { canEdit: boolean }) {
+  const t = useTranslations("adminSettings");
   const { toast } = useToast();
   const [stored, setStored] = useState<SmtpDto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -321,16 +321,16 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
       setPassword("");
       setClearPassword(false);
     } catch (err) {
-      setError(errorMessage(err, "Bir sorun oluştu."));
+      setError(errorMessage(err, t("genericError")));
     }
-  }, []);
+  }, [t]);
   useEffect(() => {
     load();
   }, [load]);
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!form || !stored)
-    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+    return <p className="text-muted-foreground text-sm">{t("loading")}</p>;
 
   function body() {
     const f = form as SmtpDto;
@@ -357,13 +357,13 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
       await putJson("/api/v1/admin/email/settings", body(), {
         csrfCookieName: CSRF_COOKIE_NAME,
       });
-      toast({ title: "E-posta ayarları kaydedildi." });
+      toast({ title: t("email.saved") });
       await load();
     } catch (err) {
       const detail =
         err instanceof ApiError && err.details?.[0]
           ? `${err.details[0].message}`
-          : errorMessage(err, "E-posta ayarları kaydedilemedi.");
+          : errorMessage(err, t("email.saveFailed"));
       toast({ title: detail, variant: "destructive" });
     } finally {
       setSaving(false);
@@ -383,7 +383,7 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
     } catch (err) {
       setTestResult({
         ok: false,
-        message: errorMessage(err, "Test e-postası gönderilemedi."),
+        message: errorMessage(err, t("email.testFailed")),
       });
     } finally {
       setTesting(false);
@@ -394,12 +394,12 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">E-posta (SMTP)</CardTitle>
+        <CardTitle className="text-base">{t("email.title")}</CardTitle>
       </CardHeader>
       <CardContent className="max-w-xl space-y-4">
         <div className="flex items-center justify-between">
           <Label htmlFor="smtp-enabled" className="font-normal">
-            E-posta gönderimi açık
+            {t("email.enabled")}
           </Label>
           <Switch
             id="smtp-enabled"
@@ -410,7 +410,7 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="smtp-host">Sunucu</Label>
+            <Label htmlFor="smtp-host">{t("email.host")}</Label>
             <Input
               id="smtp-host"
               value={form.host}
@@ -419,7 +419,7 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="smtp-port">Port</Label>
+            <Label htmlFor="smtp-port">{t("email.port")}</Label>
             <Input
               id="smtp-port"
               type="number"
@@ -432,7 +432,7 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
           </div>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="smtp-security">Bağlantı güvenliği</Label>
+          <Label htmlFor="smtp-security">{t("email.security")}</Label>
           <Select
             value={form.security}
             disabled={disabled}
@@ -444,13 +444,13 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
             <SelectContent>
               <SelectItem value="STARTTLS">STARTTLS</SelectItem>
               <SelectItem value="TLS">TLS (SSL)</SelectItem>
-              <SelectItem value="NONE">Yok (önerilmez)</SelectItem>
+              <SelectItem value="NONE">{t("email.securityNone")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="smtp-username">Kullanıcı adı</Label>
+            <Label htmlFor="smtp-username">{t("email.username")}</Label>
             <Input
               id="smtp-username"
               autoComplete="off"
@@ -460,7 +460,7 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="smtp-password">Parola</Label>
+            <Label htmlFor="smtp-password">{t("email.password")}</Label>
             <Input
               id="smtp-password"
               type="password"
@@ -468,7 +468,7 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
               value={password}
               placeholder={
                 stored.hasPassword && !clearPassword
-                  ? "Tanımlı — değiştirmek için yazın"
+                  ? t("email.passwordStored")
                   : ""
               }
               disabled={disabled}
@@ -482,24 +482,24 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
                   disabled={disabled}
                   onChange={(e) => setClearPassword(e.target.checked)}
                 />
-                Kayıtlı parolayı sil
+                {t("email.clearPassword")}
               </label>
             )}
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="smtp-from">Gönderen adresi</Label>
+            <Label htmlFor="smtp-from">{t("email.from")}</Label>
             <Input
               id="smtp-from"
               value={form.fromAddress}
-              placeholder="noreply@sirket.com"
+              placeholder={t("email.fromPlaceholder")}
               disabled={disabled}
               onChange={(e) => update("fromAddress", e.target.value)}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="smtp-reply">Yanıt adresi (isteğe bağlı)</Label>
+            <Label htmlFor="smtp-reply">{t("email.replyTo")}</Label>
             <Input
               id="smtp-reply"
               value={form.replyTo ?? ""}
@@ -511,16 +511,16 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
         {canEdit && (
           <>
             <Button onClick={save} disabled={saving}>
-              Kaydet
+              {t("save")}
             </Button>
             <div className="space-y-2 border-t pt-4">
-              <Label htmlFor="smtp-test-to">Test e-postası</Label>
+              <Label htmlFor="smtp-test-to">{t("email.testLabel")}</Label>
               <div className="flex gap-2">
                 <Input
                   id="smtp-test-to"
                   type="email"
                   value={testTo}
-                  placeholder="alici@sirket.com"
+                  placeholder={t("email.testPlaceholder")}
                   onChange={(e) => setTestTo(e.target.value)}
                 />
                 <Button
@@ -529,11 +529,11 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
                   onClick={sendTest}
                   disabled={testing || !testTo}
                 >
-                  {testing ? "Gönderiliyor…" : "Gönder"}
+                  {testing ? t("email.sending") : t("email.send")}
                 </Button>
               </div>
               <p className="text-muted-foreground text-xs">
-                Formdaki değerler kaydedilmeden denenir.
+                {t("email.testHint")}
               </p>
               {testResult && (
                 <p
@@ -556,6 +556,7 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
 }
 
 function QuizTab({ canEdit }: { canEdit: boolean }) {
+  const t = useTranslations("adminSettings");
   const { toast } = useToast();
   const [value, setValue] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -574,10 +575,10 @@ function QuizTab({ canEdit }: { canEdit: boolean }) {
         { maxAttempts: Number(value) },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Deneme hakkı kaydedildi." });
+      toast({ title: t("quiz.saved") });
     } catch (err) {
       toast({
-        title: errorMessage(err, "Kaydedilemedi."),
+        title: errorMessage(err, t("saveFailed")),
         variant: "destructive",
       });
     } finally {
@@ -586,15 +587,15 @@ function QuizTab({ canEdit }: { canEdit: boolean }) {
   }
 
   if (value === null)
-    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+    return <p className="text-muted-foreground text-sm">{t("loading")}</p>;
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Sınav deneme hakkı</CardTitle>
+        <CardTitle className="text-base">{t("quiz.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="space-y-1">
-          <Label htmlFor="quiz-attempts">Varsayılan deneme sayısı</Label>
+          <Label htmlFor="quiz-attempts">{t("quiz.defaultAttempts")}</Label>
           <Input
             id="quiz-attempts"
             type="number"
@@ -605,15 +606,11 @@ function QuizTab({ canEdit }: { canEdit: boolean }) {
             disabled={!canEdit}
             onChange={(e) => setValue(e.target.value)}
           />
-          <p className="text-muted-foreground text-xs">
-            Hakkı biten katılımcı bölümün videolarını yeniden izler ve hakkı
-            baştan başlar. Tek bir sınav için ayrı bir sayı, kurs oluşturucuda
-            belirlenir.
-          </p>
+          <p className="text-muted-foreground text-xs">{t("quiz.hint")}</p>
         </div>
         {canEdit && (
           <Button disabled={saving} onClick={() => void save()}>
-            Kaydet
+            {t("save")}
           </Button>
         )}
       </CardContent>
@@ -629,38 +626,40 @@ interface CertTemplate {
 }
 
 function CertificateTab({ canEdit }: { canEdit: boolean }) {
+  const t = useTranslations("adminSettings");
   const { toast } = useToast();
-  const [t, setT] = useState<CertTemplate | null>(null);
+  const [tpl, setTpl] = useState<CertTemplate | null>(null);
 
   useEffect(() => {
     getJson<CertTemplate>("/api/v1/admin/certificate-template")
-      .then(setT)
+      .then(setTpl)
       .catch(() => undefined);
   }, []);
 
   async function save() {
     try {
-      await putJson("/api/v1/admin/certificate-template", t, {
+      await putJson("/api/v1/admin/certificate-template", tpl, {
         csrfCookieName: CSRF_COOKIE_NAME,
       });
-      toast({ title: "Sertifika şablonu kaydedildi." });
+      toast({ title: t("certificate.saved") });
     } catch (err) {
       toast({
-        title: errorMessage(err, "Kaydedilemedi."),
+        title: errorMessage(err, t("saveFailed")),
         variant: "destructive",
       });
     }
   }
 
-  if (!t) return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+  if (!tpl)
+    return <p className="text-muted-foreground text-sm">{t("loading")}</p>;
   const field = (key: keyof CertTemplate, label: string, hint?: string) => (
     <div className="space-y-1">
       <Label htmlFor={`cert-${key}`}>{label}</Label>
       <Input
         id={`cert-${key}`}
-        value={t[key]}
+        value={tpl[key]}
         disabled={!canEdit}
-        onChange={(e) => setT({ ...t, [key]: e.target.value })}
+        onChange={(e) => setTpl({ ...tpl, [key]: e.target.value })}
       />
       {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
     </div>
@@ -668,18 +667,14 @@ function CertificateTab({ canEdit }: { canEdit: boolean }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Sertifika şablonu</CardTitle>
+        <CardTitle className="text-base">{t("certificate.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {field("heading", "Başlık")}
-        {field(
-          "body",
-          "Metin",
-          "{name} ve {course} yer tutucuları kişi ve eğitim adıyla değişir. Logo, Genel/Logo sekmesinden gelir.",
-        )}
-        {field("signerName", "İmzalayan")}
-        {field("signerTitle", "İmzalayanın unvanı")}
-        {canEdit && <Button onClick={() => void save()}>Kaydet</Button>}
+        {field("heading", t("certificate.heading"))}
+        {field("body", t("certificate.body"), t("certificate.bodyHint"))}
+        {field("signerName", t("certificate.signerName"))}
+        {field("signerTitle", t("certificate.signerTitle"))}
+        {canEdit && <Button onClick={() => void save()}>{t("save")}</Button>}
         <BackgroundPicker canEdit={canEdit} />
       </CardContent>
     </Card>
@@ -694,6 +689,7 @@ interface BackgroundInfo {
 
 /** Uploads the PDF page drawn behind every certificate (borders, artwork). */
 function BackgroundPicker({ canEdit }: { canEdit: boolean }) {
+  const t = useTranslations("adminSettings");
   const { toast } = useToast();
   const [info, setInfo] = useState<BackgroundInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -716,10 +712,10 @@ function BackgroundPicker({ canEdit }: { canEdit: boolean }) {
           { csrfCookieName: CSRF_COOKIE_NAME },
         ),
       );
-      toast({ title: "Sertifika arka planı güncellendi." });
+      toast({ title: t("background.updated") });
     } catch (err) {
       toast({
-        title: errorMessage(err, "PDF yüklenemedi."),
+        title: errorMessage(err, t("background.uploadFailed")),
         variant: "destructive",
       });
     } finally {
@@ -735,10 +731,10 @@ function BackgroundPicker({ canEdit }: { canEdit: boolean }) {
         csrfCookieName: CSRF_COOKIE_NAME,
       });
       setInfo({ present: false, width: null, height: null });
-      toast({ title: "Arka plan kaldırıldı." });
+      toast({ title: t("background.removed") });
     } catch (err) {
       toast({
-        title: errorMessage(err, "Kaldırılamadı."),
+        title: errorMessage(err, t("background.removeFailed")),
         variant: "destructive",
       });
     } finally {
@@ -749,19 +745,15 @@ function BackgroundPicker({ canEdit }: { canEdit: boolean }) {
   if (!info) return null;
   return (
     <div className="space-y-2 border-t pt-4">
-      <h3 className="text-sm font-semibold">Arka plan (PDF)</h3>
-      <p className="text-muted-foreground text-xs">
-        Kenarlık ve tasarımı PDF olarak yükleyin; ad, eğitim, tarih, numara,
-        imza ve QR kodu üzerine yazılır. A4 yatay (297 × 210 mm), en fazla 5 MB.
-        Yalnızca ilk sayfa kullanılır. Yerleşim: üstte logo ve başlık, ortada ad
-        ve metin, sol altta tarih ve numara, alt ortada imza, sağ altta QR kod;
-        bu alanları şablonda boş bırakın. Yeni şablon yalnızca bundan sonra
-        verilen sertifikalara uygulanır.
-      </p>
+      <h3 className="text-sm font-semibold">{t("background.title")}</h3>
+      <p className="text-muted-foreground text-xs">{t("background.help")}</p>
       <p className="text-sm">
         {info.present
-          ? `Yüklü şablon: ${info.width} × ${info.height} pt`
-          : "Şablon yüklenmedi; yerleşik kenarlık kullanılır."}
+          ? t("background.loaded", {
+              width: info.width ?? 0,
+              height: info.height ?? 0,
+            })
+          : t("background.notLoaded")}
       </p>
       <div className="flex flex-wrap gap-2">
         {canEdit && (
@@ -772,7 +764,7 @@ function BackgroundPicker({ canEdit }: { canEdit: boolean }) {
               accept="application/pdf"
               className="sr-only"
               id="cert-background-file"
-              aria-label="Sertifika şablonu PDF dosyası seç"
+              aria-label={t("background.fileLabel")}
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) void upload(file);
@@ -783,7 +775,7 @@ function BackgroundPicker({ canEdit }: { canEdit: boolean }) {
               disabled={busy}
               onClick={() => inputRef.current?.click()}
             >
-              {info.present ? "Şablonu değiştir" : "Şablon PDF'i yükle"}
+              {info.present ? t("background.change") : t("background.upload")}
             </Button>
             {info.present && (
               <Button
@@ -792,14 +784,14 @@ function BackgroundPicker({ canEdit }: { canEdit: boolean }) {
                 disabled={busy}
                 onClick={() => void remove()}
               >
-                Şablonu kaldır
+                {t("background.remove")}
               </Button>
             )}
           </>
         )}
         <Button variant="outline" asChild>
           <a href="/api/v1/admin/certificate-template/preview" download>
-            Örnek sertifikayı indir
+            {t("background.sample")}
           </a>
         </Button>
       </div>
@@ -808,6 +800,7 @@ function BackgroundPicker({ canEdit }: { canEdit: boolean }) {
 }
 
 function PrivacyTab({ canEdit }: { canEdit: boolean }) {
+  const t = useTranslations("adminSettings");
   const { toast } = useToast();
   const [text, setText] = useState<string | null>(null);
   const [version, setVersion] = useState(1);
@@ -831,27 +824,27 @@ function PrivacyTab({ canEdit }: { canEdit: boolean }) {
       );
       setVersion(n.version);
       setNewVersion(false);
-      toast({ title: "Aydınlatma metni kaydedildi." });
+      toast({ title: t("privacy.saved") });
     } catch (err) {
       toast({
-        title: errorMessage(err, "Kaydedilemedi."),
+        title: errorMessage(err, t("saveFailed")),
         variant: "destructive",
       });
     }
   }
 
   if (text === null)
-    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+    return <p className="text-muted-foreground text-sm">{t("loading")}</p>;
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">
-          Aydınlatma metni (sürüm {version})
+          {t("privacy.title", { version })}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="space-y-1">
-          <Label htmlFor="privacy-text">Metin</Label>
+          <Label htmlFor="privacy-text">{t("privacy.text")}</Label>
           <textarea
             id="privacy-text"
             className="border-input bg-background min-h-40 w-full rounded-md border px-3 py-2 text-sm"
@@ -868,9 +861,9 @@ function PrivacyTab({ canEdit }: { canEdit: boolean }) {
             disabled={!canEdit}
             onChange={(e) => setNewVersion(e.target.checked)}
           />
-          Yeni sürüm olarak yayımla (herkes yeniden onaylar)
+          {t("privacy.newVersion")}
         </label>
-        {canEdit && <Button onClick={() => void save()}>Kaydet</Button>}
+        {canEdit && <Button onClick={() => void save()}>{t("save")}</Button>}
       </CardContent>
     </Card>
   );
