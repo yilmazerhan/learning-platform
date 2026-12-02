@@ -181,18 +181,24 @@ export async function issueCertificate(
     });
     const key = `certificates/${cert.id}.pdf`;
     await getFileStorage().save({ key, data: Readable.from(pdf) });
-    cert = await prisma.certificate.update({
-      where: { id: cert.id },
+    // Several runs may render at once; only the one that records the file notifies.
+    const claimed = await prisma.certificate.updateMany({
+      where: { id: cert.id, storageKey: null },
       data: { storageKey: key },
     });
-    await writeNotification({
-      recipientId: cert.userId,
-      type: "CERTIFICATE_ISSUED",
-      title: "Sertifikanız hazır",
-      body: `"${cert.courseTitle}" eğitimi için sertifikanız hazır.`,
-      entityType: "certificates",
-      entityId: cert.id,
+    cert = await prisma.certificate.findUniqueOrThrow({
+      where: { id: cert.id },
     });
+    if (claimed.count === 1) {
+      await writeNotification({
+        recipientId: cert.userId,
+        type: "CERTIFICATE_ISSUED",
+        title: "Sertifikanız hazır",
+        body: `"${cert.courseTitle}" eğitimi için sertifikanız hazır.`,
+        entityType: "certificates",
+        entityId: cert.id,
+      });
+    }
   }
   return toDto(cert);
 }

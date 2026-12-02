@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1–F11 tamamlandı. F12 sırada.
+**Durum:** F1–F12 tamamlandı (K2 bitti). F13 sırada.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -1180,7 +1180,7 @@ Kararlar ve sapmalar:
 - Doğrulama yalnızca giriş yapmış kişiye açık (iç ağ); QR kod yabancı biri tarafından okutulursa giriş sayfasına düşer.
 - Çok sürümlü kurslarda sertifika, kaydın bağlı olduğu sürümü (`versionId`) kaydeder.
 
-#### F12 · Raporlar ve aktivite kayıtları — M
+#### F12 · Raporlar ve aktivite kayıtları — M — **tamamlandı**
 
 **Kapsam:**
 
@@ -1196,6 +1196,38 @@ değerlerle eşleşiyor; CSV formül enjeksiyonu koruması geçiyor; Eğitmen ba
 bir kursun raporunu API'den de alamıyor.
 
 ---
+
+**Faz raporu (F12).** `src/modules/reports`: beş rapor, hepsi sunucuda
+kapsamlanır (Admin tüm kurslar; Eğitmen yalnızca kendi kursları, başka kurs
+istemek 403) ve tek fonksiyonla ekrana, JSON'a ve CSV'ye gider.
+Kullanıcı ilerleme (kayıt başına: ilerleme %, geçilen bölüm, döngü, sınav
+denemesi, sertifika no/tarihi), etkinlik kayıtları (kişi bazında video izleme
+oturumu ve süresi, kabul edilmeyen saniyeler, sınav denemesi/puan/döngü,
+sertifika, kayıt/atama; en yeni üstte), kurs (bölüm başına kayıtlı, sınavı açan,
+geçen, bekleyen, yeniden izleyen, 1./2./3.+ denemede geçen dağılımı), atama
+(başlamadı/devam ediyor/tamamladı/gecikti/iptal) ve sertifika raporu. Filtre:
+kurs, kişi (ad/e-posta), durum, tarih aralığı. CSV mevcut tek koruyucudan geçer
+(`= + - @`, sekme ve satır başı önüne `'`). Her rapor çalıştırması `REPORT_RUN`
+olarak denetim kaydına yazılır. `/reports` ekranı: sekmeler, filtreler, özet,
+kurs raporunda bölüm çubukları, CSV/JSON indirme.
+
+Testler: 13 entegrasyon (sabit veriyle: Ada ikinci denemede geçip sertifika alır,
+Cem üç kez kalıp videolara gönderilir, Bob atanıp gecikir; beklenen sayılar her
+raporda eşleşir; TC8: bir kişinin izleme ve deneme listesi, puanlar, döngü,
+sertifika tarihi; tarih ve kişi süzgeci; Eğitmen başka kursu hiçbir rapor türünde
+alamaz ve kapsamsız istekte yalnızca kendininkini görür; Katılımcı reddi; denetim;
+CSV formül koruması) ve 2 uçtan uca (Admin gezinir, CSV/JSON alır, axe temiz;
+Eğitmen yabancı kursta 403, Katılımcı 404/403). Toplam 27 uçtan uca test.
+Bu fazda ayrıca F11'de aralıklı görülen bir yarış düzeltildi: aynı sertifikayı eş
+zamanlı üreten iki çalıştırma, PDF'i kaydeden dışında bildirim göndermiyor.
+
+Kararlar ve sapmalar:
+
+- Grafik olarak yalnızca kurs raporunda bölüm çubukları var; zaman serisi grafikleri yapılmadı (kayıt sayısı küçük, tablo yeterli).
+- Her rapor en çok 5000 satır döner; ekranda ilk 200 gösterilir, kalanı dışa aktarmayla alınır.
+- "Kişi" filtresi ad veya e-posta içerir araması; API ayrıca `userId` alır.
+- Rapor izni ayrı bir yetkidir (`REPORT_VIEW`; Admin ve Eğitmen rollerinde var); yalnızca atama izni olan kişi atama raporunu göremez.
+- Tarihler JSON ve CSV'de ISO-8601 (UTC); ekranda Türkiye biçimiyle gösterilir.
 
 ### K3 · Üretime hazırlık ve pilot
 
