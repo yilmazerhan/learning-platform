@@ -27,5 +27,16 @@
   "noVideo": "This lesson has no video yet.",
   "overview": "Overview",
   "passRate": "Pass rate: {rate}%",
-  "coursePage": "Course page"
+  "coursePage": "Course page",
+  "lessonEnded": "The lesson video has ended.",
+  "notCompletedHint": "This lesson is not counted as complete yet. Watch the parts you skipped.",
+  "nextLesson": "Next lesson: {title}",
+  "nextSection": "Go to the next section: {title}",
+  "sectionQuizOpen": "You finished the last lesson of the section. The end-of-section quiz is open.",
+  "startSectionQuiz": "Start the section quiz",
+  "sectionQuizPassed": "You passed this section's quiz.",
+  "sectionQuizRewatch": "You are out of attempts. You need to watch the section's videos again.",
+  "rewatchSection": "Watch the section again",
+  "sectionQuizLocked": "The section quiz opens once every lesson in the section is complete.",
+  "courseEndReached": "You finished the last lesson of the course."
 }

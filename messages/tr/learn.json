@@ -27,5 +27,16 @@
   "noVideo": "Bu derste henüz video yok.",
   "overview": "Genel bakış",
   "passRate": "Geçme yüzdesi: %{rate}",
-  "coursePage": "Kurs sayfası"
+  "coursePage": "Kurs sayfası",
+  "lessonEnded": "Ders videosu bitti.",
+  "notCompletedHint": "Bu ders henüz tamamlanmış sayılmadı. Atladığınız kısımları izleyin.",
+  "nextLesson": "Sonraki ders: {title}",
+  "nextSection": "Sonraki bölüme geç: {title}",
+  "sectionQuizOpen": "Bölümün son dersini bitirdiniz. Bölüm sonu testi açıldı.",
+  "startSectionQuiz": "Bölüm testini başlat",
+  "sectionQuizPassed": "Bu bölümün testini geçtiniz.",
+  "sectionQuizRewatch": "Test hakkınız bitti. Bölümün videolarını yeniden izlemeniz gerekiyor.",
+  "rewatchSection": "Bölümü baştan izle",
+  "sectionQuizLocked": "Bölüm testi, bölümdeki tüm dersler tamamlanınca açılır.",
+  "courseEndReached": "Kursun son dersini bitirdiniz."
 }

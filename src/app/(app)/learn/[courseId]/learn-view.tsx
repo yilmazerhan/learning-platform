@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { CheckCircle2, Circle, Lock, LockOpen } from "lucide-react";
@@ -12,6 +12,7 @@ import { CSRF_COOKIE_NAME, getCsrfToken, getJson } from "@/lib/api-client";
 import { formatDuration } from "@/lib/format";
 import type { AttemptResultDto } from "@/modules/assessments";
 import { QuizPanel } from "./quiz-panel";
+import { nextStep, type NextStep } from "./next-step";
 import type {
   LearningDto,
   LearningLessonDto,
@@ -37,11 +38,26 @@ export function LearnView({
       initial.continueLessonId,
   );
   const [announcement, setAnnouncement] = useState("");
+  // The lesson whose video just ended, and the one whose end the server has already judged.
+  const [endedId, setEndedId] = useState<string | null>(null);
+  const [judgedId, setJudgedId] = useState<string | null>(null);
+  const endPanel = useRef<HTMLDivElement>(null);
   const [quizSectionId, setQuizSectionId] = useState<string | null>(null);
   const sessions = useRef(new Map<string, string>());
   const selected = lessons.find((l) => l.id === selectedId) ?? null;
   const quizSection = view.sections.find((s) => s.id === quizSectionId) ?? null;
   const lastResult = useRef<AttemptResultDto | undefined>(undefined);
+
+  /** Moving to another lesson clears the "video ended" state of the previous one. */
+  function selectLesson(id: string) {
+    setEndedId(null);
+    setJudgedId(null);
+    setSelectedId(id);
+  }
+
+  useEffect(() => {
+    if (endedId && endedId === selectedId) endPanel.current?.focus();
+  }, [endedId, selectedId]);
 
   async function reload() {
     setView(
@@ -55,7 +71,7 @@ export function LearnView({
     // After running out of attempts, send the learner to the section's first lesson.
     if (result?.rewatchRequired && sectionId) {
       const first = view.sections.find((s) => s.id === sectionId)?.lessons[0];
-      if (first) setSelectedId(first.id);
+      if (first) selectLesson(first.id);
     }
   }
 
@@ -103,6 +119,7 @@ export function LearnView({
             ),
           })),
         }));
+        if (r.ended) setJudgedId(lesson.id);
         if (result.completed && !lesson.completed)
           setAnnouncement(t("lessonCompleted", { title: lesson.title }));
         if (result.sectionUnlocked) setAnnouncement(t("quizUnlocked"));
@@ -169,7 +186,7 @@ export function LearnView({
                     <button
                       type="button"
                       aria-current={l.id === selectedId ? "true" : undefined}
-                      onClick={() => setSelectedId(l.id)}
+                      onClick={() => selectLesson(l.id)}
                       className={`hover:bg-muted flex w-full items-start gap-2 px-3 py-2 text-left text-sm ${
                         l.id === selectedId ? "bg-muted font-medium" : ""
                       }`}
@@ -281,7 +298,39 @@ export function LearnView({
                 furthestAt={selected.furthest}
                 signalIntervalSec={view.signalIntervalSec}
                 onSignal={report(selected)}
+                onEnded={() => {
+                  setEndedId(selected.id);
+                  setAnnouncement(t("lessonEnded"));
+                }}
               />
+              {endedId === selected.id && (
+                <div
+                  ref={endPanel}
+                  tabIndex={-1}
+                  role="region"
+                  aria-labelledby="lesson-end"
+                  className="bg-muted/40 space-y-3 rounded-lg border p-4 outline-none"
+                >
+                  <p
+                    id="lesson-end"
+                    className="flex items-center gap-2 font-semibold"
+                  >
+                    <CheckCircle2
+                      className="text-success size-5 shrink-0"
+                      aria-hidden
+                    />
+                    {t("lessonEnded")}
+                  </p>
+                  {judgedId === selected.id && !selected.completed && (
+                    <p className="text-sm">{t("notCompletedHint")}</p>
+                  )}
+                  <EndActions
+                    step={nextStep(view.sections, selected.id)}
+                    onLesson={selectLesson}
+                    onQuiz={setQuizSectionId}
+                  />
+                </div>
+              )}
               {selected.description && (
                 <p className="text-muted-foreground text-sm whitespace-pre-line">
                   {selected.description}
@@ -324,4 +373,78 @@ export function LearnView({
       </div>
     </div>
   );
+}
+
+/** The buttons under "the lesson video has ended". */
+function EndActions({
+  step,
+  onLesson,
+  onQuiz,
+}: {
+  step: NextStep | null;
+  onLesson: (lessonId: string) => void;
+  onQuiz: (sectionId: string) => void;
+}) {
+  const t = useTranslations("learn");
+  if (!step) return null;
+  const toNextSection = (
+    next: { title: string; firstLessonId: string } | null,
+    primary: boolean,
+  ) =>
+    next ? (
+      <Button
+        variant={primary ? "default" : "outline"}
+        onClick={() => onLesson(next.firstLessonId)}
+      >
+        {t("nextSection", { title: next.title })}
+      </Button>
+    ) : null;
+
+  switch (step.kind) {
+    case "nextLesson":
+      return (
+        <Button onClick={() => onLesson(step.lesson.id)}>
+          {t("nextLesson", { title: step.lesson.title })}
+        </Button>
+      );
+    case "nextSection":
+      return toNextSection(step.nextSection, true);
+    case "courseEnd":
+      return <p className="text-sm">{t("courseEndReached")}</p>;
+    case "quizOpen":
+      return (
+        <div className="space-y-2">
+          <p className="text-sm">{t("sectionQuizOpen")}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => onQuiz(step.sectionId)}>
+              {t("startSectionQuiz")}
+            </Button>
+            {toNextSection(step.nextSection, false)}
+          </div>
+        </div>
+      );
+    case "quizPassed":
+      return (
+        <div className="space-y-2">
+          <p className="text-sm">{t("sectionQuizPassed")}</p>
+          {toNextSection(step.nextSection, true)}
+        </div>
+      );
+    case "quizRewatch":
+      return (
+        <div className="space-y-2">
+          <p className="text-sm">{t("sectionQuizRewatch")}</p>
+          <Button onClick={() => onLesson(step.firstLessonId)}>
+            {t("rewatchSection")}
+          </Button>
+        </div>
+      );
+    case "quizLocked":
+      return (
+        <div className="space-y-2">
+          <p className="text-sm">{t("sectionQuizLocked")}</p>
+          {toNextSection(step.nextSection, false)}
+        </div>
+      );
+  }
 }

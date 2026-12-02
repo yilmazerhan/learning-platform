@@ -54,6 +54,14 @@ test("a participant watches a lesson to the end: progress is kept, the quiz gate
   await expect(curriculum.getByText("Sınav açık")).toBeVisible();
   await expect(page.getByText("%100 tamamlandı")).toBeVisible();
 
+  // The player says the video is over and offers the section quiz (the only lesson of its section).
+  const ended = page.getByRole("region", { name: "Ders videosu bitti." });
+  await expect(ended).toBeVisible();
+  await expect(ended.getByText("Bölüm sonu testi açıldı.")).toBeVisible();
+  await expect(
+    ended.getByRole("button", { name: "Bölüm testini başlat" }),
+  ).toBeEnabled();
+
   // The server kept it: a reload shows the same.
   await page.reload();
   await expect(
