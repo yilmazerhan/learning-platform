@@ -29,7 +29,7 @@ certs/
 
 # local data
 data/
-uploads/
+/uploads/
 *.log
 
 # prisma
