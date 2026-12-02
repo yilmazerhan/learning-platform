@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/app/error-state";
@@ -20,7 +21,6 @@ import {
 } from "@/lib/api-client";
 import { ConfirmationDialog } from "@/components/app/confirmation-dialog";
 import type { CourseDetailDto } from "@/modules/catalog";
-import { VERSION_STATUS_LABEL } from "../../courses-view";
 import { DetailsPanel } from "./details-panel";
 import { OutlineEditor, type OutlineHandlers } from "./outline-editor";
 import { WorkflowPanel } from "./workflow-panel";
@@ -36,6 +36,9 @@ export function CourseBuilder({
   /** Only an admin changes a quiz's number of attempts. */
   canTuneAttempts: boolean;
 }) {
+  const t = useTranslations("editor");
+  const tw = useTranslations("editorWorkflow");
+  const tc = useTranslations("common");
   const router = useRouter();
   const { toast } = useToast();
   const [course, setCourse] = useState<CourseDetailDto | null>(null);
@@ -58,9 +61,9 @@ export function CourseBuilder({
       );
       if (mine === latest.current) setCourse(fresh);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Bir sorun oluştu.");
+      setError(err instanceof ApiError ? err.message : t("loadError"));
     }
-  }, [courseId]);
+  }, [courseId, t]);
 
   useEffect(() => {
     load();
@@ -89,18 +92,18 @@ export function CourseBuilder({
     addSection: (title) =>
       run(
         () => postJson<CourseDetailDto>(`${base}/sections`, { title }, opts),
-        "Bölüm eklenemedi.",
+        t("failAddSection"),
       ),
     renameSection: (id, title) =>
       run(
         () =>
           patchJson<CourseDetailDto>(`${base}/sections/${id}`, { title }, opts),
-        "Bölüm adı kaydedilemedi.",
+        t("failRenameSection"),
       ),
     deleteSection: (id) =>
       run(
         () => deleteJson<CourseDetailDto>(`${base}/sections/${id}`, opts),
-        "Bölüm silinemedi.",
+        t("failDeleteSection"),
       ),
     addLesson: (sectionId, title) =>
       run(
@@ -110,18 +113,18 @@ export function CourseBuilder({
             { title },
             opts,
           ),
-        "Ders eklenemedi.",
+        t("failAddLesson"),
       ),
     renameLesson: (id, title) =>
       run(
         () =>
           patchJson<CourseDetailDto>(`${base}/lessons/${id}`, { title }, opts),
-        "Ders adı kaydedilemedi.",
+        t("failRenameLesson"),
       ),
     deleteLesson: (id) =>
       run(
         () => deleteJson<CourseDetailDto>(`${base}/lessons/${id}`, opts),
-        "Ders silinemedi.",
+        t("failDeleteLesson"),
       ),
     removeVideo: (lessonId) =>
       run(
@@ -130,7 +133,7 @@ export function CourseBuilder({
             `${base}/lessons/${lessonId}/video`,
             opts,
           ),
-        "Video kaldırılamadı.",
+        t("failRemoveVideo"),
       ),
     refresh: load,
     reorder: async (sections) => {
@@ -163,7 +166,7 @@ export function CourseBuilder({
       });
       await run(
         () => putJson<CourseDetailDto>(`${base}/outline`, { sections }, opts),
-        "Sıra kaydedilemedi.",
+        t("failReorder"),
       );
     },
   };
@@ -176,12 +179,14 @@ export function CourseBuilder({
       );
       toast({
         title:
-          result.result === "DELETED" ? "Kurs silindi." : "Kurs arşivlendi.",
+          result.result === "DELETED"
+            ? t("courseDeleted")
+            : t("courseArchived"),
       });
       router.push("/courses");
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "İşlem yapılamadı.",
+        title: err instanceof ApiError ? err.message : t("actionFailed"),
         variant: "destructive",
       });
     }
@@ -189,15 +194,15 @@ export function CourseBuilder({
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!course)
-    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+    return <p className="text-muted-foreground text-sm">{tc("loading")}</p>;
 
   return (
     <div>
       <PageHeader
         title={course.version.title}
         breadcrumbs={[
-          { label: "Kurslarım", href: "/courses" },
-          { label: "Kurs düzenle" },
+          { label: t("breadcrumbCourses"), href: "/courses" },
+          { label: t("breadcrumbEdit") },
         ]}
         actions={
           <>
@@ -206,18 +211,17 @@ export function CourseBuilder({
                 course.version.status === "PUBLISHED" ? "success" : "outline"
               }
             >
-              {course.status === "ARCHIVED"
-                ? "Arşivlendi"
-                : (VERSION_STATUS_LABEL[course.version.status] ??
-                  course.version.status)}
+              {tw(
+                `status.${course.status === "ARCHIVED" ? "ARCHIVED" : course.version.status}`,
+              )}
             </Badge>
             <Button variant="outline" asChild>
               <Link href={`/courses/${course.id}/preview`}>
-                <Eye aria-hidden /> Katılımcı gözüyle önizle
+                <Eye aria-hidden /> {t("previewAsParticipant")}
               </Link>
             </Button>
             <Button variant="outline" onClick={() => setConfirmDelete(true)}>
-              {course.deletable ? "Kursu sil" : "Kursu arşivle"}
+              {course.deletable ? t("deleteCourse") : t("archiveCourse")}
             </Button>
           </>
         }
@@ -228,14 +232,13 @@ export function CourseBuilder({
           role="status"
           className="bg-muted mb-4 rounded-md border px-3 py-2 text-sm"
         >
-          Bu sürüm {VERSION_STATUS_LABEL[course.version.status]?.toLowerCase()}{" "}
-          durumunda olduğu için değiştirilemez.
+          {t("locked", { status: t(`statusInline.${course.version.status}`) })}
         </p>
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-3">
-          <h2 className="text-lg font-semibold">Müfredat</h2>
+          <h2 className="text-lg font-semibold">{t("curriculum")}</h2>
           <OutlineEditor
             sections={course.sections}
             disabled={!course.editable}
@@ -262,14 +265,12 @@ export function CourseBuilder({
       <ConfirmationDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title={course.deletable ? "Kurs silinsin mi?" : "Kurs arşivlensin mi?"}
+        title={course.deletable ? t("deleteTitle") : t("archiveTitle")}
         description={
-          course.deletable
-            ? "Bu kurs hiç yayımlanmadı; silinirse geri alınamaz."
-            : "Kurs yayımlanmış olduğu için silinemez; arşivlenir, kayıtlar ve sertifikalar korunur."
+          course.deletable ? t("deleteDescription") : t("archiveDescription")
         }
-        confirmLabel={course.deletable ? "Sil" : "Arşivle"}
-        cancelLabel="Vazgeç"
+        confirmLabel={course.deletable ? tc("delete") : t("archiveConfirm")}
+        cancelLabel={tc("cancel")}
         variant="destructive"
         onConfirm={deleteCourse}
       />

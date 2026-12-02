@@ -18,6 +18,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useTranslations } from "next-intl";
 import {
   ArrowDown,
   ArrowUp,
@@ -116,6 +117,7 @@ function LessonRow({
   handlers: OutlineHandlers;
   layout: Layout;
 }) {
+  const t = useTranslations("editor");
   const sortable = useSortable({
     id: lesson.id,
     data: { type: "lesson" },
@@ -151,7 +153,7 @@ function LessonRow({
     >
       <button
         type="button"
-        aria-label={`${lesson.title} dersini sürükle`}
+        aria-label={t("dragLesson", { title: lesson.title })}
         className="text-muted-foreground cursor-grab disabled:cursor-not-allowed"
         disabled={disabled}
         {...sortable.attributes}
@@ -162,7 +164,7 @@ function LessonRow({
       <Video className="text-muted-foreground size-4" aria-hidden />
       <InlineTitle
         value={lesson.title}
-        label="Ders başlığı"
+        label={t("lessonTitleLabel")}
         disabled={disabled}
         className="h-8 min-w-40 flex-1"
         onSave={(t) => void handlers.renameLesson(lesson.id, t)}
@@ -182,7 +184,7 @@ function LessonRow({
             variant="ghost"
             size="icon"
             className="size-7"
-            aria-label={`${lesson.title} dersini yukarı taşı`}
+            aria-label={t("lessonUp", { title: lesson.title })}
             disabled={index === 0}
             onClick={() => move(-1)}
           >
@@ -193,7 +195,7 @@ function LessonRow({
             variant="ghost"
             size="icon"
             className="size-7"
-            aria-label={`${lesson.title} dersini aşağı taşı`}
+            aria-label={t("lessonDown", { title: lesson.title })}
             disabled={index === count - 1}
             onClick={() => move(1)}
           >
@@ -203,7 +205,7 @@ function LessonRow({
             <Select value={sectionId} onValueChange={moveToSection}>
               <SelectTrigger
                 className="h-8 w-36"
-                aria-label={`${lesson.title} dersinin bölümü`}
+                aria-label={t("lessonSection", { title: lesson.title })}
               >
                 <SelectValue />
               </SelectTrigger>
@@ -221,7 +223,7 @@ function LessonRow({
             variant="ghost"
             size="icon"
             className="size-7"
-            aria-label={`${lesson.title} dersini sil`}
+            aria-label={t("lessonDelete", { title: lesson.title })}
             onClick={() => void handlers.deleteLesson(lesson.id)}
           >
             <Trash2 aria-hidden />
@@ -251,6 +253,7 @@ function SectionCard({
   courseId: string;
   canTuneAttempts: boolean;
 }) {
+  const t = useTranslations("editor");
   const sortable = useSortable({
     id: section.id,
     data: { type: "section" },
@@ -276,13 +279,13 @@ function SectionCard({
     <section
       ref={sortable.setNodeRef}
       style={style}
-      aria-label={`Bölüm: ${section.title}`}
+      aria-label={t("sectionAria", { title: section.title })}
       className="bg-muted/30 space-y-2 rounded-lg border p-3"
     >
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          aria-label={`${section.title} bölümünü sürükle`}
+          aria-label={t("dragSection", { title: section.title })}
           className="text-muted-foreground cursor-grab disabled:cursor-not-allowed"
           disabled={disabled}
           {...sortable.attributes}
@@ -291,11 +294,11 @@ function SectionCard({
           <GripVertical className="size-4" aria-hidden />
         </button>
         <span className="text-muted-foreground text-sm font-medium">
-          Bölüm {index + 1}
+          {t("sectionNumber", { n: index + 1 })}
         </span>
         <InlineTitle
           value={section.title}
-          label="Bölüm başlığı"
+          label={t("sectionTitleLabel")}
           disabled={disabled}
           className="h-8 min-w-48 flex-1 font-medium"
           onSave={(t) => void handlers.renameSection(section.id, t)}
@@ -307,7 +310,7 @@ function SectionCard({
               variant="ghost"
               size="icon"
               className="size-7"
-              aria-label={`${section.title} bölümünü yukarı taşı`}
+              aria-label={t("sectionUp", { title: section.title })}
               disabled={index === 0}
               onClick={() => move(-1)}
             >
@@ -318,7 +321,7 @@ function SectionCard({
               variant="ghost"
               size="icon"
               className="size-7"
-              aria-label={`${section.title} bölümünü aşağı taşı`}
+              aria-label={t("sectionDown", { title: section.title })}
               disabled={index === sections.length - 1}
               onClick={() => move(1)}
             >
@@ -329,7 +332,7 @@ function SectionCard({
               variant="ghost"
               size="icon"
               className="size-7"
-              aria-label={`${section.title} bölümünü sil`}
+              aria-label={t("sectionDelete", { title: section.title })}
               onClick={() => void handlers.deleteSection(section.id)}
             >
               <Trash2 aria-hidden />
@@ -359,9 +362,7 @@ function SectionCard({
         </ul>
       </SortableContext>
       {section.lessons.length === 0 && (
-        <p className="text-muted-foreground text-xs">
-          Bu bölümde henüz ders yok.
-        </p>
+        <p className="text-muted-foreground text-xs">{t("noLessons")}</p>
       )}
 
       <div>
@@ -388,8 +389,8 @@ function SectionCard({
           }}
         >
           <Input
-            aria-label={`${section.title} bölümüne yeni ders başlığı`}
-            placeholder="Yeni ders başlığı"
+            aria-label={t("newLessonLabel", { title: section.title })}
+            placeholder={t("newLessonPlaceholder")}
             value={newLesson}
             maxLength={200}
             className="h-8"
@@ -401,7 +402,7 @@ function SectionCard({
             size="sm"
             disabled={!newLesson.trim()}
           >
-            <Plus aria-hidden /> Ders ekle
+            <Plus aria-hidden /> {t("addLesson")}
           </Button>
         </form>
       )}
@@ -422,6 +423,7 @@ export function OutlineEditor({
   courseId: string;
   canTuneAttempts: boolean;
 }) {
+  const t = useTranslations("editor");
   const [newSection, setNewSection] = useState("");
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -496,9 +498,7 @@ export function OutlineEditor({
       </DndContext>
 
       {sections.length === 0 && (
-        <p className="text-muted-foreground text-sm">
-          Henüz bölüm yok. İlk bölümü ekleyerek başlayın.
-        </p>
+        <p className="text-muted-foreground text-sm">{t("noSections")}</p>
       )}
 
       {!disabled && (
@@ -513,14 +513,14 @@ export function OutlineEditor({
           }}
         >
           <Input
-            aria-label="Yeni bölüm başlığı"
-            placeholder="Yeni bölüm başlığı"
+            aria-label={t("newSectionTitle")}
+            placeholder={t("newSectionTitle")}
             value={newSection}
             maxLength={200}
             onChange={(e) => setNewSection(e.target.value)}
           />
           <Button type="submit" disabled={!newSection.trim()}>
-            <Plus aria-hidden /> Bölüm ekle
+            <Plus aria-hidden /> {t("addSection")}
           </Button>
         </form>
       )}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ClipboardCheck } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,23 +34,22 @@ interface DraftQuestion {
   choices: { text: string; isCorrect: boolean }[];
 }
 
-const KIND_LABEL: Record<Kind, string> = {
-  SINGLE: "Tek seçim",
-  MULTI: "Çoklu seçim",
-  TRUE_FALSE: "Doğru / yanlış",
-};
+const KINDS: Kind[] = ["SINGLE", "MULTI", "TRUE_FALSE"];
 const selectClass =
   "border-input bg-background h-9 rounded-md border px-3 text-sm";
 const opts = { csrfCookieName: CSRF_COOKIE_NAME };
 
-const blank = (kind: Kind = "SINGLE"): DraftQuestion =>
+const blankQuestion = (
+  kind: Kind,
+  labels: { yes: string; no: string },
+): DraftQuestion =>
   kind === "TRUE_FALSE"
     ? {
         kind,
         text: "",
         choices: [
-          { text: "Doğru", isCorrect: true },
-          { text: "Yanlış", isCorrect: false },
+          { text: labels.yes, isCorrect: true },
+          { text: labels.no, isCorrect: false },
         ],
       }
     : {
@@ -79,6 +79,10 @@ export function QuizEditor({
   canTuneAttempts: boolean;
   onSaved: () => Promise<void>;
 }) {
+  const t = useTranslations("editorQuiz");
+  const tc = useTranslations("common");
+  const blank = (kind: Kind = "SINGLE") =>
+    blankQuestion(kind, { yes: t("true"), no: t("false") });
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -118,7 +122,7 @@ export function QuizEditor({
         attempts: def.effectiveMaxAttempts,
       });
     } catch {
-      toast({ title: "Sınav yüklenemedi.", variant: "destructive" });
+      toast({ title: t("loadFailed"), variant: "destructive" });
       setOpen(false);
     } finally {
       setLoading(false);
@@ -165,7 +169,7 @@ export function QuizEditor({
         },
         opts,
       );
-      toast({ title: "Sınav kaydedildi." });
+      toast({ title: t("savedToast") });
       setOpen(false);
       await onSaved();
     } catch (err) {
@@ -174,7 +178,7 @@ export function QuizEditor({
           ? err.details?.length
             ? err.details.map((d) => d.message)
             : [err.message]
-          : ["Sınav kaydedilemedi."],
+          : [t("saveFailed")],
       );
     }
   }
@@ -182,12 +186,12 @@ export function QuizEditor({
   async function remove() {
     try {
       await deleteJson(base, opts);
-      toast({ title: "Sınav silindi." });
+      toast({ title: t("deletedToast") });
       setOpen(false);
       await onSaved();
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Sınav silinemedi.",
+        title: err instanceof ApiError ? err.message : t("deleteFailed"),
         variant: "destructive",
       });
     }
@@ -199,27 +203,27 @@ export function QuizEditor({
         type="button"
         variant="outline"
         size="sm"
-        aria-label={`${sectionTitle} bölümünün sınavı`}
+        aria-label={t("buttonAria", { title: sectionTitle })}
         onClick={() => void openEditor()}
       >
         <ClipboardCheck aria-hidden />
         {quiz
-          ? `Sınav: ${quiz.questionCount} soru`
+          ? t("buttonCount", { count: quiz.questionCount })
           : disabled
-            ? "Sınav yok"
-            : "Sınav ekle"}
+            ? t("none")
+            : t("add")}
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{sectionTitle}: bölüm sonu sınavı</DialogTitle>
-            <DialogDescription>
-              Doğru cevaplar katılımcıya sınav bitene kadar gösterilmez.
-            </DialogDescription>
+            <DialogTitle>
+              {t("dialogTitle", { title: sectionTitle })}
+            </DialogTitle>
+            <DialogDescription>{t("dialogDescription")}</DialogDescription>
           </DialogHeader>
           {loading ? (
-            <p className="text-muted-foreground text-sm">Yükleniyor…</p>
+            <p className="text-muted-foreground text-sm">{tc("loading")}</p>
           ) : (
             <form
               className="space-y-4"
@@ -231,23 +235,25 @@ export function QuizEditor({
               <fieldset disabled={disabled} className="space-y-4">
                 <div className="flex flex-wrap items-end gap-4">
                   <div className="space-y-1">
-                    <Label htmlFor="quiz-pass">Geçme yüzdesi</Label>
+                    <Label htmlFor="quiz-pass">{t("passRate")}</Label>
                     <Input
                       id="quiz-pass"
                       type="number"
                       min={1}
                       max={100}
                       className="w-28"
-                      placeholder={defaults ? String(defaults.pass) : "Kurs"}
+                      placeholder={
+                        defaults ? String(defaults.pass) : t("passPlaceholder")
+                      }
                       value={passRate}
                       onChange={(e) => setPassRate(e.target.value)}
                     />
                     <p className="text-muted-foreground text-xs">
-                      Boşsa kursun geçme yüzdesi.
+                      {t("passHint")}
                     </p>
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="quiz-attempts">Deneme hakkı</Label>
+                    <Label htmlFor="quiz-attempts">{t("attempts")}</Label>
                     <Input
                       id="quiz-attempts"
                       type="number"
@@ -255,7 +261,9 @@ export function QuizEditor({
                       max={20}
                       className="w-28"
                       placeholder={
-                        defaults ? String(defaults.attempts) : "Sistem"
+                        defaults
+                          ? String(defaults.attempts)
+                          : t("attemptsPlaceholder")
                       }
                       value={maxAttempts}
                       disabled={!canTuneAttempts}
@@ -263,8 +271,8 @@ export function QuizEditor({
                     />
                     <p className="text-muted-foreground text-xs">
                       {canTuneAttempts
-                        ? "Boşsa sistem varsayılanı."
-                        : "Yalnızca yönetici değiştirir."}
+                        ? t("attemptsHintAdmin")
+                        : t("attemptsHintLocked")}
                     </p>
                   </div>
                   <label className="flex items-center gap-2 pb-6 text-sm">
@@ -273,7 +281,7 @@ export function QuizEditor({
                       checked={shuffleQuestions}
                       onChange={(e) => setShuffleQuestions(e.target.checked)}
                     />
-                    Soruları karıştır
+                    {t("shuffleQuestions")}
                   </label>
                   <label className="flex items-center gap-2 pb-6 text-sm">
                     <input
@@ -281,7 +289,7 @@ export function QuizEditor({
                       checked={shuffleChoices}
                       onChange={(e) => setShuffleChoices(e.target.checked)}
                     />
-                    Şıkları karıştır
+                    {t("shuffleChoices")}
                   </label>
                 </div>
 
@@ -290,10 +298,10 @@ export function QuizEditor({
                     <li key={i} className="space-y-2 rounded-lg border p-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-medium">
-                          Soru {i + 1}
+                          {t("question", { n: i + 1 })}
                         </span>
                         <select
-                          aria-label={`Soru ${i + 1} türü`}
+                          aria-label={t("questionType", { n: i + 1 })}
                           className={selectClass}
                           value={q.kind}
                           onChange={(e) => {
@@ -305,9 +313,9 @@ export function QuizEditor({
                             });
                           }}
                         >
-                          {Object.entries(KIND_LABEL).map(([k, v]) => (
+                          {KINDS.map((k) => (
                             <option key={k} value={k}>
-                              {v}
+                              {t(`kind.${k}`)}
                             </option>
                           ))}
                         </select>
@@ -315,17 +323,17 @@ export function QuizEditor({
                           type="button"
                           variant="ghost"
                           size="sm"
-                          aria-label={`Soru ${i + 1} sil`}
+                          aria-label={t("questionDelete", { n: i + 1 })}
                           disabled={questions.length === 1}
                           onClick={() =>
                             setQuestions((qs) => qs.filter((_, j) => j !== i))
                           }
                         >
-                          Sil
+                          {tc("delete")}
                         </Button>
                       </div>
                       <Textarea
-                        aria-label={`Soru ${i + 1} metni`}
+                        aria-label={t("questionText", { n: i + 1 })}
                         value={q.text}
                         maxLength={1000}
                         onChange={(e) => update(i, { text: e.target.value })}
@@ -336,14 +344,20 @@ export function QuizEditor({
                             <input
                               type={q.kind === "MULTI" ? "checkbox" : "radio"}
                               name={`q${i}-right`}
-                              aria-label={`Soru ${i + 1} şık ${k + 1} doğru`}
+                              aria-label={t("choiceCorrect", {
+                                n: i + 1,
+                                k: k + 1,
+                              })}
                               checked={c.isCorrect}
                               onChange={(e) =>
                                 setChoice(i, k, { isCorrect: e.target.checked })
                               }
                             />
                             <Input
-                              aria-label={`Soru ${i + 1} şık ${k + 1} metni`}
+                              aria-label={t("choiceText", {
+                                n: i + 1,
+                                k: k + 1,
+                              })}
                               value={c.text}
                               maxLength={500}
                               readOnly={q.kind === "TRUE_FALSE"}
@@ -357,7 +371,10 @@ export function QuizEditor({
                                   type="button"
                                   variant="ghost"
                                   size="sm"
-                                  aria-label={`Soru ${i + 1} şık ${k + 1} sil`}
+                                  aria-label={t("choiceDelete", {
+                                    n: i + 1,
+                                    k: k + 1,
+                                  })}
                                   onClick={() =>
                                     update(i, {
                                       choices: q.choices.filter(
@@ -386,7 +403,7 @@ export function QuizEditor({
                             })
                           }
                         >
-                          Şık ekle
+                          {t("addChoice")}
                         </Button>
                       )}
                     </li>
@@ -397,7 +414,7 @@ export function QuizEditor({
                   variant="outline"
                   onClick={() => setQuestions((qs) => [...qs, blank()])}
                 >
-                  Soru ekle
+                  {t("addQuestion")}
                 </Button>
               </fieldset>
 
@@ -417,7 +434,7 @@ export function QuizEditor({
                     variant="ghost"
                     onClick={() => void remove()}
                   >
-                    Sınavı sil
+                    {t("deleteQuiz")}
                   </Button>
                 )}
                 <Button
@@ -425,9 +442,9 @@ export function QuizEditor({
                   variant="ghost"
                   onClick={() => setOpen(false)}
                 >
-                  Kapat
+                  {tc("close")}
                 </Button>
-                {!disabled && <Button type="submit">Kaydet</Button>}
+                {!disabled && <Button type="submit">{tc("save")}</Button>}
               </DialogFooter>
             </form>
           )}

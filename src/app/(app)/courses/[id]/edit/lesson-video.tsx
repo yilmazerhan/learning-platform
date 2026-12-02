@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Upload, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { ApiError, getJson } from "@/lib/api-client";
 import { uploadVideo } from "@/lib/chunked-upload";
@@ -34,6 +35,7 @@ export function LessonVideo({
   onChanged: () => Promise<void>;
   onRemove: () => Promise<void>;
 }) {
+  const t = useTranslations("editor");
   const input = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -70,7 +72,7 @@ export function LessonVideo({
       await onChanged();
     } catch (err) {
       if (!(err instanceof ApiError && err.code === "ABORTED")) {
-        setError(err instanceof ApiError ? err.message : "Video yüklenemedi.");
+        setError(err instanceof ApiError ? err.message : t("uploadFailed"));
       }
     } finally {
       setProgress(null);
@@ -86,16 +88,16 @@ export function LessonVideo({
         <progress
           value={pct}
           max={100}
-          aria-label={`${lessonTitle} videosu yükleniyor`}
+          aria-label={t("uploading", { title: lessonTitle })}
           className="h-2 w-28"
         />
-        <span>%{pct}</span>
+        <span>{t("percent", { value: pct })}</span>
         <Button
           type="button"
           variant="ghost"
           size="icon"
           className="size-6"
-          aria-label={`${lessonTitle} yüklemesini iptal et`}
+          aria-label={t("cancelUpload", { title: lessonTitle })}
           onClick={() => abort.current?.abort()}
         >
           <X aria-hidden />
@@ -106,10 +108,12 @@ export function LessonVideo({
 
   return (
     <span className="flex flex-wrap items-center gap-2 text-xs">
-      {!video && <span className="text-muted-foreground">Video eklenmedi</span>}
-      {video?.status === "UPLOADED" && <span>Sırada bekliyor…</span>}
+      {!video && <span className="text-muted-foreground">{t("noVideo")}</span>}
+      {video?.status === "UPLOADED" && <span>{t("queued")}</span>}
       {video?.status === "PROCESSING" && (
-        <span role="status">Hazırlanıyor %{video.progressPercent}</span>
+        <span role="status">
+          {t("processing", { value: video.progressPercent })}
+        </span>
       )}
       {video?.status === "READY" && (
         <span className="text-muted-foreground">
@@ -118,7 +122,9 @@ export function LessonVideo({
       )}
       {video?.status === "FAILED" && (
         <span role="alert" className="text-destructive">
-          Video hazırlanamadı{video.error ? `: ${video.error}` : "."}
+          {video.error
+            ? t("processingFailedWith", { error: video.error })
+            : t("processingFailed")}
         </span>
       )}
       {error && (
@@ -133,7 +139,7 @@ export function LessonVideo({
             type="file"
             accept=".mp4,.m4v,.mov,.webm,.mkv,video/*"
             className="sr-only"
-            aria-label={`${lessonTitle} için video dosyası`}
+            aria-label={t("videoFileLabel", { title: lessonTitle })}
             tabIndex={-1}
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -147,7 +153,8 @@ export function LessonVideo({
             disabled={video?.status === "PROCESSING"}
             onClick={() => input.current?.click()}
           >
-            <Upload aria-hidden /> {video ? "Değiştir" : "Video yükle"}
+            <Upload aria-hidden />{" "}
+            {video ? t("replaceVideo") : t("uploadVideo")}
           </Button>
           {video && (
             <Button
@@ -155,10 +162,10 @@ export function LessonVideo({
               variant="ghost"
               size="sm"
               disabled={video?.status === "PROCESSING"}
-              aria-label={`${lessonTitle} videosunu kaldır`}
+              aria-label={t("removeVideoLabel", { title: lessonTitle })}
               onClick={() => void onRemove()}
             >
-              Kaldır
+              {t("removeVideo")}
             </Button>
           )}
         </>

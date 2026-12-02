@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { getServerSessionContext } from "@/server/http/request-context";
 import { ForbiddenError, loadAuthorizedUser } from "@/modules/authorization";
 import { getCourse } from "@/modules/catalog";
 import { NotFoundError } from "@/server/http/handler";
 import { CourseBuilder } from "./course-builder";
 
-export const metadata: Metadata = { title: "Kurs düzenle" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("editor");
+  return { title: t("metaTitle") };
+}
 
 export default async function EditCoursePage({
   params,

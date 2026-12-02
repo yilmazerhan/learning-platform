@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -18,25 +19,8 @@ import type {
   WorkflowAction,
   WorkflowDto,
 } from "@/modules/catalog";
-import { VERSION_STATUS_LABEL } from "../../courses-view";
 
 const opts = { csrfCookieName: CSRF_COOKIE_NAME };
-
-const LABEL: Record<WorkflowAction, string> = {
-  SUBMIT: "İncelemeye gönder",
-  WITHDRAW: "Geri çek",
-  APPROVE: "Onayla",
-  REQUEST_CHANGES: "Düzeltme iste",
-  PUBLISH: "Yayımla",
-};
-
-const DONE: Record<WorkflowAction, string> = {
-  SUBMIT: "Sürüm incelemeye gönderildi.",
-  WITHDRAW: "Sürüm geri çekildi.",
-  APPROVE: "Sürüm onaylandı.",
-  REQUEST_CHANGES: "Düzeltme istendi.",
-  PUBLISH: "Sürüm yayımlandı.",
-};
 
 /** Publish workflow for the version being edited: status, what blocks it, the next step, history and comparison. */
 export function WorkflowPanel({
@@ -49,6 +33,9 @@ export function WorkflowPanel({
   refreshKey: string;
   onChanged: () => Promise<void>;
 }) {
+  const t = useTranslations("editorWorkflow");
+  const tc = useTranslations("common");
+  const format = useFormatter();
   const { toast } = useToast();
   const [flow, setFlow] = useState<WorkflowDto | null>(null);
   const [confirmPublish, setConfirmPublish] = useState(false);
@@ -84,7 +71,7 @@ export function WorkflowPanel({
           opts,
         ),
       );
-      toast({ title: DONE[action] });
+      toast({ title: t(`done.${action}`) });
       setAsking(false);
       setComment("");
       await onChanged();
@@ -94,9 +81,7 @@ export function WorkflowPanel({
           ? ` ${err.details.map((d) => d.message).join(" ")}`
           : "";
       toast({
-        title:
-          (err instanceof ApiError ? err.message : "İşlem yapılamadı.") +
-          issues,
+        title: (err instanceof ApiError ? err.message : t("failed")) + issues,
         variant: "destructive",
       });
       await load();
@@ -109,12 +94,12 @@ export function WorkflowPanel({
     setBusy(true);
     try {
       await postJson(`/api/v1/courses/${courseId}/versions`, {}, opts);
-      toast({ title: "Yeni taslak sürüm açıldı." });
+      toast({ title: t("draftOpened") });
       await onChanged();
       await load();
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Sürüm açılamadı.",
+        title: err instanceof ApiError ? err.message : t("openDraftFailed"),
         variant: "destructive",
       });
     } finally {
@@ -132,7 +117,7 @@ export function WorkflowPanel({
       );
     } catch {
       toast({
-        title: "Karşılaştırılacak yayındaki bir sürüm yok.",
+        title: t("noPublishedToCompare"),
         variant: "destructive",
       });
     }
@@ -151,21 +136,26 @@ export function WorkflowPanel({
     >
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="workflow-title" className="text-lg font-semibold">
-          Yayın
+          {t("title")}
         </h2>
         <Badge variant={flow.status === "PUBLISHED" ? "success" : "outline"}>
-          Sürüm {current?.number}: {VERSION_STATUS_LABEL[flow.status]}
+          {t("versionBadge", {
+            number: current?.number ?? 0,
+            status: t(`status.${flow.status}`),
+          })}
         </Badge>
         {flow.publishedNumber !== null && !current?.isPublished && (
           <span className="text-muted-foreground text-xs">
-            Yayında olan: sürüm {flow.publishedNumber}
+            {t("publishedVersion", { number: flow.publishedNumber })}
           </span>
         )}
       </div>
 
       {flow.status === "IN_REVIEW" && (
         <p className="text-sm">
-          {flow.submittedByName ?? "Eğitmen"} inceleme için gönderdi.
+          {t("submittedBy", {
+            name: flow.submittedByName ?? t("instructorFallback"),
+          })}
         </p>
       )}
       {flow.status === "CHANGES_REQUESTED" && flow.reviewNote && (
@@ -173,12 +163,12 @@ export function WorkflowPanel({
           role="status"
           className="bg-muted rounded-md border px-3 py-2 text-sm"
         >
-          <strong>Düzeltme isteği:</strong> {flow.reviewNote}
+          <strong>{t("changesRequestedLabel")}</strong> {flow.reviewNote}
         </p>
       )}
       {flow.issues.length > 0 && (
         <div className="text-sm">
-          <p className="font-medium">Yayına hazır olması için:</p>
+          <p className="font-medium">{t("readyHeading")}</p>
           <ul className="text-muted-foreground list-disc pl-5">
             {flow.issues.map((i) => (
               <li key={i}>{i}</li>
@@ -190,17 +180,17 @@ export function WorkflowPanel({
       <div className="flex flex-wrap gap-2">
         {has("SUBMIT") && (
           <Button disabled={busy} onClick={() => void run("SUBMIT")}>
-            {LABEL.SUBMIT}
+            {t("action.SUBMIT")}
           </Button>
         )}
         {has("PUBLISH") && (
           <Button disabled={busy} onClick={() => setConfirmPublish(true)}>
-            {LABEL.PUBLISH}
+            {t("action.PUBLISH")}
           </Button>
         )}
         {has("APPROVE") && (
           <Button disabled={busy} onClick={() => void run("APPROVE")}>
-            {LABEL.APPROVE}
+            {t("action.APPROVE")}
           </Button>
         )}
         {has("REQUEST_CHANGES") && (
@@ -209,7 +199,7 @@ export function WorkflowPanel({
             disabled={busy}
             onClick={() => setAsking(true)}
           >
-            {LABEL.REQUEST_CHANGES}
+            {t("action.REQUEST_CHANGES")}
           </Button>
         )}
         {has("WITHDRAW") && (
@@ -218,7 +208,7 @@ export function WorkflowPanel({
             disabled={busy}
             onClick={() => void run("WITHDRAW")}
           >
-            {LABEL.WITHDRAW}
+            {t("action.WITHDRAW")}
           </Button>
         )}
         {flow.canOpenDraft && (
@@ -227,12 +217,12 @@ export function WorkflowPanel({
             disabled={busy}
             onClick={() => void openDraft()}
           >
-            Yeni sürüm aç
+            {t("openDraft")}
           </Button>
         )}
         {canCompare && (
           <Button variant="ghost" onClick={() => void toggleDiff()}>
-            {diff ? "Karşılaştırmayı gizle" : "Yayındakiyle karşılaştır"}
+            {diff ? t("hideDiff") : t("showDiff")}
           </Button>
         )}
       </div>
@@ -245,7 +235,7 @@ export function WorkflowPanel({
             void run("REQUEST_CHANGES", comment);
           }}
         >
-          <Label htmlFor="review-comment">Ne değişmeli?</Label>
+          <Label htmlFor="review-comment">{t("whatShouldChange")}</Label>
           <Textarea
             id="review-comment"
             value={comment}
@@ -254,43 +244,43 @@ export function WorkflowPanel({
           />
           <div className="flex gap-2">
             <Button type="submit" disabled={busy || !comment.trim()}>
-              Gönder
+              {t("send")}
             </Button>
             <Button
               type="button"
               variant="ghost"
               onClick={() => setAsking(false)}
             >
-              Vazgeç
+              {tc("cancel")}
             </Button>
           </div>
         </form>
       )}
 
       {diff && (
-        <div aria-label="Sürüm karşılaştırması" className="space-y-2 text-sm">
+        <div aria-label={t("diffLabel")} className="space-y-2 text-sm">
           <p className="font-medium">
-            Sürüm {diff.from.number} → sürüm {diff.to.number}
+            {t("diffRange", { from: diff.from.number, to: diff.to.number })}
           </p>
           {diff.details.map((d) => (
             <p key={d.field}>
               {d.field}: <s>{d.from || "—"}</s> → {d.to || "—"}
             </p>
           ))}
-          {diff.sections.added.map((t) => (
-            <p key={`sa-${t}`}>+ Bölüm: {t}</p>
+          {diff.sections.added.map((title) => (
+            <p key={`sa-${title}`}>{t("sectionAdded", { title })}</p>
           ))}
-          {diff.sections.removed.map((t) => (
-            <p key={`sr-${t}`}>− Bölüm: {t}</p>
+          {diff.sections.removed.map((title) => (
+            <p key={`sr-${title}`}>{t("sectionRemoved", { title })}</p>
           ))}
           {diff.lessons.added.map((l) => (
             <p key={`la-${l.title}`}>
-              + Ders: {l.title} ({l.section})
+              {t("lessonAdded", { title: l.title, section: l.section })}
             </p>
           ))}
           {diff.lessons.removed.map((l) => (
             <p key={`lr-${l.title}`}>
-              − Ders: {l.title} ({l.section})
+              {t("lessonRemoved", { title: l.title, section: l.section })}
             </p>
           ))}
           {diff.lessons.changed.map((l) => (
@@ -303,19 +293,30 @@ export function WorkflowPanel({
             diff.lessons.added.length +
               diff.lessons.removed.length +
               diff.lessons.changed.length ===
-              0 && <p className="text-muted-foreground">Fark yok.</p>}
+              0 && <p className="text-muted-foreground">{t("noDiff")}</p>}
         </div>
       )}
 
       {flow.versions.length > 1 && (
         <details className="text-sm">
-          <summary className="cursor-pointer">Sürüm geçmişi</summary>
+          <summary className="cursor-pointer">{t("history")}</summary>
           <ul className="mt-2 space-y-1">
             {flow.versions.map((v) => (
               <li key={v.id}>
-                Sürüm {v.number} · {VERSION_STATUS_LABEL[v.status]}
-                {v.publishedAt &&
-                  ` · ${new Date(v.publishedAt).toLocaleDateString("tr-TR")}`}
+                {v.publishedAt
+                  ? t("historyItemDated", {
+                      number: v.number,
+                      status: t(`status.${v.status}`),
+                      date: format.dateTime(new Date(v.publishedAt), {
+                        year: "numeric",
+                        month: "numeric",
+                        day: "numeric",
+                      }),
+                    })
+                  : t("historyItem", {
+                      number: v.number,
+                      status: t(`status.${v.status}`),
+                    })}
               </li>
             ))}
           </ul>
@@ -325,14 +326,17 @@ export function WorkflowPanel({
       <ConfirmationDialog
         open={confirmPublish}
         onOpenChange={setConfirmPublish}
-        title="Sürüm yayımlansın mı?"
+        title={t("publishTitle")}
         description={
           flow.publishedNumber !== null
-            ? `Sürüm ${current?.number} yayına alınır; sürüm ${flow.publishedNumber} arşivlenir. Yayındaki sürüm bundan sonra değiştirilemez.`
-            : `Sürüm ${current?.number} yayına alınır ve bundan sonra değiştirilemez; düzenlemek için yeni bir sürüm açarsınız.`
+            ? t("publishReplaces", {
+                number: current?.number ?? 0,
+                previous: flow.publishedNumber,
+              })
+            : t("publishFirst", { number: current?.number ?? 0 })
         }
-        confirmLabel="Yayımla"
-        cancelLabel="Vazgeç"
+        confirmLabel={t("action.PUBLISH")}
+        cancelLabel={tc("cancel")}
         onConfirm={() => {
           setConfirmPublish(false);
           void run("PUBLISH");

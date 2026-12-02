@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { BookOpen, ChevronLeft } from "lucide-react";
 import { getServerSessionContext } from "@/server/http/request-context";
 import { ForbiddenError, loadAuthorizedUser } from "@/modules/authorization";
@@ -11,13 +12,10 @@ import { Button } from "@/components/ui/button";
 import { config } from "@/server/config";
 import { PreviewLessonList } from "./lesson-player";
 
-export const metadata: Metadata = { title: "Kurs önizleme" };
-
-const LEVEL: Record<string, string> = {
-  BEGINNER: "Başlangıç",
-  INTERMEDIATE: "Orta",
-  ADVANCED: "İleri",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("preview");
+  return { title: t("metaTitle") };
+}
 
 /** The course as a participant will see its landing page, so an instructor can check it before it goes out. */
 export default async function PreviewPage({
@@ -25,6 +23,7 @@ export default async function PreviewPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const t = await getTranslations("preview");
   const session = await getServerSessionContext();
   if (!session) redirect("/login");
   const authz = await loadAuthorizedUser(session.user.id);
@@ -44,10 +43,10 @@ export default async function PreviewPage({
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="bg-muted flex items-center justify-between rounded-md border px-3 py-2 text-sm">
-        <span>Önizleme: katılımcılar kursu böyle görecek.</span>
+        <span>{t("banner")}</span>
         <Button variant="ghost" size="sm" asChild>
           <Link href={`/courses/${course.id}/edit`}>
-            <ChevronLeft aria-hidden /> Düzenlemeye dön
+            <ChevronLeft aria-hidden /> {t("backToEdit")}
           </Link>
         </Button>
       </div>
@@ -55,10 +54,13 @@ export default async function PreviewPage({
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold">{v.title}</h1>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Badge variant="outline">{LEVEL[v.level]}</Badge>
+          <Badge variant="outline">{t(`level.${v.level}`)}</Badge>
           <span className="text-muted-foreground">
-            {course.sections.length} bölüm · {lessonCount} ders · Eğitmen:{" "}
-            {course.instructors.map((i) => i.displayName).join(", ")}
+            {t("summary", {
+              sections: course.sections.length,
+              lessons: lessonCount,
+              names: course.instructors.map((i) => i.displayName).join(", "),
+            })}
           </span>
         </div>
         {v.description && (
@@ -74,7 +76,7 @@ export default async function PreviewPage({
           className="space-y-2 rounded-lg border p-4"
         >
           <h2 id="outcomes" className="text-lg font-semibold">
-            Neler öğreneceksiniz
+            {t("outcomesHeading")}
           </h2>
           <ul className="grid gap-1 sm:grid-cols-2">
             {v.outcomes.map((o) => (
@@ -88,23 +90,21 @@ export default async function PreviewPage({
 
       <section aria-labelledby="curriculum" className="space-y-3">
         <h2 id="curriculum" className="text-lg font-semibold">
-          Müfredat
+          {t("curriculum")}
         </h2>
         {course.sections.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            Henüz müfredat eklenmedi.
-          </p>
+          <p className="text-muted-foreground text-sm">{t("noCurriculum")}</p>
         ) : (
           <ol className="space-y-3">
             {course.sections.map((s, i) => (
               <li key={s.id} className="rounded-lg border">
                 <div className="bg-muted/40 flex items-center gap-2 px-3 py-2 font-medium">
                   <BookOpen className="size-4" aria-hidden />
-                  Bölüm {i + 1}: {s.title}
+                  {t("sectionHeading", { n: i + 1, title: s.title })}
                 </div>
                 {s.lessons.length === 0 ? (
                   <p className="text-muted-foreground px-3 py-2 text-sm">
-                    Bu bölümde henüz ders yok.
+                    {t("noLessons")}
                   </p>
                 ) : (
                   <PreviewLessonList
@@ -125,10 +125,9 @@ export default async function PreviewPage({
       </section>
 
       <p className="text-muted-foreground text-xs">
-        Geçme yüzdesi: %{v.passRate}
         {v.restricted
-          ? " · Kursu yalnızca seçili departman ve gruplar görür."
-          : ""}
+          ? t("passRateRestricted", { rate: v.passRate })
+          : t("passRate", { rate: v.passRate })}
       </p>
     </div>
   );

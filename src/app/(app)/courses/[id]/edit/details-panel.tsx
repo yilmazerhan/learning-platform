@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,11 +35,7 @@ interface Options {
   groups: { id: string; name: string }[];
 }
 
-const LEVELS = [
-  { value: "BEGINNER", label: "Başlangıç" },
-  { value: "INTERMEDIATE", label: "Orta" },
-  { value: "ADVANCED", label: "İleri" },
-] as const;
+const LEVELS = ["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const;
 
 type RuleKey = `${"DEPARTMENT" | "GROUP"}:${string}`;
 
@@ -52,6 +49,8 @@ export function DetailsPanel({
   currentUserId: string;
   onChange: (course: CourseDetailDto) => void;
 }) {
+  const t = useTranslations("editor");
+  const tc = useTranslations("common");
   const { toast } = useToast();
   const v = course.version;
   const disabled = !course.editable;
@@ -88,7 +87,7 @@ export function DetailsPanel({
     const rate = Number(passRate);
     if (!Number.isInteger(rate) || rate < 1 || rate > 100) {
       toast({
-        title: "Geçme yüzdesi 1 ile 100 arasında olmalı.",
+        title: t("passRateInvalid"),
         variant: "destructive",
       });
       return;
@@ -123,14 +122,14 @@ export function DetailsPanel({
         );
       }
       onChange(next);
-      toast({ title: "Kurs bilgileri kaydedildi." });
+      toast({ title: t("detailsSaved") });
     } catch (err) {
       const detail =
         err instanceof ApiError && err.details?.[0]
           ? err.details[0].message
           : err instanceof ApiError
             ? err.message
-            : "Kaydedilemedi.";
+            : t("saveFailed");
       toast({ title: detail, variant: "destructive" });
     } finally {
       setSaving(false);
@@ -148,7 +147,7 @@ export function DetailsPanel({
       );
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Eklenemedi.",
+        title: err instanceof ApiError ? err.message : t("addFailed"),
         variant: "destructive",
       });
     }
@@ -164,7 +163,7 @@ export function DetailsPanel({
       );
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Çıkarılamadı.",
+        title: err instanceof ApiError ? err.message : t("removeFailed"),
         variant: "destructive",
       });
     }
@@ -174,11 +173,11 @@ export function DetailsPanel({
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Kurs bilgileri</CardTitle>
+          <CardTitle className="text-base">{t("detailsTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="course-title">Başlık</Label>
+            <Label htmlFor="course-title">{t("titleLabel")}</Label>
             <Input
               id="course-title"
               value={title}
@@ -188,7 +187,7 @@ export function DetailsPanel({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="course-category">Kategori</Label>
+            <Label htmlFor="course-category">{t("categoryLabel")}</Label>
             <Select
               value={categoryId}
               disabled={disabled}
@@ -198,7 +197,7 @@ export function DetailsPanel({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">Kategorisiz</SelectItem>
+                <SelectItem value="none">{t("noCategory")}</SelectItem>
                 {options?.categories.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}
@@ -208,7 +207,7 @@ export function DetailsPanel({
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="course-description">Açıklama</Label>
+            <Label htmlFor="course-description">{t("descriptionLabel")}</Label>
             <Textarea
               id="course-description"
               rows={5}
@@ -218,21 +217,19 @@ export function DetailsPanel({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="course-outcomes">
-              Kazanımlar (her satıra bir tane)
-            </Label>
+            <Label htmlFor="course-outcomes">{t("outcomesLabel")}</Label>
             <Textarea
               id="course-outcomes"
               rows={4}
               value={outcomes}
               disabled={disabled}
-              placeholder="Bu kursu bitirenler neyi yapabilir olacak?"
+              placeholder={t("outcomesPlaceholder")}
               onChange={(e) => setOutcomes(e.target.value)}
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="course-level">Seviye</Label>
+              <Label htmlFor="course-level">{t("levelLabel")}</Label>
               <Select
                 value={level}
                 disabled={disabled}
@@ -243,17 +240,15 @@ export function DetailsPanel({
                 </SelectTrigger>
                 <SelectContent>
                   {LEVELS.map((l) => (
-                    <SelectItem key={l.value} value={l.value}>
-                      {l.label}
+                    <SelectItem key={l} value={l}>
+                      {t(`level.${l}`)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="course-passrate">
-                Geçme yüzdesi (bölüm sınavları için varsayılan)
-              </Label>
+              <Label htmlFor="course-passrate">{t("passRateLabel")}</Label>
               <Input
                 id="course-passrate"
                 type="number"
@@ -270,12 +265,12 @@ export function DetailsPanel({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Kimler görebilir</CardTitle>
+          <CardTitle className="text-base">{t("visibilityTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex items-center justify-between gap-4">
             <Label htmlFor="course-restricted" className="font-normal">
-              Yalnızca seçtiğim departman ve gruplar görsün
+              {t("restrictedLabel")}
             </Label>
             <Switch
               id="course-restricted"
@@ -285,16 +280,16 @@ export function DetailsPanel({
             />
           </div>
           {!restricted ? (
-            <p className="text-muted-foreground text-sm">
-              Şu an kursu herkes görebilir.
-            </p>
+            <p className="text-muted-foreground text-sm">{t("visibleToAll")}</p>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               <fieldset className="space-y-1.5">
-                <legend className="text-sm font-medium">Departmanlar</legend>
+                <legend className="text-sm font-medium">
+                  {t("departments")}
+                </legend>
                 {options?.departments.length === 0 && (
                   <p className="text-muted-foreground text-xs">
-                    Departman yok.
+                    {t("noDepartments")}
                   </p>
                 )}
                 {options?.departments.map((d) => (
@@ -312,9 +307,11 @@ export function DetailsPanel({
                 ))}
               </fieldset>
               <fieldset className="space-y-1.5">
-                <legend className="text-sm font-medium">Gruplar</legend>
+                <legend className="text-sm font-medium">{t("groups")}</legend>
                 {options?.groups.length === 0 && (
-                  <p className="text-muted-foreground text-xs">Grup yok.</p>
+                  <p className="text-muted-foreground text-xs">
+                    {t("noGroups")}
+                  </p>
                 )}
                 {options?.groups.map((g) => (
                   <label key={g.id} className="flex items-center gap-2 text-sm">
@@ -333,34 +330,35 @@ export function DetailsPanel({
             </div>
           )}
           {restricted && rules.size === 0 && (
-            <p className="text-sm text-amber-700">
-              Hiçbir departman veya grup seçilmedi; kimse bu kursu göremez.
-            </p>
+            <p className="text-sm text-amber-700">{t("nobodySees")}</p>
           )}
         </CardContent>
       </Card>
 
       {!disabled && (
         <Button onClick={save} disabled={saving || !title.trim()}>
-          Kaydet
+          {tc("save")}
         </Button>
       )}
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Eğitmenler</CardTitle>
+          <CardTitle className="text-base">{t("instructorsTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <ul className="flex flex-wrap gap-2">
             {course.instructors.map((p) => (
               <li key={p.id}>
                 <Badge variant="outline" className="gap-1">
-                  {p.displayName}
-                  {p.id === course.owner.id ? " (sahibi)" : ""}
+                  {p.id === course.owner.id
+                    ? t("instructorOwner", { name: p.displayName })
+                    : p.displayName}
                   {p.id !== course.owner.id && !disabled && (
                     <button
                       type="button"
-                      aria-label={`${p.displayName} eğitmenlikten çıkar`}
+                      aria-label={t("removeInstructorLabel", {
+                        name: p.displayName,
+                      })}
                       className="hover:text-destructive"
                       onClick={() => void removeInstructor(p.id)}
                     >
@@ -373,14 +371,14 @@ export function DetailsPanel({
           </ul>
           {!disabled && (
             <UserPicker
-              placeholder="Ortak eğitmen ara (ad veya e-posta)…"
+              placeholder={t("instructorSearchPlaceholder")}
               searchUrl={(q) => `/api/v1/people?q=${encodeURIComponent(q)}`}
               onSelect={(u) => void addInstructor(u.id)}
             />
           )}
           {course.owner.id !== currentUserId && (
             <p className="text-muted-foreground text-xs">
-              Bu kursun sahibi {course.owner.displayName}.
+              {t("courseOwner", { name: course.owner.displayName })}
             </p>
           )}
         </CardContent>

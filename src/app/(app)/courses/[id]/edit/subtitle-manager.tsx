@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -25,9 +26,11 @@ export function SubtitleManager({
   videoId: string;
   lessonTitle: string;
 }) {
+  const t = useTranslations("editor");
+  const tc = useTranslations("common");
   const [tracks, setTracks] = useState<Track[]>([]);
   const [language, setLanguage] = useState("tr");
-  const [label, setLabel] = useState("Türkçe");
+  const [label, setLabel] = useState(t("subtitleDefaultLabel"));
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -73,43 +76,50 @@ export function SubtitleManager({
         ),
       );
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Altyazı silinemedi.");
+      setError(
+        err instanceof ApiError ? err.message : t("subtitleDeleteFailed"),
+      );
     }
   }
 
   return (
     <details className="w-full text-xs">
       <summary className="cursor-pointer">
-        Altyazılar{tracks.length > 0 ? ` (${tracks.length})` : ""}
+        {tracks.length > 0
+          ? t("subtitlesCount", { count: tracks.length })
+          : t("subtitles")}
       </summary>
       <div className="mt-2 space-y-2">
-        {tracks.map((t) => (
-          <div key={t.id} className="flex items-center gap-2">
+        {tracks.map((track) => (
+          <div key={track.id} className="flex items-center gap-2">
             <span>
-              {t.label} ({t.language})
+              {track.label} ({track.language})
             </span>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              aria-label={`${lessonTitle} ${t.label} altyazısını sil`}
-              onClick={() => void remove(t.language)}
+              aria-label={t("subtitleDeleteLabel", {
+                title: lessonTitle,
+                label: track.label,
+              })}
+              onClick={() => void remove(track.language)}
             >
-              Sil
+              {tc("delete")}
             </Button>
           </div>
         ))}
         <div className="flex flex-wrap items-center gap-2">
           <Input
             className="h-8 w-16"
-            aria-label={`${lessonTitle} altyazı dili`}
+            aria-label={t("subtitleLanguageLabel", { title: lessonTitle })}
             value={language}
             maxLength={10}
             onChange={(e) => setLanguage(e.target.value.trim().toLowerCase())}
           />
           <Input
             className="h-8 w-32"
-            aria-label={`${lessonTitle} altyazı etiketi`}
+            aria-label={t("subtitleLabelLabel", { title: lessonTitle })}
             value={label}
             maxLength={60}
             onChange={(e) => setLabel(e.target.value)}
@@ -117,7 +127,7 @@ export function SubtitleManager({
           <input
             type="file"
             accept=".vtt,text/vtt"
-            aria-label={`${lessonTitle} için WebVTT dosyası`}
+            aria-label={t("vttFileLabel", { title: lessonTitle })}
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) void add(f);

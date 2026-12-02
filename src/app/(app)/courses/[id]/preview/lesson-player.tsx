@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Video as VideoIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { ApiError, getJson } from "@/lib/api-client";
 import {
   VideoPlayer,
@@ -24,15 +25,17 @@ function Player({
   watermark: string;
   maxRate: number;
 }) {
+  const t = useTranslations("preview");
+  const tc = useTranslations("common");
   const [subtitles, setSubtitles] = useState<PlayerSubtitle[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     getJson<{ subtitles: PlayerSubtitle[] }>(`/api/v1/videos/${lesson.videoId}`)
       .then((v) => setSubtitles(v.subtitles))
       .catch((e) =>
-        setError(e instanceof ApiError ? e.message : "Video yüklenemedi."),
+        setError(e instanceof ApiError ? e.message : t("videoLoadFailed")),
       );
-  }, [lesson.videoId]);
+  }, [lesson.videoId, t]);
   if (error)
     return (
       <p role="alert" className="text-destructive text-sm">
@@ -40,7 +43,7 @@ function Player({
       </p>
     );
   if (!subtitles)
-    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+    return <p className="text-muted-foreground text-sm">{tc("loading")}</p>;
   return (
     <VideoPlayer
       videoId={lesson.videoId}
@@ -63,6 +66,7 @@ export function PreviewLessonList({
   watermark: string;
   maxRate: number;
 }) {
+  const t = useTranslations("preview");
   const [open, setOpen] = useState<string | null>(null);
   return (
     <ul className="divide-y">
@@ -84,7 +88,7 @@ export function PreviewLessonList({
             )}
             {!l.ready && (
               <span className="text-muted-foreground text-xs">
-                {l.videoId ? "Video hazırlanıyor" : "Video yok"}
+                {l.videoId ? t("videoPreparing") : t("videoMissing")}
               </span>
             )}
           </div>
