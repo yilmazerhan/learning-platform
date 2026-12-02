@@ -166,6 +166,7 @@ for (const locale of ["tr", "en"] as const) {
         ]);
       await page.goto("/admin");
       const tabs = page.getByRole("tab");
+      await tabs.first().waitFor({ timeout: 60_000 });
       const count = await tabs.count();
       expect(count).toBeGreaterThan(8);
       for (let i = 0; i < count; i++) {
