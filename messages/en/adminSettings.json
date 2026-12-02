@@ -90,5 +90,19 @@
     "title": "Privacy notice (version {version})",
     "text": "Text",
     "newVersion": "Publish as a new version (everyone must accept again)"
+  },
+  "favicon": {
+    "title": "Favicon",
+    "alt": "Current favicon",
+    "none": "No favicon uploaded; the platform's default icon is used.",
+    "hint": "The small icon shown on the browser tab. PNG, JPEG, WebP or ICO, up to 2 MB. A square image works best; PNG, JPEG and WebP are resized to 64 × 64 pixels. SVG is not accepted for security reasons. Reload the page to see the change.",
+    "fileLabel": "Choose a favicon file",
+    "change": "Change favicon",
+    "upload": "Upload favicon",
+    "remove": "Remove favicon",
+    "updated": "Favicon updated.",
+    "uploadFailed": "Could not upload the favicon.",
+    "removed": "Favicon removed.",
+    "removeFailed": "Could not remove the favicon."
   }
 }

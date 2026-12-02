@@ -150,3 +150,56 @@ test.describe("directory and login methods page", () => {
     expect(results.violations).toEqual([]);
   });
 });
+
+test.describe("favicon", () => {
+  // A 1 x 1 pixel PNG.
+  const pixel = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  );
+
+  test("an admin uploads one, the page links it, and removes it again", async ({
+    page,
+  }) => {
+    await login(page, "admin@example.local", password);
+    await page.goto("/admin");
+    await page.getByRole("tab", { name: "Ayarlar" }).click();
+    await page.getByRole("tab", { name: "Logo" }).click();
+
+    await page.getByLabel("Favicon dosyası seç").setInputFiles({
+      name: "icon.png",
+      mimeType: "image/png",
+      buffer: pixel,
+    });
+    await expect(
+      page.locator('[data-slot="toast-title"]', {
+        hasText: "Favicon güncellendi.",
+      }),
+    ).toBeVisible();
+
+    // The document now links the uploaded icon (with its version), not the default.
+    const link = page.locator('head link[rel="icon"]').first();
+    await expect(link).toHaveAttribute(
+      "href",
+      /\/favicon\.ico\?v=[0-9a-f]{12}/,
+    );
+    const response = await page.request.get(
+      (await link.getAttribute("href")) ?? "/favicon.ico",
+    );
+    expect(response.headers()["content-type"]).toBe("image/png");
+
+    await page.getByRole("button", { name: "Favicon'u kaldır" }).click();
+    await expect(
+      page.locator('[data-slot="toast-title"]', {
+        hasText: "Favicon kaldırıldı.",
+      }),
+    ).toBeVisible();
+    await expect(page.getByText(/Favicon yüklenmedi/)).toBeVisible();
+  });
+
+  test("a participant cannot change it", async ({ page }) => {
+    await login(page, "john.doe@example.local", password);
+    const response = await page.request.put("/api/v1/admin/branding/favicon");
+    expect([401, 403]).toContain(response.status());
+  });
+});

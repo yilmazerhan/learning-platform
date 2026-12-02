@@ -244,6 +244,14 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
     tr: "Şablon PDF'i en fazla 5 MB olabilir.",
     en: "The template PDF can be at most 5 MB.",
   },
+  "Favicon PNG, JPEG, WebP veya ICO olmalıdır. SVG kabul edilmez.": {
+    tr: "Favicon PNG, JPEG, WebP veya ICO olmalıdır. SVG kabul edilmez.",
+    en: "The favicon must be PNG, JPEG, WebP or ICO. SVG is not accepted.",
+  },
+  "Favicon dosyası en fazla 2 MB olabilir.": {
+    tr: "Favicon dosyası en fazla 2 MB olabilir.",
+    en: "The favicon file can be at most 2 MB.",
+  },
   "Logo PNG, JPEG veya WebP olmalıdır. SVG kabul edilmez.": {
     tr: "Logo PNG, JPEG veya WebP olmalıdır. SVG kabul edilmez.",
     en: "The logo must be PNG, JPEG or WebP. SVG is not accepted.",

@@ -36,12 +36,19 @@ function isEnglish(): boolean {
 }
 
 /** The server (or a proxy in front of it) answered with something that is not the JSON envelope: say which HTTP status instead of failing with an unreadable parse error. */
-export function unexpectedResponse(status: number): ApiError {
+export function unexpectedResponse(status: number, url?: string): ApiError {
+  let path = "";
+  try {
+    if (url) path = new URL(url, "http://x").pathname;
+  } catch {
+    // an unreadable URL only means the path is left out
+  }
+  const where = path ? ` ${path}` : "";
   return new ApiError({
     code: `HTTP_${status}`,
     message: isEnglish()
-      ? `The server sent an unexpected response (HTTP ${status}).`
-      : `Sunucu beklenmedik bir yanıt verdi (HTTP ${status}).`,
+      ? `The server sent an unexpected response (HTTP ${status}${where}).`
+      : `Sunucu beklenmedik bir yanıt verdi (HTTP ${status}${where}).`,
   });
 }
 
@@ -72,10 +79,10 @@ async function handleResponse<T>(response: Response): Promise<T> {
   try {
     json = await response.json();
   } catch {
-    throw unexpectedResponse(response.status);
+    throw unexpectedResponse(response.status, response.url);
   }
   if (!response.ok) {
-    if (!json.error) throw unexpectedResponse(response.status);
+    if (!json.error) throw unexpectedResponse(response.status, response.url);
     throw new ApiError(json.error);
   }
   return json.data as T;

@@ -93,6 +93,8 @@
     "USER_UPDATED": "User updated",
     "VIDEO_UPLOADED": "Video uploaded",
     "CATEGORY_UPDATED": "Category updated",
-    "CATEGORY_DELETED": "Category deleted"
+    "CATEGORY_DELETED": "Category deleted",
+    "FAVICON_UPDATED": "Favicon updated",
+    "FAVICON_REMOVED": "Favicon removed"
   }
 }

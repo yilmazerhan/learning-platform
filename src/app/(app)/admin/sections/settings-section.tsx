@@ -84,6 +84,7 @@ interface Branding {
     height: number | null;
     version: string | null;
   };
+  favicon: { present: boolean; version: string | null };
 }
 
 function useBranding() {
@@ -227,35 +228,153 @@ function LogoTab({ canEdit }: { canEdit: boolean }) {
   }
 
   return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t("logo.title")}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="bg-muted flex h-28 w-64 items-center justify-center rounded-md border">
+            {data.logo.present ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={`/api/v1/branding/logo?v=${data.logo.version}`}
+                alt={t("logo.alt", { name: data.name })}
+                className="max-h-24 max-w-56 object-contain"
+              />
+            ) : (
+              <span className="text-muted-foreground text-sm">
+                {t("logo.none")}
+              </span>
+            )}
+          </div>
+          <p className="text-muted-foreground text-xs">{t("logo.hint")}</p>
+          {canEdit && (
+            <div className="flex flex-wrap gap-2">
+              <input
+                ref={inputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="sr-only"
+                id="logo-file"
+                aria-label={t("logo.fileLabel")}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void upload(file);
+                }}
+              />
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => inputRef.current?.click()}
+              >
+                {data.logo.present ? t("logo.change") : t("logo.upload")}
+              </Button>
+              {data.logo.present && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={remove}
+                >
+                  {t("logo.remove")}
+                </Button>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      <FaviconCard canEdit={canEdit} favicon={data.favicon} reload={reload} />
+    </div>
+  );
+}
+
+/** The browser tab icon, next to the logo. */
+function FaviconCard({
+  canEdit,
+  favicon,
+  reload,
+}: {
+  canEdit: boolean;
+  favicon: { present: boolean; version: string | null };
+  reload: () => Promise<void>;
+}) {
+  const t = useTranslations("adminSettings");
+  const { toast } = useToast();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  async function upload(file: File) {
+    setBusy(true);
+    try {
+      await sendFile("/api/v1/admin/branding/favicon", "PUT", file, {
+        csrfCookieName: CSRF_COOKIE_NAME,
+      });
+      toast({ title: t("favicon.updated") });
+      await reload();
+      router.refresh();
+    } catch (err) {
+      toast({
+        title: errorMessage(err, t("favicon.uploadFailed")),
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    try {
+      await deleteJson("/api/v1/admin/branding/favicon", {
+        csrfCookieName: CSRF_COOKIE_NAME,
+      });
+      toast({ title: t("favicon.removed") });
+      await reload();
+      router.refresh();
+    } catch (err) {
+      toast({
+        title: errorMessage(err, t("favicon.removeFailed")),
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t("logo.title")}</CardTitle>
+        <CardTitle className="text-base">{t("favicon.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="bg-muted flex h-28 w-64 items-center justify-center rounded-md border">
-          {data.logo.present ? (
-            // eslint-disable-next-line @next/next/no-img-element
+        <div className="flex items-center gap-4">
+          <div className="bg-muted flex size-14 items-center justify-center rounded-md border">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={`/api/v1/branding/logo?v=${data.logo.version}`}
-              alt={t("logo.alt", { name: data.name })}
-              className="max-h-24 max-w-56 object-contain"
+              src={`/favicon.ico?v=${favicon.version ?? "default"}`}
+              alt={t("favicon.alt")}
+              className="size-8 object-contain"
             />
-          ) : (
+          </div>
+          {!favicon.present && (
             <span className="text-muted-foreground text-sm">
-              {t("logo.none")}
+              {t("favicon.none")}
             </span>
           )}
         </div>
-        <p className="text-muted-foreground text-xs">{t("logo.hint")}</p>
+        <p className="text-muted-foreground text-xs">{t("favicon.hint")}</p>
         {canEdit && (
           <div className="flex flex-wrap gap-2">
             <input
               ref={inputRef}
               type="file"
-              accept="image/png,image/jpeg,image/webp"
+              accept="image/png,image/jpeg,image/webp,image/x-icon,image/vnd.microsoft.icon,.ico"
               className="sr-only"
-              id="logo-file"
-              aria-label={t("logo.fileLabel")}
+              id="favicon-file"
+              aria-label={t("favicon.fileLabel")}
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) void upload(file);
@@ -266,16 +385,16 @@ function LogoTab({ canEdit }: { canEdit: boolean }) {
               disabled={busy}
               onClick={() => inputRef.current?.click()}
             >
-              {data.logo.present ? t("logo.change") : t("logo.upload")}
+              {favicon.present ? t("favicon.change") : t("favicon.upload")}
             </Button>
-            {data.logo.present && (
+            {favicon.present && (
               <Button
                 type="button"
                 variant="outline"
                 disabled={busy}
-                onClick={remove}
+                onClick={() => void remove()}
               >
-                {t("logo.remove")}
+                {t("favicon.remove")}
               </Button>
             )}
           </div>

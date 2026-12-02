@@ -93,6 +93,8 @@
     "USER_UPDATED": "Kullanıcı güncellendi",
     "VIDEO_UPLOADED": "Video yüklendi",
     "CATEGORY_UPDATED": "Kategori güncellendi",
-    "CATEGORY_DELETED": "Kategori silindi"
+    "CATEGORY_DELETED": "Kategori silindi",
+    "FAVICON_UPDATED": "Favicon güncellendi",
+    "FAVICON_REMOVED": "Favicon kaldırıldı"
   }
 }

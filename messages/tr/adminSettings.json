@@ -90,5 +90,19 @@
     "title": "Aydınlatma metni (sürüm {version})",
     "text": "Metin",
     "newVersion": "Yeni sürüm olarak yayımla (herkes yeniden onaylar)"
+  },
+  "favicon": {
+    "title": "Favicon",
+    "alt": "Geçerli favicon",
+    "none": "Favicon yüklenmedi; platformun varsayılan simgesi kullanılır.",
+    "hint": "Tarayıcı sekmesinde görünen küçük simge. PNG, JPEG, WebP veya ICO, en fazla 2 MB. Kare bir görsel önerilir; PNG, JPEG ve WebP 64 × 64 piksele ayarlanır. SVG güvenlik nedeniyle kabul edilmez. Değişikliği görmek için sayfayı yenileyin.",
+    "fileLabel": "Favicon dosyası seç",
+    "change": "Favicon'u değiştir",
+    "upload": "Favicon yükle",
+    "remove": "Favicon'u kaldır",
+    "updated": "Favicon güncellendi.",
+    "uploadFailed": "Favicon yüklenemedi.",
+    "removed": "Favicon kaldırıldı.",
+    "removeFailed": "Favicon kaldırılamadı."
   }
 }

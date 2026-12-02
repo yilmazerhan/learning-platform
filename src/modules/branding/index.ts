@@ -12,3 +12,11 @@ export {
 } from "./service";
 export { platformNameSchema, type PlatformNameInput } from "./validation";
 export { receiveLogoUpload } from "./receive-upload";
+export {
+  getFaviconInfo,
+  readDefaultFavicon,
+  readFavicon,
+  removeFavicon,
+  setFavicon,
+  type FaviconInfoDto,
+} from "./favicon";

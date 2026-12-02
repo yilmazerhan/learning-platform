@@ -25,7 +25,7 @@ PostgreSQL 16, Prisma. Her şema değişikliği için migration; uygulanmış mi
 
 - `SystemSetting` — key, value (jsonb), updatedById
 - `SmtpSettings` — tek satır: host, port, security, username, passwordEnc, fromAddress, replyTo, enabled
-- `BrandAsset` — kind (LOGO, CERTIFICATE_TEMPLATE: sertifikanın arkasına çizilen tek sayfalık PDF), storageKey, mime, width, height, sha256
+- `BrandAsset` — kind (LOGO, FAVICON: sekme simgesi (64×64 PNG ya da olduğu gibi saklanan .ico), CERTIFICATE_TEMPLATE: sertifikanın arkasına çizilen tek sayfalık PDF), storageKey, mime, width, height, sha256
 
 **İçerik**
 

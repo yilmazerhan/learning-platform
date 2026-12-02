@@ -1,5 +1,6 @@
 import { protectedHandler } from "@/server/http/handler";
 import {
+  getFaviconInfo,
   getLogoInfo,
   getPlatformName,
   platformNameSchema,
@@ -11,8 +12,12 @@ import {
 export const GET = protectedHandler(
   { permission: "SETTINGS_VIEW" },
   async () => {
-    const [name, logo] = await Promise.all([getPlatformName(), getLogoInfo()]);
-    return { data: { name, logo } };
+    const [name, logo, favicon] = await Promise.all([
+      getPlatformName(),
+      getLogoInfo(),
+      getFaviconInfo(),
+    ]);
+    return { data: { name, logo, favicon } };
   },
 );
 

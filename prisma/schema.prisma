@@ -544,6 +544,8 @@ enum BrandAssetKind {
   LOGO
   /// One-page PDF drawn behind every certificate (borders, artwork).
   CERTIFICATE_TEMPLATE
+  /// Browser tab icon: a 64x64 PNG, or an .ico stored as uploaded.
+  FAVICON
 }
 
 model BrandAsset {

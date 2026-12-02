@@ -44,7 +44,7 @@ function putChunk(
         else reject(new ApiError(json.error));
       } catch {
         // Not the JSON envelope (a proxy's error page, for instance): keep the HTTP status.
-        reject(unexpectedResponse(xhr.status));
+        reject(unexpectedResponse(xhr.status, xhr.responseURL));
       }
     };
     xhr.onerror = () =>

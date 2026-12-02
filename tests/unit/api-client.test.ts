@@ -6,7 +6,11 @@ afterEach(() => vi.unstubAllGlobals());
 function respond(body: string, status: number) {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(body, { status })),
+    vi.fn(async () => {
+      const response = new Response(body, { status });
+      Object.defineProperty(response, "url", { value: "http://host/x" });
+      return response;
+    }),
   );
 }
 
@@ -17,6 +21,7 @@ describe("api client errors", () => {
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).code).toBe("HTTP_413");
     expect((err as ApiError).message).toContain("413");
+    expect((err as ApiError).message).toContain("/x");
   });
 
   it("keeps the server's own message for a normal error envelope", async () => {

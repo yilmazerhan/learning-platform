@@ -10,6 +10,10 @@ import { prisma } from "@/server/db";
 import { config } from "@/server/config";
 import { createSession, SESSION_COOKIE_NAME } from "@/modules/auth/session";
 import {
+  getFaviconInfo,
+  readFavicon,
+  removeFavicon,
+  setFavicon,
   getLogoInfo,
   getPlatformName,
   removeLogo,
@@ -18,6 +22,7 @@ import {
 } from "@/modules/branding";
 import { FileRejectedError } from "@/server/http/handler";
 import { GET as getPublicLogo } from "@/app/api/v1/branding/logo/route";
+import { GET as getFaviconRoute } from "@/app/favicon.ico/route";
 import { PUT as putName } from "@/app/api/v1/admin/branding/route";
 import { bootstrapSystemData } from "../../prisma/lib/bootstrap-system-data";
 
@@ -35,6 +40,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await removeLogo(await adminId());
+  await removeFavicon(await adminId());
   await prisma.systemSetting.update({
     where: { key: "platform.name" },
     data: { value: originalName },
@@ -193,5 +199,86 @@ describe("logo", () => {
       new NextRequest("http://localhost:3000/api/v1/branding/logo"),
     );
     expect(gone.status).toBe(404);
+  });
+});
+
+describe("favicon", () => {
+  /** A one-image .ico: header, a 16x16 directory entry, then PNG data. */
+  async function ico() {
+    const image = await png(16, 16);
+    const header = Buffer.alloc(22);
+    header.writeUInt16LE(0, 0);
+    header.writeUInt16LE(1, 2); // type: icon
+    header.writeUInt16LE(1, 4); // one image
+    header[6] = 16;
+    header[7] = 16;
+    header.writeUInt16LE(1, 10); // planes
+    header.writeUInt16LE(32, 12); // bits per pixel
+    header.writeUInt32LE(image.length, 14);
+    header.writeUInt32LE(22, 18);
+    return Buffer.concat([header, image]);
+  }
+
+  async function get() {
+    return getFaviconRoute(
+      new NextRequest("http://localhost:3000/favicon.ico"),
+    );
+  }
+
+  it("serves the shipped icon until one is uploaded", async () => {
+    await removeFavicon(await adminId());
+    expect((await getFaviconInfo()).present).toBe(false);
+    const response = await get();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/x-icon");
+    expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(100);
+  });
+
+  it("re-encodes a PNG to 64 x 64 and serves it with an ETag", async () => {
+    const info = await setFavicon(await png(300, 100), await adminId());
+    expect(info.present).toBe(true);
+    const response = await get();
+    expect(response.headers.get("content-type")).toBe("image/png");
+    const meta = await sharp(
+      Buffer.from(await response.arrayBuffer()),
+    ).metadata();
+    expect([meta.width, meta.height]).toEqual([64, 64]);
+
+    const etag = response.headers.get("etag");
+    expect(etag).toBeTruthy();
+    const again = await getFaviconRoute(
+      new NextRequest("http://localhost:3000/favicon.ico", {
+        headers: { "if-none-match": etag ?? "" },
+      }),
+    );
+    expect(again.status).toBe(304);
+  });
+
+  it("keeps an .ico as uploaded, and a new upload replaces the old file", async () => {
+    const before = await readFavicon();
+    before?.stream.destroy();
+    const data = await ico();
+    await setFavicon(data, await adminId());
+    const response = await get();
+    expect(response.headers.get("content-type")).toBe("image/x-icon");
+    expect(Buffer.from(await response.arrayBuffer()).equals(data)).toBe(true);
+  });
+
+  it("refuses SVG and anything that is not an image", async () => {
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+    );
+    await expect(setFavicon(svg, await adminId())).rejects.toBeInstanceOf(
+      FileRejectedError,
+    );
+    await expect(
+      setFavicon(Buffer.from("not an image"), await adminId()),
+    ).rejects.toBeInstanceOf(FileRejectedError);
+  });
+
+  it("goes back to the shipped icon when removed", async () => {
+    await removeFavicon(await adminId());
+    expect((await getFaviconInfo()).present).toBe(false);
+    expect((await get()).headers.get("content-type")).toBe("image/x-icon");
   });
 });

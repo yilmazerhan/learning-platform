@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
-import { getPlatformName } from "@/modules/branding";
+import { getFaviconInfo, getPlatformName } from "@/modules/branding";
 import "@fontsource-variable/roboto";
 import "@fontsource-variable/roboto-condensed";
 import "@fontsource-variable/roboto-mono";
@@ -13,9 +13,17 @@ import "./globals.css";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const name = await getPlatformName();
+  const [name, favicon] = await Promise.all([
+    getPlatformName(),
+    getFaviconInfo(),
+  ]);
   return {
     title: { default: name, template: `%s — ${name}` },
+    icons: {
+      icon: favicon.present
+        ? `/favicon.ico?v=${favicon.version}`
+        : "/favicon.ico",
+    },
     description: (await getTranslations("meta"))("description"),
   };
 }
