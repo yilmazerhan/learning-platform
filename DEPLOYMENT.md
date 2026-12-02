@@ -31,3 +31,28 @@ Boyutlandırma ölçümleri F5 ve F15 sonunda bu belgeye işlenir.
 Ölçüm (geliştirme makinesi, 4 vCPU, `VIDEO_X264_PRESET=veryfast`, 360/720/1080 üçlüsü, tek dönüştürme): 2 dakikalık 1080p kaynak (121 MB) 76 saniyede hazır oldu; süre yaklaşık gerçek sürenin %63'ü. Bir saatlik eğitim videosu için kabaca 40 dakika beklenir. Dönüştürme CPU'yu sonuna kadar kullanır; `TRANSCODE_CONCURRENCY=1` bırakın, izleyicilerin aynı sunucuda takılmaması için gerekirse yoğun saatlerin dışında yükleyin. Ölçüm referans sunucuda F15'te yinelenir.
 
 Disk: HLS çıktısı kaynağın kabaca yarısı ile bir katı arasındadır; `KEEP_ORIGINAL_VIDEOS=true` iken orijinal de saklanır. Kapasiteyi buna göre planlayın.
+
+## Şifreleme anahtarını yenileme (`SECRETS_KEY`)
+
+Veritabanındaki sırlar (SMTP parolası, dizin servis hesabı parolası) `SECRETS_KEY` ile şifrelidir. Anahtarı yılda bir veya sızıntı şüphesinde yenileyin:
+
+1. Yedek alın (`BACKUP_RESTORE.md`).
+2. Yeni anahtarı üretin: `openssl rand -base64 48`.
+3. Uygulamayı çalışır bırakarak, eski ve yeni anahtarla çalıştırın:
+   `OLD_SECRETS_KEY=<eski> NEW_SECRETS_KEY=<yeni> npm run secrets:rotate` (konteynerde `docker compose exec app npm run secrets:rotate`).
+   Komut tüm sırları tek işlemde yeniden şifreler ve her birini yeni anahtarla çözerek doğrular; bir hata olursa hiçbir şey değişmez.
+4. `SECRETS_KEY` (veya `SECRETS_KEY_FILE` içeriğini) yeni değerle değiştirin ve uygulama ile worker'ı yeniden başlatın.
+5. Eski anahtarı güvenli biçimde silin. Yedekler eski anahtarla alınmış sırlar içerir; eski yedekten geri yüklerseniz eski anahtar gerekir.
+
+## Veri saklama
+
+Worker her gece 03:00'te (`retention-cleanup`) şunları yapar; her değer `0` ile kapatılır:
+
+| Değişken                         | Varsayılan | İşlem                                                                                                                |
+| -------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------- |
+| `RETENTION_ANONYMIZE_AFTER_DAYS` | 1095       | Pasif hesabın ad, e-posta, kullanıcı adı, parola ve bağlantıları silinir; kayıtlar (izleme, deneme, sertifika) kalır |
+| `RETENTION_NOTIFICATION_DAYS`    | 180        | Okunmuş bildirimler silinir                                                                                          |
+| `RETENTION_EMAIL_LOG_DAYS`       | 365        | Gönderilmiş/başarısız e-posta kayıtları silinir                                                                      |
+| `RETENTION_JOB_DAYS`             | 30         | Biten arka plan işleri silinir                                                                                       |
+
+Denetim kaydı bu işle silinmez. **Süreler hukuk ekibiyle teyit edilmelidir** (KVKK); varsayılanlar öneridir.

@@ -108,6 +108,12 @@ const JOB_SCHEDULES: Array<{
     timezone: "UTC",
   },
   {
+    key: "retention-cleanup",
+    jobType: "RETENTION_CLEANUP",
+    cronExpression: "0 3 * * *",
+    timezone: "Europe/Istanbul",
+  },
+  {
     key: "temp-file-cleanup",
     jobType: "TEMP_FILE_CLEANUP",
     cronExpression: "0 * * * *",
@@ -139,6 +145,22 @@ const SYSTEM_SETTINGS: Array<{
     category: "branding",
     description: "Platform name shown in the header, emails and certificates.",
     initialValue: config.APP_NAME,
+  },
+  {
+    key: "privacy.noticeVersion",
+    type: "INT",
+    category: "privacy",
+    description:
+      "Version of the privacy notice; raising it asks everyone to acknowledge it again.",
+    initialValue: "1",
+  },
+  {
+    key: "privacy.noticeText",
+    type: "STRING",
+    category: "privacy",
+    description: "The privacy (aydınlatma) notice shown at first sign-in.",
+    initialValue:
+      "Bu platformda ad, soyad, e-posta, departman, eğitim ilerlemeniz, sınav sonuçlarınız ve sertifikalarınız işlenir. Veriler yalnızca eğitim yönetimi, raporlama ve yasal yükümlülükler için kullanılır, kurum dışına aktarılmaz. Hesabınız kapatıldıktan sonra kişisel verileriniz saklama süresi sonunda anonimleştirilir. Verilerinizin bir kopyasını hesap sayfanızdan indirebilirsiniz. Başvurularınız için kurumunuzun veri sorumlusuna ulaşabilirsiniz.",
   },
   {
     key: "quiz.defaultMaxAttempts",

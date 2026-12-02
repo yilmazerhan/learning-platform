@@ -215,6 +215,14 @@ const envSchema = z
     WATCH_SIGNAL_INTERVAL_SEC: zInt(15, { min: 5, max: 120 }),
     /** Extra seconds a report may claim on top of real time × max rate, for network and timer jitter. */
     WATCH_SIGNAL_SLACK_SEC: zInt(5, { min: 0, max: 30 }),
+    /** Days after an account is switched off before its personal data is anonymized; 0 = never. Confirm with legal (KVKK). */
+    RETENTION_ANONYMIZE_AFTER_DAYS: zInt(1095, { min: 0 }),
+    /** Read notifications older than this are deleted; 0 = keep. */
+    RETENTION_NOTIFICATION_DAYS: zInt(180, { min: 0 }),
+    /** E-mail log rows older than this are deleted; 0 = keep. */
+    RETENTION_EMAIL_LOG_DAYS: zInt(365, { min: 0 }),
+    /** Finished background jobs older than this are deleted; 0 = keep. */
+    RETENTION_JOB_DAYS: zInt(30, { min: 0 }),
     /** Days before an assignment's due date for the first reminder. */
     REMINDER_FIRST_DAYS: zInt(7, { min: 2, max: 60 }),
     /** Days before the due date for the final reminder. */

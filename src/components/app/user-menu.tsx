@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Download } from "lucide-react";
 import { ChangePasswordDialog } from "@/components/app/change-password-dialog";
 import { CSRF_COOKIE_NAME, postJson } from "@/lib/api-client";
 import type { AuthProvider } from "@/generated/prisma/client";
@@ -89,6 +90,12 @@ export function UserMenu({
               <MonitorSmartphone aria-hidden />
               Oturumlar
             </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <a href="/api/v1/me/export" download>
+              <Download aria-hidden />
+              Verilerimi indir
+            </a>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={handleLogout}>

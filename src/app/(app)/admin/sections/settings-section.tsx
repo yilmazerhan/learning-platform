@@ -46,6 +46,7 @@ export function SettingsSection({ canEdit }: { canEdit: boolean }) {
           <TabsTrigger value="email">E-posta</TabsTrigger>
           <TabsTrigger value="quiz">Sınav</TabsTrigger>
           <TabsTrigger value="certificate">Sertifika</TabsTrigger>
+          <TabsTrigger value="privacy">Gizlilik</TabsTrigger>
         </TabsList>
         <TabsContent value="general">
           <GeneralTab canEdit={canEdit} />
@@ -64,6 +65,9 @@ export function SettingsSection({ canEdit }: { canEdit: boolean }) {
         </TabsContent>
         <TabsContent value="certificate">
           <CertificateTab canEdit={canEdit} />
+        </TabsContent>
+        <TabsContent value="privacy">
+          <PrivacyTab canEdit={canEdit} />
         </TabsContent>
       </Tabs>
     </div>
@@ -675,6 +679,75 @@ function CertificateTab({ canEdit }: { canEdit: boolean }) {
         )}
         {field("signerName", "İmzalayan")}
         {field("signerTitle", "İmzalayanın unvanı")}
+        {canEdit && <Button onClick={() => void save()}>Kaydet</Button>}
+      </CardContent>
+    </Card>
+  );
+}
+
+function PrivacyTab({ canEdit }: { canEdit: boolean }) {
+  const { toast } = useToast();
+  const [text, setText] = useState<string | null>(null);
+  const [version, setVersion] = useState(1);
+  const [newVersion, setNewVersion] = useState(false);
+
+  useEffect(() => {
+    getJson<{ text: string; version: number }>("/api/v1/admin/privacy-notice")
+      .then((n) => {
+        setText(n.text);
+        setVersion(n.version);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  async function save() {
+    try {
+      const n = await putJson<{ version: number }>(
+        "/api/v1/admin/privacy-notice",
+        { text, newVersion },
+        { csrfCookieName: CSRF_COOKIE_NAME },
+      );
+      setVersion(n.version);
+      setNewVersion(false);
+      toast({ title: "Aydınlatma metni kaydedildi." });
+    } catch (err) {
+      toast({
+        title: errorMessage(err, "Kaydedilemedi."),
+        variant: "destructive",
+      });
+    }
+  }
+
+  if (text === null)
+    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">
+          Aydınlatma metni (sürüm {version})
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="space-y-1">
+          <Label htmlFor="privacy-text">Metin</Label>
+          <textarea
+            id="privacy-text"
+            className="border-input bg-background min-h-40 w-full rounded-md border px-3 py-2 text-sm"
+            value={text}
+            disabled={!canEdit}
+            maxLength={5000}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={newVersion}
+            disabled={!canEdit}
+            onChange={(e) => setNewVersion(e.target.checked)}
+          />
+          Yeni sürüm olarak yayımla (herkes yeniden onaylar)
+        </label>
         {canEdit && <Button onClick={() => void save()}>Kaydet</Button>}
       </CardContent>
     </Card>

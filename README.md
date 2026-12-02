@@ -8,7 +8,7 @@ raporlanabilir.
 
 Ödeme altyapısı yoktur, dışarıdan kayıt yoktur, bulut hesabı gerekmez.
 
-> **Durum:** F1 (tasarım), F2 (iskelet, yetki, ayarlar sayfası, CI) ve F3 (AD/LDAP, giriş yöntemleri) ve F4 (kurs oluşturucu) ve F5 (video işleme hattı) ve F6 (oynatma) ve F7 (sürümler, yayın akışı) ve F8 (katalog, kayıt, atama) ve F9 (öğrenme ekranı, izleme takibi) ve F10 (sınavlar, deneme kuralı) ve F11 (sertifikalar) ve F12 (raporlar) tamam; F13 sırada. Faz sırası ve açık sorular için
+> **Durum:** F1 (tasarım), F2 (iskelet, yetki, ayarlar sayfası, CI) ve F3 (AD/LDAP, giriş yöntemleri) ve F4 (kurs oluşturucu) ve F5 (video işleme hattı) ve F6 (oynatma) ve F7 (sürümler, yayın akışı) ve F8 (katalog, kayıt, atama) ve F9 (öğrenme ekranı, izleme takibi) ve F10 (sınavlar, deneme kuralı) ve F11 (sertifikalar) ve F12 (raporlar) ve F13 (KVKK, saklama) tamam; F14 sırada. Faz sırası ve açık sorular için
 > [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md).
 
 ## Dokümanlar

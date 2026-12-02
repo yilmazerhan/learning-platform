@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getServerSessionContext } from "@/server/http/request-context";
 import { loadAuthorizedUser, PERMISSIONS } from "@/modules/authorization";
 import { getLogoInfo, getPlatformName } from "@/modules/branding";
+import { getNotice } from "@/modules/privacy";
 import type { SidebarNavItem } from "@/components/app/sidebar";
 import { SidebarNav } from "@/components/app/sidebar";
 import { TopBar } from "@/components/app/top-bar";
@@ -39,6 +40,8 @@ export default async function AppLayout({
     redirect("/login");
   }
   const { user } = sessionContext;
+  // The notice must be acknowledged (again, when it is replaced) before the platform is used.
+  if (!(await getNotice(user.id)).accepted) redirect("/consent");
   const [authz, platformName, logo] = await Promise.all([
     loadAuthorizedUser(user.id),
     getPlatformName(),

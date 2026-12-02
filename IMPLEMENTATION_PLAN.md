@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1–F12 tamamlandı (K2 bitti). F13 sırada.
+**Durum:** F1–F13 tamamlandı. F14 sırada.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -1231,7 +1231,7 @@ Kararlar ve sapmalar:
 
 ### K3 · Üretime hazırlık ve pilot
 
-#### F13 · KVKK, veri saklama ve şifreleme — M
+#### F13 · KVKK, veri saklama ve şifreleme — M — **tamamlandı**
 
 **Kapsam:** İlk girişte aydınlatma metni ve onay kaydı; saklama politikaları;
 pasif kullanıcının kişisel verisinin süre sonunda anonimleştirilmesi (A9);
@@ -1242,6 +1242,38 @@ alan düzeyinde şifreleme.
 **Bitti sayılır:** TC9'un KVKK kısmı geçiyor; anonimleştirmeden sonra
 raporlardaki toplamlar değişmiyor; saklama süreleri hukuk ekibiyle teyit
 edilmiş.
+
+**Faz raporu (F13).** `src/modules/privacy`. Aydınlatma metni: Yönetim >
+Ayarlar > Gizlilik'te düzenlenir; "yeni sürüm" işaretlenirse herkes yeniden
+onaylar. İlk girişte (ve sürüm değişince) `(app)` düzeni kişiyi `/consent`
+ekranına yönlendirir, onay `PrivacyConsent`'e ve denetim kaydına yazılır. Kişinin
+kendi verileri `GET /me/export` ile JSON olarak iner (kullanıcı menüsü > "Verilerimi
+indir"; yalnızca oturumun sahibi, parola özeti yok, denetim kaydı var). Saklama:
+her gece `retention-cleanup` işi pasif hesapları süre sonunda anonimleştirir
+(ad, e-posta, kullanıcı adı, parola, bağlantılar, rol/grup, oturum ve bildirim
+silinir; sertifikadaki ad değişir; izleme, deneme ve sertifika kayıtları kalır, bu
+yüzden rapor toplamları değişmez), okunmuş bildirim, e-posta kaydı ve biten işleri
+siler. Anahtar yenileme: `npm run secrets:rotate` SMTP ve dizin parolalarını tek
+işlemde yeni `SECRETS_KEY` ile yeniden şifreler ve çözerek doğrular
+(`DEPLOYMENT.md`'de prosedür).
+
+Testler: 8 entegrasyon (onay: ilk durum, tek kayıt, tekrar onay zararsız, yeni sürümde
+yeniden istenir, eski sürüm reddi, yetki; dışa aktarma yalnızca kişinin kendi
+verisini içerir; anonimleştirme etkin hesaba dokunmaz, kimliği siler, kayıtları
+tutar, rapor toplamları aynı kalır; saklama işi eşikleri ve `0` ile kapatmayı uygular;
+anahtar yenileme eski anahtarı geçersiz kılar, yanlış eski anahtarda hiçbir şey
+değişmez) ve 1 uçtan uca (yeni sürüm → giriş → onay ekranı, başka sayfa yönlendirir,
+axe temiz → onay → verilerimi indir; katılımcı yönetim ucuna giremez). Mevcut tüm
+uçtan uca testlerin `login` yardımcısı onay ekranını geçecek şekilde güncellendi.
+Toplam 28 uçtan uca test.
+
+Kararlar ve sapmalar:
+
+- A9: pasif hesap önce kapanır, saklama süresi (varsayılan 3 yıl) sonunda anonimleşir. **Süre hukuk ekibiyle teyit edilmedi**; bu F13'ün "bitti sayılır" ölçütünün açık kalan tek maddesidir (açık soru olarak duruyor).
+- A11: alan düzeyinde şifreleme yapılmadı (ad ve e-posta arama/sıralamayı bozar); sırlar AES-256-GCM, kişisel veri disk şifrelemesi, TLS ve şifreli yedekle korunur. Belirli bir alan (ör. çalışan numarası) için istek gelirse eklenir.
+- Denetim kaydındaki `actorEmail` anonimleştirmede değiştirilmez: denetim kaydı değiştirilemez olmalı (F14'te hash zinciri) ve güvenlik kanıtıdır. Hukukla teyit edilecek ikinci madde.
+- Onay kapısı yalnızca arayüzde (sayfa düzeni); API uçları onaysız çağrılabilir. Aydınlatma bir bilgilendirme/kayıt yükümlülüğüdür, yetkilendirme değil; giriş yolu arayüzden geçtiği için pratikte atlanamaz.
+- Mevcut `RetentionPolicy` tablosu ve `dryRun` seçeneği kullanılmadı; süreler ortam değişkeniyle ayarlanır (daha az hareketli parça). Kuru çalıştırma istenirse F19'da eklenir.
 
 #### F14 · Güvenlik sıkılaştırma ve denetim kaydı bütünlüğü — M
 

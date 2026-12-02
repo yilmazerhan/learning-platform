@@ -16,17 +16,25 @@ import { config } from "@/server/config";
 
 const VERSION = "v1";
 
+function deriveKey(material: string): Buffer {
+  return createHash("sha256").update(material).digest();
+}
+
 function key(): Buffer {
   const material =
     config.SECRETS_KEY ??
     (config.NODE_ENV === "production" ? undefined : config.SESSION_SECRET);
   if (!material) throw new Error("SECRETS_KEY is not configured.");
-  return createHash("sha256").update(material).digest();
+  return deriveKey(material);
 }
 
-export function encryptSecret(plain: string): string {
+export function encryptSecret(plain: string, keyMaterial?: string): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key(), iv);
+  const cipher = createCipheriv(
+    "aes-256-gcm",
+    keyMaterial ? deriveKey(keyMaterial) : key(),
+    iv,
+  );
   const data = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return [VERSION, iv, tag, data]
@@ -34,14 +42,14 @@ export function encryptSecret(plain: string): string {
     .join(":");
 }
 
-export function decryptSecret(encrypted: string): string {
+export function decryptSecret(encrypted: string, keyMaterial?: string): string {
   const [version, iv, tag, data] = encrypted.split(":");
   if (version !== VERSION || !iv || !tag || !data) {
     throw new Error("Unsupported secret format.");
   }
   const decipher = createDecipheriv(
     "aes-256-gcm",
-    key(),
+    keyMaterial ? deriveKey(keyMaterial) : key(),
     Buffer.from(iv, "base64url"),
   );
   decipher.setAuthTag(Buffer.from(tag, "base64url"));
@@ -49,4 +57,13 @@ export function decryptSecret(encrypted: string): string {
     decipher.update(Buffer.from(data, "base64url")),
     decipher.final(),
   ]).toString("utf8");
+}
+
+/** Re-encrypts a stored secret from one key to another (key rotation). */
+export function reencryptSecret(
+  encrypted: string,
+  oldMaterial: string,
+  newMaterial: string,
+): string {
+  return encryptSecret(decryptSecret(encrypted, oldMaterial), newMaterial);
 }

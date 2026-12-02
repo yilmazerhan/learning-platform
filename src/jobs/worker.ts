@@ -13,6 +13,7 @@ import "@/modules/directory/jobs";
 import "@/modules/media/jobs";
 import "@/modules/enrollment/jobs";
 import "@/modules/certificates/jobs";
+import "@/modules/privacy/jobs";
 import { config } from "@/server/config";
 import { killAllMedia } from "@/modules/media";
 import { workerLogger } from "@/server/logger";
