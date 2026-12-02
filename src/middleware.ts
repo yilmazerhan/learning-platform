@@ -41,6 +41,8 @@ function buildCsp(nonceValue: string): string {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonceValue}'`,
     `style-src 'self' 'nonce-${nonceValue}'`,
+    // Style ATTRIBUTES (Radix, Next route announcer) cannot run script; <style> elements stay nonce-only.
+    "style-src-attr 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "media-src 'self' blob:",
     "font-src 'self'",

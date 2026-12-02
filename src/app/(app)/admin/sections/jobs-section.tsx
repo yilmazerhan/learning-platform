@@ -305,7 +305,7 @@ export function JobsSection() {
               loadJobs(next);
             }}
           >
-            <SelectTrigger className="w-40">
+            <SelectTrigger className="w-40" aria-label={t("statusFilter")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -1,6 +1,7 @@
 {
   "title": "Arka plan işleri",
   "allStatuses": "Tüm durumlar",
+  "statusFilter": "Duruma göre filtrele",
   "status": {
     "PENDING": "Bekliyor",
     "RUNNING": "Çalışıyor",

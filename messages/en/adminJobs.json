@@ -1,6 +1,7 @@
 {
   "title": "Background jobs",
   "allStatuses": "All statuses",
+  "statusFilter": "Filter by status",
   "status": {
     "PENDING": "Pending",
     "RUNNING": "Running",
