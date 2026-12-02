@@ -76,7 +76,7 @@
     "removed": "Background removed.",
     "removeFailed": "Couldn't remove it.",
     "title": "Background (PDF)",
-    "help": "Upload the border and artwork as a PDF; the name, course, date, number, signature and QR code are drawn on top. A4 landscape (297 × 210 mm), up to 5 MB. Only the first page is used. Layout: logo and heading at the top, name and text in the middle, date and number at the bottom left, signature at the bottom center, QR code at the bottom right; leave these areas empty in the template. A new template applies only to certificates issued from now on.",
+    "help": "Upload the border and artwork as a PDF; the name, course, date, number, signature and QR code are drawn on top. A4 landscape (297 × 210 mm), up to 5 MB. Only the first page is used. The logo and organization name come from the PDF and are not drawn again. Text is placed like this: heading and name in the middle with the text below; the date above the left signature line with the certificate number below it; the signer and title below the right signature line; the QR code at the bottom center. Leave these areas empty in the template. A new template applies only to certificates issued from now on.",
     "loaded": "Template uploaded: {width} × {height} pt",
     "notLoaded": "No template uploaded; the built-in border is used.",
     "fileLabel": "Choose certificate template PDF file",

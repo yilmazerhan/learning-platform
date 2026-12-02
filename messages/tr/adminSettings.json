@@ -76,7 +76,7 @@
     "removed": "Arka plan kaldırıldı.",
     "removeFailed": "Kaldırılamadı.",
     "title": "Arka plan (PDF)",
-    "help": "Kenarlık ve tasarımı PDF olarak yükleyin; ad, eğitim, tarih, numara, imza ve QR kodu üzerine yazılır. A4 yatay (297 × 210 mm), en fazla 5 MB. Yalnızca ilk sayfa kullanılır. Yerleşim: üstte logo ve başlık, ortada ad ve metin, sol altta tarih ve numara, alt ortada imza, sağ altta QR kod; bu alanları şablonda boş bırakın. Yeni şablon yalnızca bundan sonra verilen sertifikalara uygulanır.",
+    "help": "Kenarlık ve tasarımı PDF olarak yükleyin; ad, eğitim, tarih, numara, imza ve QR kodu üzerine yazılır. A4 yatay (297 × 210 mm), en fazla 5 MB. Yalnızca ilk sayfa kullanılır. Logo ve kurum adı PDF'ten gelir, sertifikaya ayrıca basılmaz. Yazılar şu yerleşimle basılır: başlık ve ad ortada, altında metin; sol imza çizgisinin üstünde tarih, altında sertifika numarası; sağ imza çizgisinin altında imzalayan ve unvanı; alt ortada QR kod. Bu alanları şablonda boş bırakın. Yeni şablon yalnızca bundan sonra verilen sertifikalara uygulanır.",
     "loaded": "Yüklü şablon: {width} × {height} pt",
     "notLoaded": "Şablon yüklenmedi; yerleşik kenarlık kullanılır.",
     "fileLabel": "Sertifika şablonu PDF dosyası seç",

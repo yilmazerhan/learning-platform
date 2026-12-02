@@ -123,6 +123,90 @@ export async function renderCertificate(
       color,
     });
 
+  if (background) {
+    // The uploaded design carries the logo, the heading rule and two signature
+    // lines (laid out on A4 landscape, 842 x 595 pt); the text goes into those
+    // gaps. Positions scale with the page so other landscape sizes still fit.
+    const sx = W / 842;
+    const sy = H / 595;
+    const k = Math.min(sx, sy);
+    const fit = (text: string, font: PDFFont, size: number, maxWidth: number) =>
+      Math.min(size, (size * maxWidth) / font.widthOfTextAtSize(text, size));
+    const middle = (
+      text: string,
+      cx: number,
+      y: number,
+      font: PDFFont,
+      size: number,
+      maxWidth: number,
+      color = ink,
+    ) => {
+      const fitted = fit(text, font, size, maxWidth);
+      page.drawText(text, {
+        x: cx - font.widthOfTextAtSize(text, fitted) / 2,
+        y,
+        size: fitted,
+        font,
+        color,
+      });
+    };
+
+    const mid = W / 2;
+    middle(c.heading, mid, 386 * sy, bold, 34 * k, 560 * sx);
+    middle(c.recipientName, mid, 320 * sy, bold, 26 * k, 560 * sx);
+    let y = 274 * sy;
+    for (const line of wrap(
+      fillBody(c.body, { name: c.recipientName, course: c.courseTitle }),
+      regular,
+      18 * k,
+      620 * sx,
+    )) {
+      center(line, y, regular, 18 * k);
+      y -= 26 * sy;
+    }
+
+    const date = new Intl.DateTimeFormat("tr-TR", {
+      dateStyle: "long",
+      timeZone: "Europe/Istanbul",
+    }).format(c.issuedAt);
+    const left = 193 * sx; // centre of the left signature line
+    const right = 649 * sx; // centre of the right signature line
+    const lineWidth = 170 * sx;
+    middle(date, left, 99 * sy, bold, 12 * k, lineWidth);
+    middle("Veriliş tarihi", left, 80 * sy, regular, 9 * k, lineWidth, muted);
+    middle(
+      `Sertifika no: ${c.number}`,
+      left,
+      66 * sy,
+      regular,
+      8 * k,
+      lineWidth + 20 * sx,
+      muted,
+    );
+    if (c.signerName) {
+      middle(c.signerName, right, 80 * sy, bold, 11 * k, lineWidth);
+      if (c.signerTitle)
+        middle(c.signerTitle, right, 66 * sy, regular, 9 * k, lineWidth, muted);
+    }
+
+    const qrSize = 58 * k;
+    const pad = 3 * k;
+    page.drawRectangle({
+      x: mid - qrSize / 2 - pad,
+      y: 50 * sy - pad,
+      width: qrSize + 2 * pad,
+      height: qrSize + 2 * pad,
+      color: rgb(1, 1, 1),
+    });
+    page.drawImage(
+      await doc.embedPng(
+        await QRCode.toBuffer(c.verifyUrl, { margin: 0, width: 240 }),
+      ),
+      { x: mid - qrSize / 2, y: 50 * sy, width: qrSize, height: qrSize },
+    );
+    return Buffer.from(await doc.save());
+  }
+
   let top = H - 70;
   if (c.logoPng) {
     const img = await doc.embedPng(c.logoPng);
