@@ -24,7 +24,7 @@
     "audit:verify": "tsx src/cli/verify-audit-chain.ts",
     "secrets:rotate": "tsx src/cli/rotate-secrets-key.ts",
     "backup": "bash scripts/backup.sh",
-    "restore:drill": "bash scripts/restore-drill.sh",
+    "restore": "bash scripts/restore.sh",
     "security-review": "bash scripts/security-review.sh",
     "pretest": "dotenv -e .env.test -e .env -- sh -c 'prisma migrate deploy && tsx prisma/bootstrap-data.ts'",
     "db:bootstrap-data": "tsx prisma/bootstrap-data.ts"

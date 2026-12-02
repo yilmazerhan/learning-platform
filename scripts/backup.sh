@@ -1,104 +1,72 @@
 #!/usr/bin/env bash
-# BACKUP_RESTORE.md §2-3, §7. Runs outside the app (cron/systemd) — a
-# backup that depends on the application being healthy is not a backup.
-# Order matters: the database is dumped first, then files, so a file
-# added just after the dump (but not yet referenced by a committed row)
-# never leaves the database pointing at something missing (BACKUP_RESTORE.md
-# §2, "Ordering for consistency").
 #
-# Required environment:
-#   DATABASE_URL        postgresql://user:pass@host:port/dbname
-#   STORAGE_PATH         uploads directory (attachments, thumbnails)
-#   BACKUP_DIR           where dumps/archives are written (default /backup)
+# Şifreli yedek: PostgreSQL dökümü + video/sertifika deposu (artımlı).
 #
-# Optional, for the marker step (BACKUP_RESTORE.md §7 — "Administration ->
-# System Health shows ... the timestamp of the last recorded backup"):
-#   APP_URL               base URL of a running instance (e.g. https://approval.corp.local)
-#   BACKUP_MARKER_EMAIL    a LOCAL admin account used only to record the marker
-#   BACKUP_MARKER_PASSWORD
-# The marker step is skipped (with a warning, not a failure) if these three
-# are unset -- a backup that succeeded but couldn't be recorded is still a
-# successful backup.
+#   sudo bash scripts/backup.sh            # /var/backups/lms altına
+#   BACKUP_DIR=/mnt/yedek sudo -E bash scripts/backup.sh
 #
-# Config (docker-compose.yml, nginx/, .env) is deliberately not handled
-# here: its exact file layout varies per deployment (see BACKUP_RESTORE.md
-# §2's own version, which assumes a specific docker-compose tree) and it
-# needs its own encryption step the operator chooses, not this script.
+# Çıktı (her çalıştırma için bir klasör):  <BACKUP_DIR>/<zaman>/
+#   db.dump.enc         pg_dump -Fc, AES-256 ile şifreli
+#   storage-full.tar.enc  veya  storage-incr-<n>.tar.enc   (depo; ayda bir tam, aradakiler artımlı)
+#   env.enc             /etc/lms/lms.env (gizli anahtarlar; geri yükleme için gerekli)
+#   SHA256SUMS
+# Şifre anahtarı: /etc/lms/backup.key (kurulumda üretilir). Anahtarı yedeklerden AYRI bir yerde saklayın;
+# kaybederseniz yedekler açılamaz.
+#
+set -Eeuo pipefail
 
-set -euo pipefail
+ENV_FILE="${ENV_FILE:-/etc/lms/lms.env}"
+KEY_FILE="${KEY_FILE:-/etc/lms/backup.key}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/lms}"
+KEEP_DAYS="${KEEP_DAYS:-30}"
+FULL_EVERY_DAYS="${FULL_EVERY_DAYS:-30}"
 
-: "${DATABASE_URL:?DATABASE_URL is required}"
-: "${STORAGE_PATH:?STORAGE_PATH is required}"
-BACKUP_DIR="${BACKUP_DIR:-/backup}"
-TIMESTAMP="$(date +%F-%H%M)"
+log() { echo "[yedek] $*"; }
+die() { echo "[yedek] HATA: $*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || die "Kök yetkisi gerekir."
+[ -r "$ENV_FILE" ] || die "$ENV_FILE okunamadı."
+[ -r "$KEY_FILE" ] || die "$KEY_FILE yok (kurulum betiği üretir)."
 
-log() { echo "[backup] $*"; }
-fail() {
-  echo "[backup] FAILED: $*" >&2
-  exit 1
-}
+set -a; . "$ENV_FILE"; set +a
+: "${DATABASE_URL:?}" "${STORAGE_PATH:?}"
+PGURL="${DATABASE_URL%%\?*}"          # pg_dump '?schema=' parametresini tanımaz
+enc() { openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$KEY_FILE"; }
 
-mkdir -p "$BACKUP_DIR/db" "$BACKUP_DIR/uploads"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+OUT="$BACKUP_DIR/$STAMP"
+SNAP="$BACKUP_DIR/storage.snar"
+install -d -m 0700 "$OUT"
+umask 077
 
-# CONFIGURATION.md's DATABASE_URL carries Prisma's own `?schema=` query
-# parameter, which libpq (pg_dump/psql/pg_restore) doesn't recognize —
-# strip it, keeping any other query parameters (sslmode, etc.) intact.
-PG_DATABASE_URL="$(echo "$DATABASE_URL" | sed -E 's/([?&])schema=[^&]*&?/\1/; s/[?&]$//')"
+log "Veritabanı dökülüyor"
+pg_dump -Fc --no-owner "$PGURL" | enc > "$OUT/db.dump.enc"
 
-# ---- 1. Database (must succeed) --------------------------------------
-DB_DUMP_PATH="$BACKUP_DIR/db/content_approval-$TIMESTAMP.dump"
-log "Dumping database to $DB_DUMP_PATH"
-pg_dump "$PG_DATABASE_URL" -Fc -f "$DB_DUMP_PATH" \
-  || fail "pg_dump failed"
-[ -s "$DB_DUMP_PATH" ] || fail "database dump is empty"
-
-# ---- 2. Files (must succeed if STORAGE_PATH exists) -------------------
-if [ -d "$STORAGE_PATH" ]; then
-  if command -v rsync >/dev/null 2>&1; then
-    log "Syncing $STORAGE_PATH to $BACKUP_DIR/uploads (rsync, excluding tmp/)"
-    rsync -aH --delete --exclude 'tmp' "$STORAGE_PATH/" "$BACKUP_DIR/uploads/" \
-      || fail "rsync of uploads failed"
-  else
-    FILES_ARCHIVE="$BACKUP_DIR/uploads/uploads-$TIMESTAMP.tar.gz"
-    log "rsync not found; archiving $STORAGE_PATH to $FILES_ARCHIVE (excluding tmp/)"
-    tar -czf "$FILES_ARCHIVE" --exclude='tmp' -C "$(dirname "$STORAGE_PATH")" "$(basename "$STORAGE_PATH")" \
-      || fail "tar of uploads failed"
-  fi
+log "Depo yedekleniyor ($STORAGE_PATH)"
+# Anlık görüntü dosyası yoksa veya FULL_EVERY_DAYS'ten eskiyse tam yedek, değilse artımlı.
+if [ ! -f "$SNAP" ] || [ -n "$(find "$SNAP" -mtime +"$FULL_EVERY_DAYS" 2>/dev/null)" ]; then
+  rm -f "$SNAP"
+  NAME="storage-full.tar.enc"
 else
-  log "WARNING: STORAGE_PATH ($STORAGE_PATH) does not exist yet — skipping file backup."
+  N=$(( $(find "$BACKUP_DIR" -name 'storage-incr-*.tar.enc' | wc -l) + 1 ))
+  NAME="storage-incr-$N.tar.enc"
+fi
+# Geçici yükleme dosyaları yedeğe girmez.
+tar --listed-incremental="$SNAP" --exclude='./tmp' -C "$STORAGE_PATH" -cf - . | enc > "$OUT/$NAME"
+
+log "Yapılandırma ve gizli anahtarlar"
+enc < "$ENV_FILE" > "$OUT/env.enc"
+
+( cd "$OUT" && sha256sum ./*.enc > SHA256SUMS )
+
+# Denetim zinciri başı: dışarıda saklanması için (SECURITY.md).
+if [ -d "$(dirname "$0")/../node_modules" ]; then
+  ( cd "$(dirname "$0")/.." && npm run --silent audit:verify 2>/dev/null | tail -1 > "$OUT/audit-head.txt" ) || true
 fi
 
-# ---- 3. Marker (best-effort) -------------------------------------------
-if [ -n "${APP_URL:-}" ] && [ -n "${BACKUP_MARKER_EMAIL:-}" ] && [ -n "${BACKUP_MARKER_PASSWORD:-}" ]; then
-  COOKIE_JAR="$(mktemp)"
-  trap 'rm -f "$COOKIE_JAR"' EXIT
+# Yönetim panosundaki "son yedek" göstergesi.
+psql "$PGURL" -qc "INSERT INTO \"SystemSetting\" (key, value, type, category, \"updatedAt\") VALUES ('system.backup.lastRunAt', now()::text, 'STRING', 'backup', now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, \"updatedAt\" = now()" || log "UYARI: son yedek zamanı yazılamadı."
 
-  log "Recording backup marker via $APP_URL"
-  LOGIN_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' \
-    -c "$COOKIE_JAR" \
-    -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$BACKUP_MARKER_EMAIL\",\"password\":\"$BACKUP_MARKER_PASSWORD\"}" \
-    "$APP_URL/api/v1/auth/login")
-  if [ "$LOGIN_STATUS" != "200" ]; then
-    log "WARNING: marker login failed (HTTP $LOGIN_STATUS) — backup itself succeeded, marker not recorded."
-  else
-    CSRF_TOKEN=$(grep -i 'ca_csrf' "$COOKIE_JAR" | awk '{print $NF}')
-    NOW_ISO="$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
-    MARKER_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' \
-      -b "$COOKIE_JAR" \
-      -H 'Content-Type: application/json' \
-      -H "X-CSRF-Token: $CSRF_TOKEN" \
-      -X PATCH \
-      -d "{\"value\":\"$NOW_ISO\"}" \
-      "$APP_URL/api/v1/admin/settings/system.backup.lastRunAt")
-    if [ "$MARKER_STATUS" != "200" ]; then
-      log "WARNING: marker write failed (HTTP $MARKER_STATUS) — backup itself succeeded, marker not recorded."
-    else
-      log "Marker recorded: $NOW_ISO"
-    fi
-  fi
-else
-  log "APP_URL/BACKUP_MARKER_EMAIL/BACKUP_MARKER_PASSWORD not all set — skipping marker step."
-fi
+# Eski yedekleri sil (tam yedeğin zinciri bozulmasın diye yalnızca KEEP_DAYS'ten eski klasörler).
+find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -mtime +"$KEEP_DAYS" -exec rm -rf {} +
 
-log "Backup complete: $DB_DUMP_PATH"
+log "Tamam: $OUT ($(du -sh "$OUT" | cut -f1))"
