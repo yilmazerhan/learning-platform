@@ -101,10 +101,19 @@ export async function recordWatch(
     where: { id: lessonId },
     include: {
       video: { select: { durationSec: true } },
-      section: { select: { id: true, versionId: true } },
+      section: {
+        select: {
+          id: true,
+          versionId: true,
+          version: { select: { course: { select: { status: true } } } },
+        },
+      },
     },
   });
   if (!lesson) throw new NotFoundError();
+  // An archived course is withdrawn: nothing more is recorded for it.
+  if (lesson.section.version.course.status !== "ACTIVE")
+    throw new NotFoundError();
   // The person must be enrolled in the very version this lesson belongs to.
   const enrollment = await prisma.enrollment.findFirst({
     where: {
@@ -124,10 +133,11 @@ export async function recordWatch(
     // several lessons at once must not each claim the same real time. Serialize
     // on the enrollment row and measure from its last report.
     await tx.$queryRaw`SELECT id FROM "Enrollment" WHERE id = ${enrollment.id}::uuid FOR UPDATE`;
-    const { lastWatchSignalAt } = await tx.enrollment.findUniqueOrThrow({
-      where: { id: enrollment.id },
-      select: { lastWatchSignalAt: true },
-    });
+    const { lastWatchSignalAt, watchCreditSec } =
+      await tx.enrollment.findUniqueOrThrow({
+        where: { id: enrollment.id },
+        select: { lastWatchSignalAt: true, watchCreditSec: true },
+      });
     const sectionRow = await tx.sectionProgress.findUnique({
       where: {
         enrollmentId_sectionId: {
@@ -176,21 +186,22 @@ export async function recordWatch(
       },
     });
 
-    const lastSignal = [
-      progress.lastSignalAt,
-      lastWatchSignalAt,
-    ].reduce<Date | null>(
-      (a, b) => (a && b ? (a > b ? a : b) : (a ?? b)),
-      null,
-    );
-    const elapsedSec = lastSignal
+    // Credit is a capped bucket: real time since the last report (at most
+    // maxGapSec) earns WATCH_MAX_RATE seconds per second, the very first report
+    // starts with one slack window, and accepted seconds spend it. So over any
+    // period the accepted total is at most real time x rate + one slack window,
+    // however many reports are sent, and idle pings cannot hoard a burst.
+    const capSec =
+      maxGapSec() * config.WATCH_MAX_RATE + config.WATCH_SIGNAL_SLACK_SEC;
+    const elapsedSec = lastWatchSignalAt
       ? Math.min(
           maxGapSec(),
-          Math.max(0, (now.getTime() - lastSignal.getTime()) / 1000),
+          Math.max(0, (now.getTime() - lastWatchSignalAt.getTime()) / 1000),
         )
       : 0;
-    const budgetSec =
-      elapsedSec * config.WATCH_MAX_RATE + config.WATCH_SIGNAL_SLACK_SEC;
+    const budgetSec = lastWatchSignalAt
+      ? Math.min(capSec, watchCreditSec + elapsedSec * config.WATCH_MAX_RATE)
+      : config.WATCH_SIGNAL_SLACK_SEC;
     const claim = acceptClaim(
       input.intervals.map((i): Interval => [i.start, i.end]),
       { durationSec: duration, budgetSec },
@@ -224,7 +235,10 @@ export async function recordWatch(
     });
     await tx.enrollment.update({
       where: { id: enrollment.id },
-      data: { lastWatchSignalAt: now },
+      data: {
+        lastWatchSignalAt: now,
+        watchCreditSec: Math.max(0, budgetSec - claim.acceptedSec),
+      },
     });
     const claimedSec = input.intervals.reduce(
       (n, i) => n + Math.max(0, i.end - i.start),
@@ -285,7 +299,11 @@ export async function recordWatch(
         unlocked = transition.changed;
         state = transition.state;
       }
-      // A section published without a quiz is finished when its videos are.
+    }
+    // A section published without a quiz is finished when its videos are; and
+    // an enrollment left ACTIVE with every section done (a lost race) is
+    // completed here too, since this is re-evaluated on every report.
+    if (newlyComplete || enrollment.status === "ACTIVE") {
       await completeEnrollmentIfDone(tx, enrollment.id, authz.id, now);
     }
 

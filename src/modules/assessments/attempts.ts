@@ -112,14 +112,19 @@ function present(
   };
 }
 
-/** The enrollment that gives this person access to the quiz's version, or 404. */
+/** The enrollment (not cancelled, course not archived) that gives this person access to the quiz's version, or 404. */
 async function enrollmentFor(
   db: Tx | typeof prisma,
   userId: string,
   versionId: string,
 ) {
   const e = await db.enrollment.findFirst({
-    where: { userId, versionId, status: { in: ["ACTIVE", "COMPLETED"] } },
+    where: {
+      userId,
+      versionId,
+      status: { in: ["ACTIVE", "COMPLETED"] },
+      course: { status: "ACTIVE" },
+    },
     select: { id: true },
   });
   if (!e) throw new NotFoundError();
@@ -235,17 +240,30 @@ export async function submitAttempt(
 ): Promise<AttemptResultDto> {
   const found = await prisma.quizAttempt.findFirst({
     where: { id: attemptId, userId: authz.id },
-    select: { id: true, quizId: true },
+    select: { id: true, quizId: true, enrollmentId: true },
   });
   if (!found) throw new NotFoundError(); // someone else's attempt looks like no attempt
   const quiz = await loadQuiz(prisma, found.quizId);
   const lim = await limits(quiz);
 
   return prisma.$transaction(async (tx) => {
+    // Enrollment first, then the attempt (the order startAttempt and
+    // recordWatch use too): two quizzes submitted together are serialized, so
+    // the last one to pass sees the other as PASSED and completes the course.
+    await tx.$queryRaw`SELECT id FROM "Enrollment" WHERE id = ${found.enrollmentId}::uuid FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM "QuizAttempt" WHERE id = ${attemptId}::uuid FOR UPDATE`;
     const attempt = await tx.quizAttempt.findUniqueOrThrow({
       where: { id: attemptId },
     });
+    const live = await tx.enrollment.findFirst({
+      where: {
+        id: attempt.enrollmentId,
+        status: "ACTIVE",
+        course: { status: "ACTIVE" },
+      },
+      select: { id: true },
+    });
+    if (!live) throw new NotFoundError();
     if (attempt.submittedAt) {
       throw new WorkflowError("Bu deneme zaten gönderildi.", "ALREADY_DECIDED");
     }

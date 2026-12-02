@@ -194,8 +194,29 @@ export async function assignCourse(
       skipDuplicates: true,
     });
     const createdFor = new Set(created.map((e) => e.userId));
+    // A person who enrolled themselves first is assigned all the same: the
+    // existing live enrollment takes the assignment (and its due date), so
+    // pre-enrolling cannot dodge a deadline. Anything else is reported as is.
+    const adopted: typeof created = [];
     for (const u of active) {
-      if (!createdFor.has(u.id)) {
+      if (createdFor.has(u.id)) continue;
+      await tx.$queryRaw`SELECT id FROM "Enrollment" WHERE "userId" = ${u.id}::uuid AND "courseId" = ${input.courseId}::uuid AND status = 'ACTIVE'::"EnrollmentStatus" AND source = 'SELF'::"EnrollmentSource" FOR UPDATE`;
+      const self = await tx.enrollment.findFirst({
+        where: {
+          userId: u.id,
+          courseId: input.courseId,
+          status: "ACTIVE",
+          source: "SELF",
+        },
+      });
+      if (self) {
+        adopted.push(
+          await tx.enrollment.update({
+            where: { id: self.id },
+            data: { source: "ASSIGNED", assignedById: authz.id, dueAt },
+          }),
+        );
+      } else {
         result.skipped.push({
           userId: u.id,
           userName: u.displayName,
@@ -203,7 +224,7 @@ export async function assignCourse(
         });
       }
     }
-    for (const e of created) {
+    for (const e of [...created, ...adopted]) {
       const user = byId.get(e.userId);
       result.assigned.push({
         enrollmentId: e.id,

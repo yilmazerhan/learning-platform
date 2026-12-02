@@ -936,6 +936,8 @@ model Enrollment {
   cancelledById     String?          @db.Uuid
   /// Last watch report of ANY lesson: the watch-time budget is measured from here.
   lastWatchSignalAt DateTime?        @db.Timestamptz(6)
+  /// Unspent watch-time credit (seconds): grows with real time up to a cap, spent by accepted claims.
+  watchCreditSec    Float            @default(0)
   createdAt         DateTime         @default(now()) @db.Timestamptz(6)
   updatedAt         DateTime         @updatedAt @db.Timestamptz(6)
 

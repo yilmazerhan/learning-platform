@@ -392,7 +392,7 @@ describe("assigning", () => {
     expect(audit).toBe(1);
   });
 
-  it("does not assign the same course to the same person twice, whether it was assigned or chosen", async () => {
+  it("does not assign the same course to the same person twice; a self-enrollment takes the assignment over", async () => {
     const a = await person("PARTICIPANT");
     const b = await person("PARTICIPANT");
     const c = await publishedCourse(teacher.authz, "Çift atama");
@@ -407,11 +407,10 @@ describe("assigning", () => {
       userIds: [a.user.id, b.user.id],
       groupIds: [],
     });
-    expect(r.assigned).toEqual([]);
-    expect(r.skipped.map((s) => s.reason)).toEqual([
-      "ALREADY_ENROLLED",
-      "ALREADY_ENROLLED",
-    ]);
+    // a was already assigned (skipped); b had enrolled themselves and is
+    // assigned now, on the same enrollment (see fix2-logic.test.ts, LOGIC-7).
+    expect(r.assigned.map((x) => x.userId)).toEqual([b.user.id]);
+    expect(r.skipped.map((s) => s.reason)).toEqual(["ALREADY_ENROLLED"]);
     expect(await prisma.enrollment.count({ where: { courseId: c.id } })).toBe(
       2,
     );

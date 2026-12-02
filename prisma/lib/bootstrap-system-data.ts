@@ -108,6 +108,12 @@ const JOB_SCHEDULES: Array<{
     timezone: "UTC",
   },
   {
+    key: "certificate-reconcile",
+    jobType: "CERTIFICATE_RENDER",
+    cronExpression: "45 * * * *",
+    timezone: "UTC",
+  },
+  {
     key: "retention-cleanup",
     jobType: "RETENTION_CLEANUP",
     cronExpression: "0 3 * * *",

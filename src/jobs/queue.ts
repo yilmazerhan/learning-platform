@@ -137,16 +137,27 @@ export async function runClaimedJob(job: BackgroundJob): Promise<void> {
   }
 }
 
-/** A crashed worker's `RUNNING` jobs are reclaimed once their lock goes stale. */
+/**
+ * A crashed worker's `RUNNING` jobs are reclaimed once their lock goes stale.
+ * A job that has already used all its attempts (it keeps killing the worker)
+ * is marked DEAD instead of being run forever.
+ */
 export async function reclaimStaleJobs(): Promise<number> {
   const staleBefore = new Date(
     Date.now() - config.JOB_STALE_AFTER_SECONDS * 1000,
   );
+  const dead = await prisma.$executeRaw`
+    UPDATE "BackgroundJob"
+    SET status = 'DEAD'::"JobStatus",
+        "lastError" = 'Worker stopped while running this job; no attempts left.',
+        "updatedAt" = now()
+    WHERE status = 'RUNNING'::"JobStatus" AND "lockedAt" < ${staleBefore}
+      AND attempts >= "maxAttempts"`;
   const result = await prisma.backgroundJob.updateMany({
     where: { status: "RUNNING", lockedAt: { lt: staleBefore } },
     data: { status: "PENDING" },
   });
-  return result.count;
+  return result.count + dead;
 }
 
 /** One poll cycle: reclaim stale locks, then claim and run jobs up to `WORKER_CONCURRENCY`. */

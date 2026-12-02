@@ -10,6 +10,7 @@ import { config } from "@/server/config";
 import { ConflictError, NotFoundError } from "@/server/http/handler";
 import { writeAudit } from "@/modules/audit";
 import { assert, type AuthorizedUser } from "@/modules/authorization";
+import { reconcileCompletions } from "@/modules/assessments";
 import { getFileStorage } from "@/modules/files";
 import { getPlatformName, readLogo } from "@/modules/branding";
 import { writeNotification } from "@/modules/notifications";
@@ -135,10 +136,14 @@ export async function issueCertificate(
     include: {
       user: { select: { displayName: true } },
       version: { select: { title: true } },
+      course: { select: { status: true } },
     },
   });
   if (!enrollment || enrollment.status !== "COMPLETED")
     throw new ConflictError("Kayıt tamamlanmamış; sertifika verilemez.");
+  // A withdrawn (archived) course issues no new certificates.
+  if (enrollment.course.status !== "ACTIVE")
+    throw new ConflictError("Kurs arşivlenmiş; sertifika verilemez.");
 
   let cert = await prisma.certificate.findUnique({ where: { enrollmentId } });
   if (!cert) {
@@ -224,6 +229,69 @@ export async function issueCertificate(
     }
   }
   return toDto(cert);
+}
+
+/**
+ * Recovery for certificate issuing: every COMPLETED enrollment of an active
+ * course that has no rendered certificate gets its CERTIFICATE_RENDER job
+ * queued again. The job key is one per enrollment, so a job that died (or
+ * succeeded without leaving a file) is put back to PENDING instead of
+ * creating a duplicate; one that is waiting or running is left alone.
+ * Also completes enrollments stuck ACTIVE with every section passed.
+ * Returns how many jobs were queued.
+ */
+export async function reconcileCertificates(limit = 200): Promise<number> {
+  await reconcileCompletions();
+  const missing = await prisma.enrollment.findMany({
+    where: {
+      status: "COMPLETED",
+      course: { status: "ACTIVE" },
+      OR: [
+        { certificate: null },
+        { certificate: { storageKey: null, revokedAt: null } },
+      ],
+    },
+    select: { id: true },
+    orderBy: { completedAt: "asc" },
+    take: limit,
+  });
+  let queued = 0;
+  for (const { id } of missing) {
+    const idempotencyKey = `certificate:${id}`;
+    const job = await prisma.backgroundJob.findUnique({
+      where: { idempotencyKey },
+      select: { id: true, status: true },
+    });
+    if (!job) {
+      try {
+        await prisma.backgroundJob.create({
+          data: {
+            type: "CERTIFICATE_RENDER",
+            payload: { enrollmentId: id },
+            idempotencyKey,
+          },
+        });
+        queued++;
+      } catch (err) {
+        if ((err as { code?: string }).code !== "P2002") throw err;
+      }
+    } else if (job.status === "DEAD" || job.status === "SUCCEEDED") {
+      // Only a job still in that status is reset: a concurrent run wins.
+      const reset = await prisma.backgroundJob.updateMany({
+        where: { id: job.id, status: job.status },
+        data: {
+          status: "PENDING",
+          attempts: 0,
+          scheduledAt: new Date(),
+          lockedBy: null,
+          lockedAt: null,
+          completedAt: null,
+        },
+      });
+      queued += reset.count;
+    }
+  }
+  return queued;
 }
 
 async function streamToBuffer(stream: Readable): Promise<Buffer> {

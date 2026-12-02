@@ -8,6 +8,7 @@ export {
 export {
   applySectionEvent,
   completeEnrollmentIfDone,
+  reconcileCompletions,
   type SectionTransition,
 } from "./section";
 export { deleteQuiz, getQuizForEditor, saveQuiz } from "./quiz";

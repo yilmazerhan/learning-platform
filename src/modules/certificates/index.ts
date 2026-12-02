@@ -6,6 +6,7 @@ export {
   listMyCertificates,
   newCertificateNumber,
   openCertificate,
+  reconcileCertificates,
   renderTemplatePreview,
   revokeCertificate,
   updateTemplate,

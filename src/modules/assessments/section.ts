@@ -4,6 +4,7 @@
  * course when the last section is passed.
  */
 import type { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/server/db";
 import { writeAudit } from "@/modules/audit";
 import {
   nextSectionState,
@@ -102,14 +103,20 @@ export async function applySectionEvent(
 export async function completeEnrollmentIfDone(
   tx: Tx,
   enrollmentId: string,
-  actorId: string,
+  actorId: string | null,
   now: Date = new Date(),
 ): Promise<boolean> {
   const enrollment = await tx.enrollment.findUnique({
     where: { id: enrollmentId },
-    select: { status: true, versionId: true },
+    select: {
+      status: true,
+      versionId: true,
+      course: { select: { status: true } },
+    },
   });
   if (!enrollment || enrollment.status !== "ACTIVE") return false;
+  // A withdrawn (archived) course issues no completions.
+  if (enrollment.course.status !== "ACTIVE") return false;
   const sections = await tx.section.findMany({
     where: { versionId: enrollment.versionId },
     select: {
@@ -162,4 +169,28 @@ export async function completeEnrollmentIfDone(
     tx,
   );
   return true;
+}
+
+/**
+ * Safety net for a completion that was lost (for example two quizzes passed at
+ * the very same moment): every section of an ACTIVE enrollment is PASSED, yet
+ * the enrollment is not completed. Returns how many were completed.
+ */
+export async function reconcileCompletions(limit = 200): Promise<number> {
+  return prisma.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT e.id FROM "Enrollment" e
+      WHERE e.status = 'ACTIVE'::"EnrollmentStatus"
+        AND (SELECT count(*) FROM "Section" s WHERE s."versionId" = e."versionId") > 0
+        AND (SELECT count(*) FROM "Section" s WHERE s."versionId" = e."versionId")
+          = (SELECT count(*) FROM "SectionProgress" sp
+             WHERE sp."enrollmentId" = e.id AND sp.state = 'PASSED'::"SectionState")
+      LIMIT ${limit}
+      FOR UPDATE OF e SKIP LOCKED`;
+    let done = 0;
+    for (const r of rows) {
+      if (await completeEnrollmentIfDone(tx, r.id, null)) done++;
+    }
+    return done;
+  });
 }
