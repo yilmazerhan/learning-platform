@@ -24,6 +24,8 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: "http://localhost:3100",
+    // The entrance animations fade content in; axe would sample half-transparent colours mid-fade.
+    reducedMotion: "reduce",
     trace: "on-first-retry",
   },
   projects: [
