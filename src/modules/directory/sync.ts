@@ -9,10 +9,19 @@
  * - A local account with a password and the same e-mail is a conflict, not a
  *   match: silently converting a break-glass admin into a directory account
  *   would take its local login away. It is reported and skipped.
- * - An account without a password (e.g. created by SAML sign-in) is linked.
+ * - An account without a password is linked by e-mail only when the sync can
+ *   vouch for it (see `linkBlocker`): no SAML identity, no privileges beyond
+ *   the baseline role, no course ownership. Anything else is a reported
+ *   conflict, because a directory object that merely carries someone's `mail`
+ *   must not inherit their roles and history.
+ * - One colliding e-mail or username never aborts the run: the entry is
+ *   skipped (or keeps its old value) with a warning, so leavers are still
+ *   switched off.
  * - Accounts that left the directory are switched off, never deleted
  *   (certificates and history depend on them), and only a sync that switched
  *   one off may switch it back on.
+ * - A directory group that disappears is switched off and its memberships are
+ *   removed; if it comes back, the next sync restores them.
  * - A suspiciously large drop in the directory result aborts the run
  *   instead of switching off half the company.
  */
@@ -82,6 +91,50 @@ function slug(name: string): string {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "") || "dept"
   );
+}
+
+/** The one role an account may hold and still be linked: what SAML sign-in grants by default. */
+const BASELINE_ROLE_KEY = "PARTICIPANT";
+
+/**
+ * Why an existing account without a matching directory id must NOT be linked
+ * to a directory object by e-mail, or null when it is safe. A directory
+ * operator controls `mail`, so linking hands over everything the account
+ * holds; only an account that holds nothing sensitive may be linked.
+ */
+async function linkBlocker(
+  tx: Prisma.TransactionClient,
+  account: {
+    id: string;
+    externalIdentityId: string | null;
+    passwordHash: string | null;
+    deletedAt: Date | null;
+    anonymizedAt: Date | null;
+  },
+): Promise<string | null> {
+  if (account.deletedAt || account.anonymizedAt) return "hesap silinmiş";
+  if (account.externalIdentityId) return "SAML kimliğine bağlı";
+  if (account.passwordHash) return "parolalı hesap";
+  const privileged = await tx.userRole.count({
+    where: { userId: account.id, role: { key: { not: BASELINE_ROLE_KEY } } },
+  });
+  if (privileged > 0) return "ek rolleri var";
+  const viaLocalGroup = await tx.groupRole.count({
+    where: {
+      group: { source: "LOCAL", members: { some: { userId: account.id } } },
+    },
+  });
+  if (viaLocalGroup > 0) return "yerel grup rolleri var";
+  const courses = await tx.course.count({
+    where: {
+      OR: [
+        { ownerId: account.id },
+        { instructors: { some: { userId: account.id } } },
+      ],
+    },
+  });
+  if (courses > 0) return "kurs sahibi veya eğitmeni";
+  return null;
 }
 
 function emptySummary(warnings: string[]): SyncSummary {
@@ -168,16 +221,6 @@ export async function applySnapshot(
           const departmentId = du.department
             ? (departmentIds.get(du.department) ?? null)
             : null;
-          const data = {
-            displayName: du.displayName,
-            firstName: du.firstName,
-            lastName: du.lastName,
-            jobTitle: du.jobTitle,
-            departmentId,
-            username: du.username,
-            email: du.email,
-          };
-
           const byExternal = await tx.user.findUnique({
             where: { externalId: du.externalId },
           });
@@ -191,7 +234,8 @@ export async function applySnapshot(
             if (byEmail) {
               // A directory account that sync itself switched off and that now
               // reappears under a new id (account re-created, person rehired)
-              // is the same person: re-link it instead of leaving it dead.
+              // is the same person: re-link it instead of leaving it dead,
+              // but only when it holds nothing the sync cannot vouch for.
               const rehired =
                 byEmail.source === "DIRECTORY" &&
                 byEmail.directoryDeactivatedAt !== null;
@@ -204,21 +248,54 @@ export async function applySnapshot(
                 );
                 continue;
               }
+              const blocker = await linkBlocker(tx, byEmail);
+              if (blocker) {
+                summary.warnings.push(
+                  `${du.email}: aynı e-postaya sahip hesap dizin nesnesine bağlanmadı (${blocker}); atlandı.`,
+                );
+                continue;
+              }
               existing = byEmail;
               linking = true;
             }
           }
 
+          // Collisions are detected before writing: a unique violation would
+          // abort the whole transaction and with it the switch-off of leavers.
+          let email = du.email;
+          let username: string | undefined = du.username;
+          if (existing) {
+            const emailOwner = await tx.user.findUnique({
+              where: { email: du.email },
+              select: { id: true },
+            });
+            if (emailOwner && emailOwner.id !== existing.id) {
+              summary.warnings.push(
+                `${du.email}: e-posta başka bir hesapta kullanılıyor; ${existing.email} olarak bırakıldı.`,
+              );
+              email = existing.email;
+            }
+          }
           const usernameOwner = await tx.user.findUnique({
             where: { username: du.username },
             select: { id: true },
           });
           if (usernameOwner && usernameOwner.id !== existing?.id) {
             summary.warnings.push(
-              `${du.email}: kullanıcı adı "${du.username}" başka bir hesapta kullanılıyor; atlandı.`,
+              `${du.email}: kullanıcı adı "${du.username}" başka bir hesapta kullanılıyor; ${existing && !linking ? "eski değer korundu" : "atlandı"}.`,
             );
-            continue;
+            if (!existing || linking) continue;
+            username = existing.username ?? undefined;
           }
+          const data = {
+            displayName: du.displayName,
+            firstName: du.firstName,
+            lastName: du.lastName,
+            jobTitle: du.jobTitle,
+            departmentId,
+            username,
+            email,
+          };
 
           if (!existing) {
             const created = await tx.user.create({
@@ -247,7 +324,8 @@ export async function applySnapshot(
             existing.lastName !== data.lastName ||
             existing.jobTitle !== data.jobTitle ||
             existing.departmentId !== data.departmentId ||
-            existing.username !== data.username ||
+            (data.username !== undefined &&
+              existing.username !== data.username) ||
             existing.email !== data.email;
 
           if (changed) {
@@ -379,20 +457,30 @@ export async function applySnapshot(
           summary.groups.membershipsRemoved += toRemove.length;
         }
 
+        // A group that left the directory grants nothing any more: switch it
+        // off and drop its memberships (the group, its role grants and its
+        // history stay). If it reappears, the loop above refills it.
         const staleGroups = await tx.group.findMany({
           where: {
             source: "DIRECTORY",
-            isActive: true,
             externalId: { notIn: [...seenGroups] },
           },
-          select: { id: true },
+          select: { id: true, isActive: true },
         });
         if (staleGroups.length) {
-          await tx.group.updateMany({
-            where: { id: { in: staleGroups.map((g) => g.id) } },
-            data: { isActive: false },
+          const staleIds = staleGroups.map((g) => g.id);
+          const newlyOff = staleGroups.filter((g) => g.isActive);
+          if (newlyOff.length) {
+            await tx.group.updateMany({
+              where: { id: { in: newlyOff.map((g) => g.id) } },
+              data: { isActive: false },
+            });
+            summary.groups.deactivated += newlyOff.length;
+          }
+          const removed = await tx.userGroup.deleteMany({
+            where: { groupId: { in: staleIds } },
           });
-          summary.groups.deactivated += staleGroups.length;
+          summary.groups.membershipsRemoved += removed.count;
         }
 
         if (options.dryRun) throw new RollbackForDryRun(summary);
