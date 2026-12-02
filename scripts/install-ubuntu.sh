@@ -373,6 +373,33 @@ NGINX
   nginx -t
   systemctl enable nginx >/dev/null
   systemctl restart nginx
+
+  # Yönetim > Ayarlar > SSL sertifikası'ndan yüklenen sertifika CERT_DIR'e yazılır, ama
+  # Nginx dosyayı yalnızca başlarken/yeniden yüklenirken okur. Bu birim, klasörde bir değişiklik
+  # olunca (yazma + yeniden adlandırma bittikten sonra) Nginx'i yeniden yükler. Docker kurulumundaki
+  # nginx/watch-and-reload.sh'in karşılığıdır.
+  cat > /etc/systemd/system/lms-cert-reload.service <<UNIT
+[Unit]
+Description=Sertifika degisince Nginx'i yeniden yukle
+
+[Service]
+Type=oneshot
+# Sertifika ve anahtar art arda yazilir; ikisinin de yerine oturmasini bekle.
+ExecStartPre=/bin/sleep 3
+ExecStart=/bin/sh -c 'nginx -t && systemctl reload nginx'
+UNIT
+  cat > /etc/systemd/system/lms-cert-reload.path <<UNIT
+[Unit]
+Description=Sertifika klasorunu izle
+
+[Path]
+PathChanged=${CERT_DIR}
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable --now lms-cert-reload.path >/dev/null
   if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
     ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
     info "ufw: 80 ve 443 açıldı."
