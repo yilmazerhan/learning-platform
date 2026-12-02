@@ -114,6 +114,8 @@ const envSchema = z
     RATE_LIMIT_MUTATION_MAX: zInt(120, { min: 1 }),
     LOCKOUT_THRESHOLD: zInt(5, { min: 1 }),
     LOCKOUT_DURATION_MINUTES: zInt(15, { min: 1 }),
+    /** A failed sign-in never answers sooner than this, so response time does not tell an unknown account from a wrong password (0 disables). */
+    AUTH_MIN_FAILURE_MS: zInt(400, { min: 0 }),
     PASSWORD_MIN_LENGTH: zInt(12, { min: 8 }),
     PASSWORD_REQUIRE_UPPER: zBool(true),
     PASSWORD_REQUIRE_LOWER: zBool(true),

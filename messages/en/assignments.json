@@ -10,6 +10,7 @@
     "ALREADY_ENROLLED": "already enrolled"
   },
   "close": "Close",
+  "selfEnrolled": "Self-enrolled",
   "course": "Course",
   "choose": "Select…",
   "searchLabel": "Search people or groups",

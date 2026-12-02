@@ -16,4 +16,8 @@ if (!process.env.SAML_ENTITY_ID) {
   process.env.SAML_WANT_RESPONSE_SIGNED = "false";
 }
 
+// A failed sign-in is padded to AUTH_MIN_FAILURE_MS in production; the suites do many of them, so
+// they run without the pad unless a test sets it (tests/integration/fix3-timing.test.ts does).
+process.env.AUTH_MIN_FAILURE_MS ??= "0";
+
 import "@testing-library/jest-dom/vitest";

@@ -274,7 +274,11 @@ export async function assignCourse(
   return result;
 }
 
-/** Cancels an assignment that has not been completed. The person is told. */
+/**
+ * Cancels an assignment or a self-enrollment that has not been completed; the
+ * person is told. A self-enrollment must be revocable too: access to a restricted
+ * course must end when the person stops being eligible.
+ */
 export async function cancelAssignment(
   authz: AuthorizedUser,
   enrollmentId: string,
@@ -287,7 +291,7 @@ export async function cancelAssignment(
       where: { id: enrollmentId },
       include: enrollmentInclude,
     });
-    if (!row || row.source !== "ASSIGNED") throw new NotFoundError();
+    if (!row) throw new NotFoundError();
     if (row.status !== "ACTIVE") {
       throw new ConflictError(
         row.status === "COMPLETED"
@@ -295,6 +299,7 @@ export async function cancelAssignment(
           : "Bu atama zaten iptal edilmiş.",
       );
     }
+    const assigned = row.source === "ASSIGNED";
     await tx.enrollment.update({
       where: { id: row.id },
       data: {
@@ -312,6 +317,7 @@ export async function cancelAssignment(
         metadata: {
           courseId: row.courseId,
           userId: row.userId,
+          source: row.source,
           ...(reason ? { reason } : {}),
         },
       },
@@ -321,15 +327,24 @@ export async function cancelAssignment(
       {
         recipientId: row.userId,
         type: "ASSIGNMENT_CANCELLED",
-        title: "Eğitim atamanız iptal edildi",
-        body: `"${row.version.title}" eğitimi için size yapılan atama iptal edildi.`,
+        title: assigned
+          ? "Eğitim atamanız iptal edildi"
+          : "Eğitim kaydınız iptal edildi",
+        body: assigned
+          ? `"${row.version.title}" eğitimi için size yapılan atama iptal edildi.`
+          : `"${row.version.title}" eğitimine olan kaydınız bir yetkili tarafından iptal edildi.`,
         entityType: "course",
         entityId: row.courseId,
         actorId: authz.id,
-        email: {
-          templateKey: "assignment_cancelled",
-          variables: { courseTitle: row.version.title },
-        },
+        // The mail template speaks of an assignment: a self-enrollment gets the in-app notice only.
+        ...(assigned
+          ? {
+              email: {
+                templateKey: "assignment_cancelled",
+                variables: { courseTitle: row.version.title },
+              },
+            }
+          : {}),
       },
       tx,
     );
@@ -353,7 +368,6 @@ export async function listAssignments(
   const now = new Date();
   const rows = await prisma.enrollment.findMany({
     where: {
-      source: "ASSIGNED",
       ...(filter.enrollmentId ? { id: filter.enrollmentId } : {}),
       ...(filter.status ? { status: filter.status } : {}),
       ...(filter.courseId ? { courseId: filter.courseId } : {}),

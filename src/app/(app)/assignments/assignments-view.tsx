@@ -415,7 +415,11 @@ export function AssignmentsView() {
                     </div>
                   </td>
                   <td className="px-3 py-2">{r.courseTitle}</td>
-                  <td className="px-3 py-2">{r.assignedByName ?? "—"}</td>
+                  <td className="px-3 py-2">
+                    {r.source === "SELF"
+                      ? t("selfEnrolled")
+                      : (r.assignedByName ?? "—")}
+                  </td>
                   <td className="px-3 py-2">
                     {r.dueAt
                       ? formatter.dateTime(new Date(r.dueAt), {

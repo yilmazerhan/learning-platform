@@ -588,9 +588,8 @@ describe("assigning", () => {
     expect(again.assigned).toHaveLength(1);
   });
 
-  it("cannot cancel a completed assignment, or a self-chosen enrollment", async () => {
+  it("cannot cancel a completed assignment", async () => {
     const a = await person("PARTICIPANT");
-    const b = await person("PARTICIPANT");
     const c = await publishedCourse(teacher.authz, "Tamam kursu");
     const r = await assignCourse(admin.authz, {
       courseId: c.id,
@@ -604,10 +603,57 @@ describe("assigning", () => {
     await expect(
       cancelAssignment(admin.authz, r.assigned[0].enrollmentId),
     ).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it("a holder of the assign permission can cancel a self-chosen enrollment: audited, told in-app only, access closed; others cannot", async () => {
+    const b = await person("PARTICIPANT");
+    const other = await person("PARTICIPANT");
+    const c = await publishedCourse(teacher.authz, "Kendi kaydı kursu");
     const self = await enroll(b.authz, c.id);
-    await expect(cancelAssignment(admin.authz, self.id)).rejects.toBeInstanceOf(
-      NotFoundError,
+
+    await expect(cancelAssignment(other.authz, self.id)).rejects.toBeInstanceOf(
+      ForbiddenError,
     );
+
+    const row = await cancelAssignment(
+      admin.authz,
+      self.id,
+      "Artık uygun değil",
+    );
+    expect(row).toMatchObject({
+      id: self.id,
+      status: "CANCELLED",
+      source: "SELF",
+    });
+    expect(
+      (await prisma.enrollment.findUniqueOrThrow({ where: { id: self.id } }))
+        .cancelledById,
+    ).toBe(admin.user.id);
+    const audit = await prisma.auditLog.findMany({
+      where: { entityId: self.id, action: "ENROLLMENT_CANCELLED" },
+    });
+    expect(audit).toHaveLength(1);
+    expect(audit[0].metadata).toMatchObject({ source: "SELF" });
+
+    const note = await prisma.notification.findFirstOrThrow({
+      where: { recipientId: b.user.id, type: "ASSIGNMENT_CANCELLED" },
+    });
+    expect(note.title).toBe("Eğitim kaydınız iptal edildi");
+    // No "assignment" mail for something that was never assigned.
+    expect(
+      await prisma.emailLog.count({
+        where: { toAddress: b.user.email, templateKey: "assignment_cancelled" },
+      }),
+    ).toBe(0);
+
+    expect(ids((await homeFeed(b.authz)).inProgress)).not.toContain(c.id);
+    await expect(cancelAssignment(admin.authz, self.id)).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+    // An id that is no enrollment at all is still a 404.
+    await expect(
+      cancelAssignment(admin.authz, randomUUID()),
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("lists assignments with filters and flags the overdue ones", async () => {

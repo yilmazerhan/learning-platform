@@ -8,6 +8,7 @@ import {
   checkDbRateLimit,
   rateLimitedResponse,
 } from "@/server/http/rate-limit";
+import { holdUntil } from "@/server/http/min-duration";
 import { getClientIp } from "@/server/http/request-context";
 import { localizeForRequest } from "@/server/http/locale";
 import { requestPasswordReset } from "@/modules/auth/local";
@@ -22,6 +23,7 @@ const NEUTRAL_MESSAGE =
   "If an account exists for that email, a reset link has been sent.";
 
 export async function POST(request: NextRequest) {
+  const started = Date.now();
   if (!verifyCsrf(request, { requireToken: false })) {
     return jsonError(403, "CSRF_FAILED", "Request could not be verified.");
   }
@@ -71,5 +73,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // Whatever happened above, the answer takes the same minimum time.
+  await holdUntil(started, config.AUTH_MIN_FAILURE_MS);
   return jsonSuccess({ message: await localizeForRequest(NEUTRAL_MESSAGE) });
 }

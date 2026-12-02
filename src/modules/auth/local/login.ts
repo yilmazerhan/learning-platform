@@ -9,8 +9,10 @@
  * the directory's own, so repeated wrong passwords typed into LMS lock the
  * LMS account first and never lock the person's directory account.
  */
+import { createHmac } from "node:crypto";
 import { prisma } from "@/server/db";
 import { config } from "@/server/config";
+import { holdUntil } from "@/server/http/min-duration";
 import { writeAudit } from "@/modules/audit";
 import type { User } from "@/generated/prisma/client";
 import {
@@ -169,7 +171,48 @@ export interface LoginResult {
   method: "LOCAL" | "LDAP";
 }
 
+/**
+ * What the audit log keeps of an identifier that matches no account. An
+ * address-shaped one is kept as typed (that is what an investigator looks for);
+ * anything else could be a password typed into the wrong box, so only a keyed
+ * fingerprint of it is kept, enough to see the same guess repeated.
+ */
+function describeUnknownIdentifier(
+  identifier: string,
+): Record<string, unknown> {
+  const clipped = identifier.slice(0, 254);
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clipped)) {
+    return { attempted: clipped };
+  }
+  return {
+    attemptedFingerprint: createHmac("sha256", config.SESSION_SECRET)
+      .update(identifier)
+      .digest("hex")
+      .slice(0, 16),
+    attemptedLength: identifier.length,
+  };
+}
+
+/**
+ * A failed sign-in answers no sooner than AUTH_MIN_FAILURE_MS, whichever
+ * way it failed: an unknown account, a wrong local password and a wrong
+ * directory password do different amounts of work (a directory bind is a
+ * network round trip), and without the floor that difference tells them
+ * apart. The refusal for too many attempts is cheap by design and is not padded.
+ */
 export async function login(input: LoginInput): Promise<LoginResult> {
+  const started = Date.now();
+  try {
+    return await attemptLogin(input);
+  } catch (error) {
+    if (!(error instanceof RateLimitedError)) {
+      await holdUntil(started, config.AUTH_MIN_FAILURE_MS);
+    }
+    throw error;
+  }
+}
+
+async function attemptLogin(input: LoginInput): Promise<LoginResult> {
   const email = input.identifier.trim().toLowerCase();
   const context = { ipAddress: input.ipAddress, userAgent: input.userAgent };
 
@@ -189,6 +232,17 @@ export async function login(input: LoginInput): Promise<LoginResult> {
     await settleAttempt(attemptId, {
       successful: false,
       reason: "UNKNOWN_EMAIL",
+    });
+    // Same writes as for a known account that is refused, so the two cost the same.
+    await writeAudit({
+      action: "AUTH_LOGIN_FAILED",
+      entityType: "User",
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+      metadata: {
+        reason: "UNKNOWN_ACCOUNT",
+        ...describeUnknownIdentifier(input.identifier.trim()),
+      },
     });
     throw new InvalidCredentialsError();
   }
