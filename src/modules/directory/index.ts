@@ -7,6 +7,7 @@ export {
   getDirectoryConnection,
   updateDirectoryConnection,
   testDirectoryConnection,
+  DirectoryPasswordRequiredError,
   runDirectorySync,
   listSyncRuns,
   getSyncRun,

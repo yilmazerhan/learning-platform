@@ -599,7 +599,7 @@ describe("scoring", () => {
       { questionId: o.k[2].questionId, choiceIds: o.k[2].right },
     ];
     const r = await submitAttempt(o.learner.authz, o.attempt.id, { answers });
-    expect(r.perQuestion.map((p) => p.correct)).toEqual([
+    expect(r.perQuestion?.map((p) => p.correct)).toEqual([
       true,
       false,
       true,
@@ -619,7 +619,10 @@ describe("scoring", () => {
     const r = await submitAttempt(o.learner.authz, o.attempt.id, {
       answers: [{ questionId: o.k[1].questionId, choiceIds: extra }],
     });
-    expect(r.perQuestion[1].correct).toBe(false);
+    // Failed with attempts left: only the score is shown (no per-question
+    // verdicts), so the multi-choice rule is checked through the score.
+    expect(r.perQuestion).toBeNull();
+    expect(r.correctCount).toBe(0);
     const o2 = await opened();
     const exact = await submitAttempt(o2.learner.authz, o2.attempt.id, {
       answers: [
@@ -629,7 +632,8 @@ describe("scoring", () => {
         },
       ],
     });
-    expect(exact.perQuestion[1].correct).toBe(true);
+    expect(exact.perQuestion).toBeNull();
+    expect(exact.correctCount).toBe(1);
   });
 
   it("passes at exactly the pass mark and fails just under it", async () => {
@@ -880,6 +884,17 @@ describe("the attempt rule (TC6)", () => {
     await s.unlock();
     const r = await failOnce(s, await key(s.quizIds[0]));
     expect(r).toMatchObject({ attemptsLeft: 0, rewatchRequired: true });
+    // The attempts are used up: now the per-question verdicts are shown.
+    expect(r.perQuestion).not.toBeNull();
+  });
+
+  it("shows only the score after a failed attempt while attempts remain", async () => {
+    const s = await setup({ passRate: 100, maxAttempts: 2 });
+    await s.unlock();
+    const r = await failOnce(s, await key(s.quizIds[0]));
+    expect(r).toMatchObject({ passed: false, attemptsLeft: 1 });
+    expect(r.perQuestion).toBeNull();
+    expect(r.correctAnswers).toBeNull();
   });
 
   it("uses the system default when the quiz sets no number", async () => {

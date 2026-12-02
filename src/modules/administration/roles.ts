@@ -6,9 +6,18 @@
  * custom (API.md lists only `GET/POST /roles`, `PATCH /roles/:id`).
  */
 import { prisma } from "@/server/db";
-import { NotFoundError } from "@/server/http/handler";
+import { ConflictError, NotFoundError } from "@/server/http/handler";
 import { writeAudit } from "@/modules/audit";
-import { PERMISSIONS, type PermissionKey } from "@/modules/authorization";
+import {
+  PERMISSIONS,
+  assertHoldsPermissions,
+  loadAuthorizedUser,
+  type PermissionKey,
+} from "@/modules/authorization";
+import {
+  assertRoleEditHolderRemains,
+  lockRoleEditGuard,
+} from "./role-edit-guard";
 import type { CreateRoleInput } from "./validation";
 
 export interface RoleDto {
@@ -51,6 +60,11 @@ export async function createRole(
   const permissions = await prisma.permission.findMany({
     where: { key: { in: input.permissionKeys } },
   });
+  // A role cannot carry permissions its creator does not hold.
+  assertHoldsPermissions(
+    await loadAuthorizedUser(actorId),
+    permissions.map((p) => p.key),
+  );
 
   const role = await prisma.$transaction(async (tx) => {
     const created = await tx.role.create({
@@ -91,12 +105,27 @@ export async function updateRolePermissions(
 ): Promise<RoleDto> {
   const role = await prisma.role.findUnique({ where: { id: roleId } });
   if (!role) throw new NotFoundError();
+  // The administrator role is the safety net: its permissions are fixed.
+  if (role.key === "ADMIN") {
+    throw new ConflictError("Yönetici rolünün yetkileri değiştirilemez.");
+  }
 
   const permissions = await prisma.permission.findMany({
     where: { key: { in: permissionKeys } },
   });
+  // Only permissions the editor holds themselves can be added to a role.
+  const current = await prisma.rolePermission.findMany({
+    where: { roleId },
+    select: { permission: { select: { key: true } } },
+  });
+  const already = new Set(current.map((c) => c.permission.key));
+  assertHoldsPermissions(
+    await loadAuthorizedUser(actorId),
+    permissions.map((p) => p.key).filter((k) => !already.has(k)),
+  );
 
   await prisma.$transaction(async (tx) => {
+    await lockRoleEditGuard(tx);
     await tx.rolePermission.deleteMany({ where: { roleId } });
     if (permissions.length > 0) {
       await tx.rolePermission.createMany({
@@ -113,6 +142,7 @@ export async function updateRolePermissions(
       },
       tx,
     );
+    await assertRoleEditHolderRemains(tx);
   });
 
   return toRoleDto(roleId);

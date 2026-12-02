@@ -2,6 +2,9 @@
  * Verifies the audit trail's hash chain. The hashes are computed by a database
  * trigger and re-computed here by the same SQL function, so a row edited or
  * removed behind the application's back shows up as the first broken link.
+ * Rows carry a `hashVersion`: 1 = written before the actor id was covered,
+ * 2 = the hash also covers `actorRef` (the actor's id at write time). An
+ * unknown version recomputes to NULL and is reported as a broken hash.
  * Truncating the newest rows cannot be seen from inside; keep the head hash
  * somewhere else (the SIEM) and compare.
  */
@@ -27,8 +30,14 @@ export async function verifyAuditChain(): Promise<ChainVerification> {
     WITH c AS (
       SELECT seq, id, "prevHash", hash,
              lag(seq) OVER w AS pseq, lag(hash) OVER w AS phash,
-             audit_compute_hash("prevHash", seq, id, "actorEmail", action, "entityType", "entityId",
-                                host("ipAddress"), "userAgent", metadata, "createdAt") AS recomputed
+             CASE "hashVersion"
+               -- Version 1: rows written before the actor id was covered (unchanged).
+               WHEN 1 THEN audit_compute_hash("prevHash", seq, id, "actorEmail", action, "entityType", "entityId",
+                                host("ipAddress"), "userAgent", metadata, "createdAt")
+               -- Version 2: also covers actorRef, the actor id kept as text.
+               WHEN 2 THEN audit_compute_hash_v2("prevHash", seq, id, "actorEmail", "actorRef", action, "entityType",
+                                "entityId", host("ipAddress"), "userAgent", metadata, "createdAt")
+             END AS recomputed
       FROM "AuditLog" WINDOW w AS (ORDER BY seq)
     )
     SELECT seq, id,

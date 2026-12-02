@@ -1,66 +1,57 @@
-import { NextRequest } from "next/server";
 import { z } from "zod";
-import { jsonError, jsonSuccess } from "@/server/http/envelope";
-import { verifyCsrf } from "@/server/http/csrf";
-import { getSessionContext } from "@/server/http/request-context";
+import { jsonError } from "@/server/http/envelope";
+import { protectedHandler } from "@/server/http/handler";
 import {
   changePassword,
   InvalidCredentialsError,
   PasswordPolicyError,
 } from "@/modules/auth/local";
 
-const bodySchema = z.object({
+const schema = z.object({
   currentPassword: z.string().min(1),
   newPassword: z.string().min(1),
 });
 
-export async function POST(request: NextRequest) {
-  if (!verifyCsrf(request, { requireToken: true })) {
-    return jsonError(403, "CSRF_FAILED", "Request could not be verified.");
-  }
-
-  const context = await getSessionContext(request);
-  if (!context) {
-    return jsonError(401, "UNAUTHENTICATED", "Sign in to continue.");
-  }
-
-  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return jsonError(
-      422,
-      "VALIDATION_FAILED",
-      "Some fields need attention.",
-      parsed.error.issues.map((issue) => ({
-        field: issue.path.join("."),
-        message: issue.message,
-      })),
-    );
-  }
-
-  try {
-    await changePassword({
-      userId: context.user.id,
-      currentPassword: parsed.data.currentPassword,
-      newPassword: parsed.data.newPassword,
-      keepSessionId: context.session.id,
-    });
-    return jsonSuccess({ changed: true });
-  } catch (err) {
-    if (err instanceof PasswordPolicyError) {
-      return jsonError(
-        422,
-        "VALIDATION_FAILED",
-        "Password does not meet policy.",
-        err.violations.map((message) => ({ field: "newPassword", message })),
-      );
+/** Guessing the current password is guessing the account's password, so this is limited per person (5 a minute) like a sign-in. */
+export const POST = protectedHandler<z.infer<typeof schema>, undefined>(
+  {
+    schema,
+    rateLimit: { bucket: "password-change", max: 5 },
+    allowPasswordChangePending: true,
+  },
+  async ({ session, user, input }) => {
+    try {
+      await changePassword({
+        userId: user.id,
+        currentPassword: input.currentPassword,
+        newPassword: input.newPassword,
+        keepSessionId: session.id,
+      });
+    } catch (err) {
+      if (err instanceof InvalidCredentialsError) {
+        return {
+          raw: await jsonError(
+            401,
+            "UNAUTHENTICATED",
+            "Current password is incorrect.",
+          ),
+        };
+      }
+      if (err instanceof PasswordPolicyError) {
+        return {
+          raw: await jsonError(
+            422,
+            "VALIDATION_FAILED",
+            "Password does not meet policy.",
+            err.violations.map((message) => ({
+              field: "newPassword",
+              message,
+            })),
+          ),
+        };
+      }
+      throw err;
     }
-    if (err instanceof InvalidCredentialsError) {
-      return jsonError(
-        401,
-        "UNAUTHENTICATED",
-        "Current password is incorrect.",
-      );
-    }
-    throw err;
-  }
-}
+    return { data: { changed: true } };
+  },
+);

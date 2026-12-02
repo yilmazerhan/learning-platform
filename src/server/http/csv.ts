@@ -6,16 +6,19 @@
  * exported cell as a formula. Shared by every CSV-exporting route (reports,
  * audit logs) — one guard, not one per feature.
  */
-const DANGEROUS_LEADING_CHARS = ["=", "+", "-", "@", "\t", "\r"];
+/**
+ * A spreadsheet starts a new cell (or row) at a comma, a semicolon (the list
+ * separator of many locales, Turkish included), a tab or any line break (a
+ * lone CR as well as CRLF), and ignores spaces before the first character. So
+ * the guard is applied at the start of the value AND after each of those
+ * separators plus spaces: a dangerous character `= + - @ \t \r` there gets a
+ * `'` in front. Every cell is also quoted, so no separator is ever read raw.
+ */
+const AFTER_SEPARATOR = /(^|[,;\t\r\n])([ ]*)(?=[=+\-@\t\r])/g;
 
 function escapeCell(value: string): string {
-  const guarded = DANGEROUS_LEADING_CHARS.includes(value.charAt(0))
-    ? `'${value}`
-    : value;
-  if (/[",\n]/.test(guarded)) {
-    return `"${guarded.replace(/"/g, '""')}"`;
-  }
-  return guarded;
+  const guarded = value.replace(AFTER_SEPARATOR, "$1$2'");
+  return `"${guarded.replace(/"/g, '""')}"`;
 }
 
 /** Renders a flat array of objects as CSV — first row is the given column headers. */

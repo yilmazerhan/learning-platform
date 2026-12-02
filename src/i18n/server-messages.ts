@@ -25,6 +25,14 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
     tr: "Bazı alanlar düzeltilmeli.",
     en: "Some fields need attention.",
   },
+  "You must change your password before continuing.": {
+    tr: "Devam etmeden önce parolanızı değiştirmelisiniz.",
+    en: "You must change your password before continuing.",
+  },
+  "You must accept the privacy notice before continuing.": {
+    tr: "Devam etmeden önce aydınlatma metnini onaylamalısınız.",
+    en: "You must accept the privacy notice before continuing.",
+  },
   "Not found.": { tr: "Bulunamadı.", en: "Not found." },
   "You are not authorized to do that.": {
     tr: "Bu işlem için yetkiniz yok.",
@@ -90,6 +98,10 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
   "This password reset link is invalid or has expired.": {
     tr: "Bu parola sıfırlama bağlantısı geçersiz veya süresi dolmuş.",
     en: "This password reset link is invalid or has expired.",
+  },
+  "This password was used recently. Choose a different one.": {
+    tr: "Bu parola yakın zamanda kullanıldı. Farklı bir parola seçin.",
+    en: "This password was used recently. Choose a different one.",
   },
   "Must be at least {0} characters.": {
     tr: "En az {0} karakter olmalı.",
@@ -297,6 +309,14 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
   "Dosyada görüntü akışı yok (yalnızca ses olabilir).": {
     tr: "Dosyada görüntü akışı yok (yalnızca ses olabilir).",
     en: "The file has no video stream (it may be audio only).",
+  },
+  "Videonun çözünürlüğü 8K (7680x4320) sınırını aşıyor.": {
+    tr: "Videonun çözünürlüğü 8K (7680x4320) sınırını aşıyor.",
+    en: "The video's resolution exceeds the 8K (7680x4320) limit.",
+  },
+  "Dönüştürme zaman aşımına uğradı.": {
+    tr: "Dönüştürme zaman aşımına uğradı.",
+    en: "The conversion timed out.",
   },
   "Videonun süresi okunamadı.": {
     tr: "Videonun süresi okunamadı.",
@@ -572,6 +592,21 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
     tr: "En az bir kişi veya grup seçin.",
     en: "Select at least one person or group.",
   },
+  "Geçersiz durum.": { tr: "Geçersiz durum.", en: "Invalid status." },
+  "Bu değişiklik, rolleri yönetebilen son etkin kullanıcıyı ortadan kaldıracağı için yapılamaz.":
+    {
+      tr: "Bu değişiklik, rolleri yönetebilen son etkin kullanıcıyı ortadan kaldıracağı için yapılamaz.",
+      en: "This change cannot be made because it would leave no active user who can manage roles.",
+    },
+  "Yönetici rolünün yetkileri değiştirilemez.": {
+    tr: "Yönetici rolünün yetkileri değiştirilemez.",
+    en: "The permissions of the administrator role cannot be changed.",
+  },
+  "Bu video gözden geçirilmiş veya yayımlanmış bir sürümde kullanılıyor; altyazısı değiştirilemez. Yeni bir video yükleyin.":
+    {
+      tr: "Bu video gözden geçirilmiş veya yayımlanmış bir sürümde kullanılıyor; altyazısı değiştirilemez. Yeni bir video yükleyin.",
+      en: "This video is used by a reviewed or published version, so its subtitles cannot be changed. Upload a new video.",
+    },
   "Rapor filtresi geçersiz.": {
     tr: "Rapor filtresi geçersiz.",
     en: "The report filter is invalid.",
@@ -684,6 +719,16 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
     tr: "E-posta gönderilemedi: {0}",
     en: "The email could not be sent: {0}",
   },
+  "Sunucu, port, güvenlik veya kullanıcı adı değiştirildi: kayıtlı parola başka bir sunucuya gönderilmez. Testi yapmak için parolayı yeniden girin.":
+    {
+      tr: "Sunucu, port, güvenlik veya kullanıcı adı değiştirildi: kayıtlı parola başka bir sunucuya gönderilmez. Testi yapmak için parolayı yeniden girin.",
+      en: "The server, port, security or username was changed: the saved password is never sent to another server. Type the password again to run the test.",
+    },
+  "Sunucu adresi, Bind DN, StartTLS veya CA sertifikası değiştirildi: kayıtlı parola başka bir sunucuya gönderilmez. Testi yapmak için Bind parolasını yeniden girin.":
+    {
+      tr: "Sunucu adresi, Bind DN, StartTLS veya CA sertifikası değiştirildi: kayıtlı parola başka bir sunucuya gönderilmez. Testi yapmak için Bind parolasını yeniden girin.",
+      en: "The server address, Bind DN, StartTLS or CA certificate was changed: the saved password is never sent to another server. Type the bind password again to run the test.",
+    },
   "Test e-postası gönderildi.": {
     tr: "Test e-postası gönderildi.",
     en: "Test email sent.",

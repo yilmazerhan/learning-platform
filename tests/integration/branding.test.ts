@@ -7,6 +7,7 @@ import { NextRequest } from "next/server";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
+import { acceptCurrentNotice } from "../support/consent";
 import { config } from "@/server/config";
 import { createSession, SESSION_COOKIE_NAME } from "@/modules/auth/session";
 import {
@@ -64,6 +65,7 @@ async function makeUser(roleKey: "ADMIN" | "PARTICIPANT") {
     },
   });
   createdUserIds.push(user.id);
+  await acceptCurrentNotice(user.id);
   const role = await prisma.role.findUniqueOrThrow({ where: { key: roleKey } });
   await prisma.userRole.create({ data: { userId: user.id, roleId: role.id } });
   const { cookieValue } = await createSession({

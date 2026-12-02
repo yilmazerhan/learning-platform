@@ -359,7 +359,11 @@ function ConnectionTab({ canEdit }: { canEdit: boolean }) {
     } catch (err) {
       setResult({
         ok: false,
-        message: message(err, t("connection.testFailed")),
+        // A changed server needs the password typed again: show that reason.
+        message:
+          err instanceof ApiError && err.details?.[0]
+            ? err.details[0].message
+            : message(err, t("connection.testFailed")),
       });
     } finally {
       setTesting(false);

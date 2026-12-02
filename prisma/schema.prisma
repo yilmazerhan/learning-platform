@@ -240,6 +240,7 @@ model User {
   groups                  UserGroup[]
   sessions                Session[]
   passwordResetTokens     PasswordResetToken[]
+  passwordHistory         PasswordHistory[]
   loginAttempts           LoginAttempt[]
   notifications           Notification[]           @relation("NotificationRecipient")
   notificationsCaused     Notification[]           @relation("NotificationActor")
@@ -292,6 +293,29 @@ model PasswordResetToken {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+/// Previous password hashes, kept so PASSWORD_HISTORY_COUNT can refuse reuse.
+model PasswordHistory {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  passwordHash String
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+/// One row per request counted by a durable rate limit (forgot/reset/change), shared across replicas and restarts.
+model RateLimitEvent {
+  id        BigInt   @id @default(autoincrement())
+  bucket    String
+  key       String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([bucket, key, createdAt])
+  @@index([createdAt])
 }
 
 model LoginAttempt {
@@ -479,21 +503,25 @@ model RetentionRun {
 }
 
 model AuditLog {
-  id         BigInt   @id @default(autoincrement())
-  actorId    String?  @db.Uuid
-  actorEmail String?
-  action     String
-  entityType String
-  entityId   String?
-  ipAddress  String?  @db.Inet
-  userAgent  String?
-  metadata   Json     @default("{}")
-  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  id          BigInt   @id @default(autoincrement())
+  actorId     String?  @db.Uuid
+  actorEmail  String?
+  action      String
+  entityType  String
+  entityId    String?
+  ipAddress   String?  @db.Inet
+  userAgent   String?
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
   /// Filled by a database trigger: position in the tamper-evident chain, the
   /// previous row's hash and this row's hash (see the audit_chain migration).
-  seq        BigInt?  @unique
-  prevHash   String?
-  hash       String?
+  seq         BigInt?  @unique
+  prevHash    String?
+  hash        String?
+  /// Hash version: 1 = rows written before the actor was covered, 2 = covers actorRef.
+  hashVersion Int      @default(1)
+  /// The actor's id as text at write time; unlike actorId the foreign key never blanks it.
+  actorRef    String?
 
   actor User? @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: SetNull)
 
@@ -895,19 +923,21 @@ enum ReminderKind {
 /// joined. At most one non-cancelled row per (user, course): a partial unique
 /// index in the migration, since Prisma cannot express it.
 model Enrollment {
-  id            String           @id @default(uuid()) @db.Uuid
-  userId        String           @db.Uuid
-  courseId      String           @db.Uuid
-  versionId     String           @db.Uuid
-  source        EnrollmentSource
-  assignedById  String?          @db.Uuid
-  dueAt         DateTime?        @db.Timestamptz(6)
-  status        EnrollmentStatus @default(ACTIVE)
-  completedAt   DateTime?        @db.Timestamptz(6)
-  cancelledAt   DateTime?        @db.Timestamptz(6)
-  cancelledById String?          @db.Uuid
-  createdAt     DateTime         @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime         @updatedAt @db.Timestamptz(6)
+  id                String           @id @default(uuid()) @db.Uuid
+  userId            String           @db.Uuid
+  courseId          String           @db.Uuid
+  versionId         String           @db.Uuid
+  source            EnrollmentSource
+  assignedById      String?          @db.Uuid
+  dueAt             DateTime?        @db.Timestamptz(6)
+  status            EnrollmentStatus @default(ACTIVE)
+  completedAt       DateTime?        @db.Timestamptz(6)
+  cancelledAt       DateTime?        @db.Timestamptz(6)
+  cancelledById     String?          @db.Uuid
+  /// Last watch report of ANY lesson: the watch-time budget is measured from here.
+  lastWatchSignalAt DateTime?        @db.Timestamptz(6)
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(6)
 
   user            User                 @relation("EnrollmentUser", fields: [userId], references: [id], onDelete: Cascade)
   assignedBy      User?                @relation("EnrollmentAssigner", fields: [assignedById], references: [id], onDelete: SetNull)

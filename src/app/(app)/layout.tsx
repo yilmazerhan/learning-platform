@@ -6,6 +6,7 @@ import { getLogoInfo, getPlatformName } from "@/modules/branding";
 import { getNotice } from "@/modules/privacy";
 import type { SidebarNavItem } from "@/components/app/sidebar";
 import { SidebarNav } from "@/components/app/sidebar";
+import { ForcedPasswordChange } from "@/components/app/forced-password-change";
 import { TopBar } from "@/components/app/top-bar";
 import { Toaster } from "@/components/ui/toaster";
 
@@ -44,6 +45,15 @@ export default async function AppLayout({
   const { user } = sessionContext;
   // The notice must be acknowledged (again, when it is replaced) before the platform is used.
   if (!(await getNotice(user.id)).accepted) redirect("/consent");
+  // The API refuses everything else until the password is replaced.
+  if (user.mustChangePassword) {
+    return (
+      <>
+        <ForcedPasswordChange />
+        <Toaster />
+      </>
+    );
+  }
   const [authz, platformName, logo] = await Promise.all([
     loadAuthorizedUser(user.id),
     getPlatformName(),

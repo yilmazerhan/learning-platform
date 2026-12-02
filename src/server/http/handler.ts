@@ -22,7 +22,8 @@ import {
 import { config } from "@/server/config";
 import { writeAudit } from "@/modules/audit";
 import { createLogger } from "@/server/logger";
-import { checkRateLimit } from "./rate-limit";
+import { getNotice } from "@/modules/privacy";
+import { checkRateLimit, rateLimitedResponse } from "./rate-limit";
 import { getClientIp, getSessionContext } from "./request-context";
 import { verifyCsrf } from "./csrf";
 import { jsonError, jsonSuccess } from "./envelope";
@@ -152,6 +153,10 @@ export interface ProtectedHandlerOptions<TInput, TResource> {
   permission?: PermissionKey;
   /** A tighter per-person limit for this route, per minute (on top of the general limit for writes). */
   rateLimit?: { bucket: string; max: number };
+  /** Only the privacy-notice endpoints themselves may be used before the current notice is accepted. */
+  allowWithoutConsent?: boolean;
+  /** Only the password-change endpoint (and the privacy-notice ones) may be used while an administrator-set password is pending. */
+  allowPasswordChangePending?: boolean;
   /** Loads the acted-on resource. Returning `null`/`undefined` responds 404. Required whenever `permission` is resource-scoped. */
   loadResource?: (
     ctx: LoadResourceContext<TInput>,
@@ -201,10 +206,28 @@ export function protectedHandler<TInput = undefined, TResource = undefined>(
             60_000,
           ))
       ) {
-        return jsonError(
-          429,
-          "RATE_LIMITED",
+        return rateLimitedResponse(
+          60,
           "Çok fazla istek. Biraz bekleyip yeniden deneyin.",
+        );
+      }
+
+      if (user.mustChangePassword && !options.allowPasswordChangePending) {
+        return jsonError(
+          403,
+          "PASSWORD_CHANGE_REQUIRED",
+          "You must change your password before continuing.",
+        );
+      }
+      // The same rule the app shell applies to pages: the current notice must be accepted first.
+      if (
+        !options.allowWithoutConsent &&
+        !(await getNotice(user.id)).accepted
+      ) {
+        return jsonError(
+          403,
+          "CONSENT_REQUIRED",
+          "You must accept the privacy notice before continuing.",
         );
       }
 

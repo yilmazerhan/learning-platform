@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { afterAll, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
+import { acceptCurrentNotice } from "../support/consent";
 import { config } from "@/server/config";
 import { createSession, SESSION_COOKIE_NAME } from "@/modules/auth/session";
 import {
@@ -92,6 +93,7 @@ async function makeSessionCookie(
     },
   });
   createdUserIds.push(user.id);
+  await acceptCurrentNotice(user.id);
 
   if (overrides.permissions?.length) {
     const role = await prisma.role.create({

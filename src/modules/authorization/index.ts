@@ -17,3 +17,10 @@ export {
   serializeGrants,
   type PermissionSource,
 } from "./service";
+export {
+  assertCanGrantRoles,
+  assertCanActOnUser,
+  assertHoldsPermissions,
+  lockRoleEditHolders,
+  countActiveRoleEditHolders,
+} from "./grants";

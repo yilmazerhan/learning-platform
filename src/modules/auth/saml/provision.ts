@@ -65,6 +65,17 @@ export async function provisionOrLinkUser(
     where: { email: attrs.email },
   });
   if (byEmail) {
+    // The email matched but this account is already tied to a different
+    // identity-provider object: never re-point it (account takeover).
+    if (
+      byEmail.externalIdentityId &&
+      byEmail.externalIdentityId !== attrs.externalIdentityId
+    ) {
+      throw new SamlRejectedError(
+        "IDENTITY_MISMATCH",
+        "This account is linked to a different identity.",
+      );
+    }
     // A directory-imported user may sign in through SAML as well; the
     // directory owns their profile, so only the SAML identity is recorded.
     if (byEmail.source === "DIRECTORY") {

@@ -345,7 +345,10 @@ export async function submitAttempt(
       correctCount,
       total,
       passRate: lim.passRate,
-      perQuestion,
+      // Which answers were wrong would tell a failing learner what is right:
+      // show it only once the quiz is passed or the attempts are used up.
+      perQuestion:
+        passed || attempt.attemptNo >= lim.maxAttempts ? perQuestion : null,
       correctAnswers: passed
         ? quiz.questions.map((q) => ({
             questionId: q.id,

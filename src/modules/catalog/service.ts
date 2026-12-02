@@ -1020,6 +1020,24 @@ export async function coursesUsingVideo(videoId: string) {
   }));
 }
 
+/**
+ * True when a lesson of a version that can no longer be edited (in review,
+ * approved, published, archived) uses the video. Drafts reuse their
+ * predecessor's video, so a change to the video's files would otherwise reach
+ * published content without going through review.
+ */
+export async function videoUsedByLockedVersion(
+  videoId: string,
+): Promise<boolean> {
+  const locked = await prisma.lesson.count({
+    where: {
+      videoId,
+      section: { version: { status: { notIn: [...EDITABLE] } } },
+    },
+  });
+  return locked > 0;
+}
+
 /** Detaches a lesson's video (the file is removed later by the orphan cleanup job). */
 export async function removeLessonVideo(
   authz: AuthorizedUser,

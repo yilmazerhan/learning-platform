@@ -65,6 +65,7 @@ describe("processSamlAcs — happy path", () => {
     const result = await processSamlAcs({
       samlResponse,
       relayState: validRelayState(rid),
+      browserBinding: rid,
     });
     createdUserIds.push(result.user.id);
 
@@ -92,7 +93,11 @@ describe("processSamlAcs — rejection paths", () => {
     });
 
     await expect(
-      processSamlAcs({ samlResponse, relayState: "not-a-real-relay-state" }),
+      processSamlAcs({
+        samlResponse,
+        relayState: "not-a-real-relay-state",
+        browserBinding: rid,
+      }),
     ).rejects.toMatchObject({ reason: "RELAY_STATE_INVALID" });
   });
 
@@ -108,6 +113,7 @@ describe("processSamlAcs — rejection paths", () => {
       processSamlAcs({
         samlResponse,
         relayState: validRelayState(otherRid),
+        browserBinding: otherRid,
       }),
     ).rejects.toMatchObject({ reason: "IN_RESPONSE_TO_MISMATCH" });
   });
@@ -125,6 +131,7 @@ describe("processSamlAcs — rejection paths", () => {
       processSamlAcs({
         samlResponse: tampered,
         relayState: validRelayState(rid),
+        browserBinding: rid,
       }),
     ).rejects.toMatchObject({ reason: "VALIDATION_FAILED" });
   });
@@ -139,7 +146,11 @@ describe("processSamlAcs — rejection paths", () => {
     });
 
     await expect(
-      processSamlAcs({ samlResponse, relayState: validRelayState(rid) }),
+      processSamlAcs({
+        samlResponse,
+        relayState: validRelayState(rid),
+        browserBinding: rid,
+      }),
     ).rejects.toMatchObject({ reason: "VALIDATION_FAILED" });
   });
 
@@ -152,7 +163,11 @@ describe("processSamlAcs — rejection paths", () => {
     });
 
     await expect(
-      processSamlAcs({ samlResponse, relayState: validRelayState(rid) }),
+      processSamlAcs({
+        samlResponse,
+        relayState: validRelayState(rid),
+        browserBinding: rid,
+      }),
     ).rejects.toMatchObject({ reason: "VALIDATION_FAILED" });
   });
 
@@ -165,7 +180,11 @@ describe("processSamlAcs — rejection paths", () => {
     });
 
     await expect(
-      processSamlAcs({ samlResponse, relayState: validRelayState(rid) }),
+      processSamlAcs({
+        samlResponse,
+        relayState: validRelayState(rid),
+        browserBinding: rid,
+      }),
     ).rejects.toMatchObject({ reason: "VALIDATION_FAILED" });
   });
 
@@ -178,7 +197,11 @@ describe("processSamlAcs — rejection paths", () => {
     });
 
     await expect(
-      processSamlAcs({ samlResponse, relayState: validRelayState(rid) }),
+      processSamlAcs({
+        samlResponse,
+        relayState: validRelayState(rid),
+        browserBinding: rid,
+      }),
     ).rejects.toMatchObject({ reason: "WEAK_SIGNATURE_ALGORITHM" });
   });
 
@@ -198,11 +221,16 @@ describe("processSamlAcs — rejection paths", () => {
     const first = await processSamlAcs({
       samlResponse,
       relayState: validRelayState(rid),
+      browserBinding: rid,
     });
     createdUserIds.push(first.user.id);
 
     await expect(
-      processSamlAcs({ samlResponse, relayState: validRelayState(rid) }),
+      processSamlAcs({
+        samlResponse,
+        relayState: validRelayState(rid),
+        browserBinding: rid,
+      }),
     ).rejects.toMatchObject({ reason: "REPLAYED" });
   });
 
@@ -214,7 +242,11 @@ describe("processSamlAcs — rejection paths", () => {
     });
 
     await expect(
-      processSamlAcs({ samlResponse, relayState: validRelayState(rid) }),
+      processSamlAcs({
+        samlResponse,
+        relayState: validRelayState(rid),
+        browserBinding: rid,
+      }),
     ).rejects.toMatchObject({ reason: "ATTRIBUTE_MAPPING_FAILED" });
   });
 
@@ -244,7 +276,11 @@ describe("processSamlAcs — rejection paths", () => {
     });
 
     await expect(
-      processSamlAcs({ samlResponse, relayState: validRelayState(rid) }),
+      processSamlAcs({
+        samlResponse,
+        relayState: validRelayState(rid),
+        browserBinding: rid,
+      }),
     ).rejects.toMatchObject({ reason: "ACCOUNT_INACTIVE" });
   });
 
@@ -274,7 +310,11 @@ describe("processSamlAcs — rejection paths", () => {
 
     expect(config.SAML_ALLOW_LOCAL_LINK).toBe(false);
     await expect(
-      processSamlAcs({ samlResponse, relayState: validRelayState(rid) }),
+      processSamlAcs({
+        samlResponse,
+        relayState: validRelayState(rid),
+        browserBinding: rid,
+      }),
     ).rejects.toMatchObject({ reason: "LOCAL_LINK_FORBIDDEN" });
   });
 
@@ -294,7 +334,11 @@ describe("processSamlAcs — rejection paths", () => {
       });
 
       await expect(
-        processSamlAcs({ samlResponse, relayState: validRelayState(rid) }),
+        processSamlAcs({
+          samlResponse,
+          relayState: validRelayState(rid),
+          browserBinding: rid,
+        }),
       ).rejects.toMatchObject({ reason: "NO_ACCOUNT_PROVISIONED" });
 
       const user = await prisma.user.findUnique({ where: { email } });
@@ -312,7 +356,11 @@ describe("processSamlAcs — rejection paths", () => {
     });
 
     await expect(
-      processSamlAcs({ samlResponse, relayState: validRelayState(rid) }),
+      processSamlAcs({
+        samlResponse,
+        relayState: validRelayState(rid),
+        browserBinding: rid,
+      }),
     ).rejects.toBeInstanceOf(SamlRejectedError);
   });
 });

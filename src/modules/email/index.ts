@@ -15,6 +15,8 @@ export {
   sendSmtpTest,
   isEmailEnabled,
   SmtpTestError,
+  SmtpPasswordRequiredError,
+  type SmtpTestTarget,
   type SmtpSettingsDto,
   type SmtpSettingsInput,
   type SmtpTestInput,

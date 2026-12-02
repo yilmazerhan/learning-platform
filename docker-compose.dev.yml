@@ -10,10 +10,12 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ca
-      POSTGRES_PASSWORD: ca_dev_password
+      # Development default only; override with POSTGRES_PASSWORD in your shell
+      # or a .env file next to this file (keep DATABASE_URL in sync).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ca_dev_password}
       POSTGRES_DB: content_approval
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - ca-dev-pgdata:/var/lib/postgresql/data
     healthcheck:

@@ -34,6 +34,7 @@ import {
   createDepartment,
   updateDepartment,
 } from "@/modules/administration";
+import { loadAuthorizedUser } from "@/modules/authorization";
 import {
   generateSessionSecret,
   hashSecret,
@@ -83,9 +84,19 @@ async function createActor(displayName: string) {
   return user;
 }
 
+/** An administrator: granting roles, resetting passwords etc. now need real permissions. */
+async function createAdminActor(displayName: string) {
+  const user = await createActor(displayName);
+  const admin = await prisma.role.findUniqueOrThrow({
+    where: { key: "ADMIN" },
+  });
+  await prisma.userRole.create({ data: { userId: user.id, roleId: admin.id } });
+  return user;
+}
+
 describe("Users", () => {
   it("creates a PENDING LOCAL user, queues a reset email, and no password affordance applies to an Entra user", async () => {
-    const actor = await createActor("Admin Actor Users");
+    const actor = await createAdminActor("Admin Actor Users");
     const created = await createUser(
       {
         email: `new-hire-${randomUUID()}@editortest.local`,
@@ -151,7 +162,7 @@ describe("Users", () => {
   });
 
   it("assigns and removes a role", async () => {
-    const actor = await createActor("Admin Actor Roles");
+    const actor = await createAdminActor("Admin Actor Roles");
     const target = await createActor("Role Target");
 
     const assigned = await assignRole(target.id, "INSTRUCTOR", actor.id);
@@ -162,7 +173,7 @@ describe("Users", () => {
   });
 
   it("revokes active sessions on a role change when SESSION_REVOKE_ON_ROLE_CHANGE is set — SECURITY.md's session-fixation control", async () => {
-    const actor = await createActor("Admin Actor Role Revoke");
+    const actor = await createAdminActor("Admin Actor Role Revoke");
     const target = await createActor("Role Revoke Target");
     const session = await prisma.session.create({
       data: {
@@ -189,7 +200,7 @@ describe("Users", () => {
   });
 
   it("leaves sessions alone on a role change when SESSION_REVOKE_ON_ROLE_CHANGE is unset (the default)", async () => {
-    const actor = await createActor("Admin Actor Role No-Revoke");
+    const actor = await createAdminActor("Admin Actor Role No-Revoke");
     const target = await createActor("Role No-Revoke Target");
     const session = await prisma.session.create({
       data: {
@@ -313,8 +324,7 @@ describe("Users", () => {
 
 describe("Applying a group's roles to its members", () => {
   async function setup() {
-    const actor = await createActor("Apply Actor");
-    await assignRole(actor.id, "ADMIN", actor.id);
+    const actor = await createAdminActor("Apply Actor");
     const none = await createActor("Apply No Role");
     const participant = await createActor("Apply Participant");
     await assignRole(participant.id, "PARTICIPANT", actor.id);
@@ -445,7 +455,7 @@ describe("Roles and permissions", () => {
   });
 
   it("creates a custom role and edits its permission grants", async () => {
-    const actor = await createActor("Admin Actor Role Create");
+    const actor = await createAdminActor("Admin Actor Role Create");
     const created = await createRole(
       {
         key: `CUSTOM_${randomUUID().slice(0, 8).toUpperCase()}`,
@@ -495,7 +505,7 @@ describe("Groups", () => {
     const updated = await updateGroup(group.id, { isActive: false }, actor.id);
     expect(updated.isActive).toBe(false);
 
-    const all = await listGroups();
+    const all = await listGroups(await loadAuthorizedUser(actor.id));
     expect(all.map((g) => g.id)).toContain(group.id);
   });
 });

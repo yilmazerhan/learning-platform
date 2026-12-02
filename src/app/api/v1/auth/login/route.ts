@@ -7,6 +7,7 @@ import {
   generateCsrfToken,
   csrfCookieAttributes,
 } from "@/server/http/csrf";
+import { rateLimitedResponse } from "@/server/http/rate-limit";
 import { getClientIp, getUserAgent } from "@/server/http/request-context";
 import {
   login,
@@ -83,22 +84,25 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (err) {
     if (err instanceof RateLimitedError) {
-      return jsonError(429, "RATE_LIMITED", err.message);
-    }
-    if (err instanceof AccountLockedError) {
-      return jsonError(403, "ACCOUNT_LOCKED", err.message);
-    }
-    if (err instanceof AuthMethodDisabledError) {
-      return jsonError(403, "AUTH_METHOD_DISABLED", err.message);
+      return rateLimitedResponse(config.RATE_LIMIT_AUTH_WINDOW_MINUTES * 60);
     }
     if (err instanceof LoginUnavailableError) {
       return jsonError(503, "LOGIN_UNAVAILABLE", err.message);
     }
-    if (err instanceof ProviderMismatchError) {
-      return jsonError(403, "PROVIDER_MISMATCH", err.message);
-    }
-    if (err instanceof InvalidCredentialsError) {
-      return jsonError(401, "UNAUTHENTICATED", err.message);
+    // Wrong password, unknown account, locked, disabled, wrong provider or
+    // switched-off method all look the same from outside; the real reason
+    // is in the login attempt row and the audit log.
+    if (
+      err instanceof InvalidCredentialsError ||
+      err instanceof AccountLockedError ||
+      err instanceof AuthMethodDisabledError ||
+      err instanceof ProviderMismatchError
+    ) {
+      return jsonError(
+        401,
+        "UNAUTHENTICATED",
+        new InvalidCredentialsError().message,
+      );
     }
     throw err;
   }

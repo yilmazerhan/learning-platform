@@ -228,25 +228,62 @@ export async function updateDirectoryConnection(
   return getDirectoryConnection();
 }
 
-/** Builds a config from the (possibly unsaved) form, borrowing the stored password when none was typed. */
-async function configFromInput(
-  input?: DirectoryConnectionInput,
-): Promise<DirectoryConnectionConfig> {
+/**
+ * The form points the test at a different server, service account or trust
+ * anchor than the saved one and no password was typed: the stored bind
+ * password is never sent anywhere but the target it was saved for.
+ */
+export class DirectoryPasswordRequiredError extends Error {}
+
+function sameDirectoryTarget(
+  input: DirectoryConnectionInput,
+  stored: DirectoryConnectionConfig,
+): boolean {
+  const ca = (value: string | null) => value?.trim() ?? "";
+  return (
+    input.url.trim().toLowerCase() === stored.url.trim().toLowerCase() &&
+    input.bindDn.trim().toLowerCase() === stored.bindDn.trim().toLowerCase() &&
+    input.startTls === stored.startTls &&
+    ca(input.caCertificate) === ca(stored.caCertificate)
+  );
+}
+
+/** Builds a config from the (possibly unsaved) form, borrowing the stored password only while the target is unchanged. */
+async function configFromInput(input?: DirectoryConnectionInput): Promise<{
+  config: DirectoryConnectionConfig;
+  storedPasswordUsed: boolean;
+}> {
   const stored = await loadConnectionConfig();
-  if (!input) return stored;
+  if (!input) {
+    return { config: stored, storedPasswordUsed: stored.bindPassword !== "" };
+  }
+  let bindPassword = input.bindPassword ?? "";
+  let storedPasswordUsed = false;
+  if (input.bindPassword === undefined && stored.bindPassword !== "") {
+    if (!sameDirectoryTarget(input, stored)) {
+      throw new DirectoryPasswordRequiredError(
+        "Sunucu adresi, Bind DN, StartTLS veya CA sertifikası değiştirildi: kayıtlı parola başka bir sunucuya gönderilmez. Testi yapmak için Bind parolasını yeniden girin.",
+      );
+    }
+    bindPassword = stored.bindPassword;
+    storedPasswordUsed = true;
+  }
   return {
-    type: input.type,
-    url: input.url,
-    startTls: input.startTls,
-    caCertificate: input.caCertificate?.trim() ? input.caCertificate : null,
-    bindDn: input.bindDn,
-    bindPassword: input.bindPassword ?? stored.bindPassword,
-    userBase: input.userBase,
-    userFilter: input.userFilter,
-    groupBase: input.groupBase,
-    groupFilter: input.groupFilter,
-    attributeMap: input.attributeMap,
-    nestedGroups: input.nestedGroups,
+    config: {
+      type: input.type,
+      url: input.url,
+      startTls: input.startTls,
+      caCertificate: input.caCertificate?.trim() ? input.caCertificate : null,
+      bindDn: input.bindDn,
+      bindPassword,
+      userBase: input.userBase,
+      userFilter: input.userFilter,
+      groupBase: input.groupBase,
+      groupFilter: input.groupFilter,
+      attributeMap: input.attributeMap,
+      nestedGroups: input.nestedGroups,
+    },
+    storedPasswordUsed,
   };
 }
 
@@ -262,11 +299,28 @@ export interface ConnectionTestResult {
 /** Binds, then reads what a sync would read (without writing anything). */
 export async function testDirectoryConnection(
   input?: DirectoryConnectionInput,
+  actorId?: string,
 ): Promise<ConnectionTestResult> {
   try {
-    const conn = await configFromInput(input);
+    const { config: conn, storedPasswordUsed } = await configFromInput(input);
     if (!conn.url || !conn.bindDn) {
       return { ok: false, message: "Sunucu adresi ve Bind DN gerekli." };
+    }
+    // Recorded before connecting: the attempt matters even if it fails.
+    // Never the password — only where it was (or was not) sent.
+    if (actorId) {
+      await writeAudit({
+        actorId,
+        action: "DIRECTORY_TEST_RUN",
+        entityType: "DirectoryConnection",
+        entityId: "1",
+        metadata: {
+          url: conn.url,
+          bindDn: conn.bindDn,
+          startTls: conn.startTls,
+          storedPasswordUsed,
+        },
+      });
     }
     await checkConnection(conn);
     const snapshot = await fetchSnapshot(conn);

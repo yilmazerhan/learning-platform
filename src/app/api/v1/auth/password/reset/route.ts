@@ -3,7 +3,10 @@ import { z } from "zod";
 import { config } from "@/server/config";
 import { jsonError, jsonSuccess } from "@/server/http/envelope";
 import { verifyCsrf } from "@/server/http/csrf";
-import { checkRateLimit } from "@/server/http/rate-limit";
+import {
+  checkDbRateLimit,
+  rateLimitedResponse,
+} from "@/server/http/rate-limit";
 import { getClientIp } from "@/server/http/request-context";
 import {
   completePasswordReset,
@@ -22,19 +25,14 @@ export async function POST(request: NextRequest) {
   }
 
   const ipAddress = getClientIp(request);
-  const rateLimitKey = `password-reset:${ipAddress ?? "unknown"}`;
-  if (
-    !checkRateLimit(
-      rateLimitKey,
+  if (ipAddress) {
+    const byIp = await checkDbRateLimit(
+      "password-reset-ip",
+      ipAddress,
       config.RATE_LIMIT_AUTH_MAX,
       config.RATE_LIMIT_AUTH_WINDOW_MINUTES * 60_000,
-    )
-  ) {
-    return jsonError(
-      429,
-      "RATE_LIMITED",
-      "Too many attempts. Try again later.",
     );
+    if (!byIp.allowed) return rateLimitedResponse(byIp.retryAfterSeconds);
   }
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));

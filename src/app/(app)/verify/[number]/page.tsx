@@ -71,9 +71,7 @@ export default async function VerifyPage({
             {!result.valid && result.revokedAt && (
               <>
                 <dt className="text-muted-foreground">{t("revocation")}</dt>
-                <dd>
-                  {formatDate(result.revokedAt, locale)} — {result.revokeReason}
-                </dd>
+                <dd>{formatDate(result.revokedAt, locale)}</dd>
               </>
             )}
           </dl>

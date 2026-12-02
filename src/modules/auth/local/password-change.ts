@@ -4,6 +4,10 @@ import { writeAudit } from "@/modules/audit";
 import type { User } from "@/generated/prisma/client";
 import { hashPassword, verifyPassword } from "./password";
 import { checkPasswordPolicy } from "./password-policy";
+import {
+  assertPasswordNotReused,
+  recordPasswordHistory,
+} from "./password-history";
 import { InvalidCredentialsError, PasswordPolicyError } from "./errors";
 
 export async function changePassword(input: {
@@ -37,24 +41,32 @@ export async function changePassword(input: {
     throw new PasswordPolicyError(violations);
   }
 
+  await assertPasswordNotReused(user, input.newPassword);
   const passwordHash = await hashPassword(input.newPassword);
 
-  const updated = await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      passwordHash,
-      passwordUpdatedAt: new Date(),
-      mustChangePassword: false,
-    },
-  });
-
-  await prisma.session.updateMany({
-    where: {
-      userId: user.id,
-      revokedAt: null,
-      ...(input.keepSessionId ? { id: { not: input.keepSessionId } } : {}),
-    },
-    data: { revokedAt: new Date(), revokedReason: "PASSWORD_CHANGED" },
+  const updated = await prisma.$transaction(async (tx) => {
+    await recordPasswordHistory(tx, user.id, user.passwordHash);
+    const changed = await tx.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash,
+        passwordUpdatedAt: new Date(),
+        mustChangePassword: false,
+      },
+    });
+    // A reset link requested before the change must not outlive it.
+    await tx.passwordResetToken.deleteMany({
+      where: { userId: user.id, usedAt: null },
+    });
+    await tx.session.updateMany({
+      where: {
+        userId: user.id,
+        revokedAt: null,
+        ...(input.keepSessionId ? { id: { not: input.keepSessionId } } : {}),
+      },
+      data: { revokedAt: new Date(), revokedReason: "PASSWORD_CHANGED" },
+    });
+    return changed;
   });
 
   await writeAudit({

@@ -9,6 +9,15 @@ import { NotFoundError, ConflictError } from "@/server/http/handler";
 import { config } from "@/server/config";
 import { revokeAllUserSessions } from "@/modules/auth/session";
 import { writeAudit } from "@/modules/audit";
+import {
+  assertCanGrantRoles,
+  loadAuthorizedUser,
+  type AuthorizedUser,
+} from "@/modules/authorization";
+import {
+  assertRoleEditHolderRemains,
+  lockRoleEditGuard,
+} from "./role-edit-guard";
 import type { GroupInput, UpdateGroupInput } from "./validation";
 
 export interface GroupDto {
@@ -56,9 +65,13 @@ async function toGroupDto(groupId: string): Promise<GroupDto> {
   };
 }
 
-export async function listGroups(): Promise<GroupDto[]> {
+/** Which roles a group carries is visible only to people who may look at roles. */
+export async function listGroups(authz: AuthorizedUser): Promise<GroupDto[]> {
   const groups = await prisma.group.findMany({ orderBy: { name: "asc" } });
-  return Promise.all(groups.map((g) => toGroupDto(g.id)));
+  const dtos = await Promise.all(groups.map((g) => toGroupDto(g.id)));
+  const seesRoles =
+    authz.permissions.has("ROLE_VIEW") || authz.permissions.has("ROLE_EDIT");
+  return seesRoles ? dtos : dtos.map((g) => ({ ...g, roleKeys: [] }));
 }
 
 export async function createGroup(
@@ -126,6 +139,11 @@ export async function addGroupMember(
   ]);
   if (!group || !user) throw new NotFoundError();
   assertLocal(group);
+  // Members inherit the group's roles, so joining a role-bearing group is a grant.
+  const carried = await groupRoleKeys(groupId);
+  if (carried.length > 0) {
+    await assertCanGrantRoles(await loadAuthorizedUser(actorId), carried);
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.userGroup.upsert({
@@ -155,6 +173,7 @@ export async function removeGroupMember(
   if (!group) throw new NotFoundError();
   assertLocal(group);
   await prisma.$transaction(async (tx) => {
+    await lockRoleEditGuard(tx);
     await tx.userGroup.deleteMany({ where: { groupId, userId } });
     await writeAudit(
       {
@@ -166,6 +185,7 @@ export async function removeGroupMember(
       },
       tx,
     );
+    await assertRoleEditHolderRemains(tx);
   });
 }
 
@@ -182,8 +202,16 @@ export async function setGroupRoles(
   });
   if (roles.length !== new Set(roleKeys).size)
     throw new NotFoundError("Rol bulunamadı.");
+  // Adding or taking away a role is judged on the roles that actually change.
+  const current = await groupRoleKeys(groupId);
+  const changed = [
+    ...roleKeys.filter((k) => !current.includes(k)),
+    ...current.filter((k) => !roleKeys.includes(k)),
+  ];
+  await assertCanGrantRoles(await loadAuthorizedUser(actorId), changed);
 
   await prisma.$transaction(async (tx) => {
+    await lockRoleEditGuard(tx);
     const before = await tx.groupRole.findMany({
       where: { groupId },
       select: { role: { select: { key: true } } },
@@ -208,6 +236,7 @@ export async function setGroupRoles(
       },
       tx,
     );
+    await assertRoleEditHolderRemains(tx);
   });
   return toGroupDto(groupId);
 }
@@ -338,7 +367,18 @@ export async function applyGroupRoles(
     }
   }
 
+  // Roles given and (for REPLACE) roles taken away must all be ones the actor holds.
+  const taken =
+    mode === "REPLACE"
+      ? targets.flatMap((m) => m.roleKeys.filter((k) => !roleKeys.includes(k)))
+      : [];
+  await assertCanGrantRoles(await loadAuthorizedUser(actorId), [
+    ...roleKeys,
+    ...taken,
+  ]);
+
   await prisma.$transaction(async (tx) => {
+    await lockRoleEditGuard(tx);
     for (const m of targets) {
       if (mode === "REPLACE")
         await tx.userRole.deleteMany({ where: { userId: m.id } });
@@ -385,6 +425,7 @@ export async function applyGroupRoles(
       },
       tx,
     );
+    await assertRoleEditHolderRemains(tx);
   });
   if (config.SESSION_REVOKE_ON_ROLE_CHANGE) {
     for (const m of targets) await revokeAllUserSessions(m.id, "ROLE_CHANGED");

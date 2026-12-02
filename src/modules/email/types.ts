@@ -16,6 +16,9 @@ export interface EmailSendJobPayload {
   to: string;
   cc?: string;
   subject: string;
+  /** Encrypted (`encryptSecret`) JSON `{ html?, text? }`: the body can hold a one-time link and must not sit in the table in clear. Dropped once the mail is sent. */
+  bodyEnc?: string;
+  /** Jobs queued before bodies were encrypted. */
   html?: string;
   text?: string;
 }

@@ -7,6 +7,7 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { prisma } from "@/server/db";
 import { config } from "@/server/config";
+import { encryptSecret } from "@/server/secrets";
 import { workerLogger as logger } from "@/server/logger";
 import { getPlatformName } from "@/modules/branding";
 import { isEmailEnabled } from "./smtp-settings";
@@ -74,8 +75,11 @@ export async function sendTemplatedEmail(
     to: input.to,
     cc: input.cc,
     subject: rendered.subject,
-    html: template.isHtml ? rendered.body : undefined,
-    text: template.isHtml ? undefined : rendered.body,
+    bodyEnc: encryptSecret(
+      JSON.stringify(
+        template.isHtml ? { html: rendered.body } : { text: rendered.body },
+      ),
+    ),
   };
   const job = await client.backgroundJob.create({
     data: {

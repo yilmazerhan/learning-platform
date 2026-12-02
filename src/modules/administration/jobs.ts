@@ -24,7 +24,15 @@ export interface ListJobsFilters {
 
 /** `BackgroundJob.id` is a Prisma `BigInt`, which `JSON.stringify` can't serialize — every response here carries it as a string instead. */
 function serializeJob(job: BackgroundJob) {
-  return { ...job, id: job.id.toString() };
+  // The payload is never returned, whatever the job type: e-mail jobs carry message bodies (reset links), others may carry personal data.
+  const { payload, ...rest } = job;
+  return {
+    ...rest,
+    id: rest.id.toString(),
+    hasPayload:
+      payload !== null &&
+      !(typeof payload === "object" && Object.keys(payload).length === 0),
+  };
 }
 
 export async function listJobs(filters: ListJobsFilters) {

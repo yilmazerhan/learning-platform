@@ -111,13 +111,20 @@ export function QuizPanel({
           role="status"
           className={`rounded-md border px-3 py-2 text-sm ${result.passed ? "bg-success/10" : "bg-destructive/10"}`}
         >
-          {t.rich(result.passed ? "resultPassed" : "resultFailed", {
-            b: (c) => <strong>{c}</strong>,
-            score: result.scorePercent,
-            correct: result.correctCount,
-            total: result.total,
-            rate: result.passRate,
-          })}
+          {t.rich(
+            result.passed
+              ? "resultPassed"
+              : result.perQuestion
+                ? "resultFailed"
+                : "resultFailedScoreOnly",
+            {
+              b: (c) => <strong>{c}</strong>,
+              score: result.scorePercent,
+              correct: result.correctCount,
+              total: result.total,
+              rate: result.passRate,
+            },
+          )}
         </p>
         {result.courseCompleted && (
           <p
@@ -144,8 +151,8 @@ export function QuizPanel({
           </p>
         )}
         <ol className="space-y-2">
-          {attempt.questions.map((q, i) => {
-            const verdict = result.perQuestion.find(
+          {(result.perQuestion ? attempt.questions : []).map((q, i) => {
+            const verdict = result.perQuestion?.find(
               (p) => p.questionId === q.id,
             );
             return (

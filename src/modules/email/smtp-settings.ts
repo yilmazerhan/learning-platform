@@ -230,35 +230,95 @@ export function explainSmtpError(error: unknown): string {
   }
 }
 
-export class SmtpTestError extends Error {}
+export interface SmtpTestTarget {
+  host: string;
+  port: number;
+  security: SmtpSecurity;
+  username: string | null;
+  /** True when the stored (not typed) password was used for this test. */
+  storedPasswordUsed: boolean;
+}
+
+export class SmtpTestError extends Error {
+  constructor(
+    message: string,
+    public readonly target?: SmtpTestTarget,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * The form points the test at a different server/account than the saved one
+ * and no password was typed: the stored password is never sent anywhere but
+ * the target it was saved for.
+ */
+export class SmtpPasswordRequiredError extends Error {}
+
+function sameSmtpTarget(
+  a: SmtpSettingsInput | SmtpConnection,
+  b: SmtpConnection,
+): boolean {
+  return (
+    a.host.trim().toLowerCase() === b.host.trim().toLowerCase() &&
+    a.port === b.port &&
+    a.security === b.security &&
+    (a.username ?? "") === (b.username ?? "")
+  );
+}
 
 /**
  * Sends one message synchronously and reports the outcome. Uses the form's
- * unsaved values when given (the stored password fills in when the form
- * left it blank), so an administrator can test before saving.
+ * unsaved values when given, so an administrator can test before saving. The
+ * stored password fills in a blank password field only while host, port,
+ * security and username still equal the stored ones; otherwise it must be
+ * typed again (SmtpPasswordRequiredError).
  */
 export async function sendSmtpTest(
   input: SmtpTestInput,
   appName: string,
-): Promise<void> {
+): Promise<SmtpTestTarget> {
   const stored = await loadSmtpConnection();
-  const conn: SmtpConnection = input.settings
-    ? {
-        host: input.settings.host,
-        port: input.settings.port,
-        security: input.settings.security,
-        username: input.settings.username,
-        password:
-          input.settings.password ??
-          (input.settings.clearPassword ? null : stored.password),
-        fromAddress: input.settings.fromAddress,
-        replyTo: input.settings.replyTo,
+  let storedPasswordUsed = false;
+  let conn: SmtpConnection = stored;
+  if (input.settings) {
+    const form = input.settings;
+    let password = form.password ?? null;
+    if (form.password === undefined && !form.clearPassword) {
+      if (sameSmtpTarget(form, stored)) {
+        password = stored.password;
+        storedPasswordUsed = password !== null;
+      } else if (stored.password !== null && form.username) {
+        throw new SmtpPasswordRequiredError(
+          "Sunucu, port, güvenlik veya kullanıcı adı değiştirildi: kayıtlı parola başka bir sunucuya gönderilmez. Testi yapmak için parolayı yeniden girin.",
+        );
       }
-    : stored;
+    }
+    conn = {
+      host: form.host,
+      port: form.port,
+      security: form.security,
+      username: form.username,
+      password,
+      fromAddress: form.fromAddress,
+      replyTo: form.replyTo,
+    };
+  } else {
+    storedPasswordUsed = stored.password !== null && stored.username !== null;
+  }
+
+  const target: SmtpTestTarget = {
+    host: conn.host,
+    port: conn.port,
+    security: conn.security,
+    username: conn.username,
+    storedPasswordUsed,
+  };
 
   if (!conn.host || !conn.fromAddress) {
     throw new SmtpTestError(
       "Test için sunucu adresi ve gönderen adresi gerekli.",
+      target,
     );
   }
   const transport = buildTransport(conn);
@@ -271,8 +331,9 @@ export async function sendSmtpTest(
       html: `<p>Bu e-posta, ${appName} e-posta ayarlarının çalıştığını doğrulamak için gönderildi.</p>`,
     });
   } catch (error) {
-    throw new SmtpTestError(explainSmtpError(error));
+    throw new SmtpTestError(explainSmtpError(error), target);
   } finally {
     transport.close();
   }
+  return target;
 }

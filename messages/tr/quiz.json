@@ -8,6 +8,7 @@
   "resultTitle": "{title}: sonuç",
   "resultPassed": "Geçtiniz. Puanınız <b>%{score}</b> ({correct} / {total} doğru). Geçme yüzdesi %{rate}.",
   "resultFailed": "Geçemediniz. Puanınız <b>%{score}</b> ({correct} / {total} doğru). Geçme yüzdesi %{rate}.",
+  "resultFailedScoreOnly": "Geçemediniz. Puanınız <b>%{score}</b>. Geçme yüzdesi %{rate}.",
   "courseCompleted": "Tebrikler, eğitimi tamamladınız.",
   "attemptsLeft": "Kalan deneme hakkınız: <b>{left}</b>.",
   "rewatchRequired": "Deneme hakkınız bitti. Yeni deneme için bu bölümün videolarını yeniden izlemeniz gerekiyor; izledikten sonra hakkınız baştan başlar.",

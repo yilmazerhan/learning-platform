@@ -22,6 +22,16 @@ import {
   PasswordPolicyError,
 } from "@/server/http/handler";
 import { writeAudit } from "@/modules/audit";
+import {
+  ForbiddenError,
+  assertCanActOnUser,
+  assertCanGrantRoles,
+  loadAuthorizedUser,
+} from "@/modules/authorization";
+import {
+  assertRoleEditHolderRemains,
+  lockRoleEditGuard,
+} from "./role-edit-guard";
 import { revokeAllUserSessions } from "@/modules/auth/session";
 import { hashPassword, checkPasswordPolicy } from "@/modules/auth/local";
 import { sendTemplatedEmail } from "@/modules/email";
@@ -155,6 +165,12 @@ export async function createUser(
   input: CreateUserInput,
   actorId: string,
 ): Promise<UserSummaryDto> {
+  const roleKeys = [...new Set(input.roleKeys)];
+  if (roleKeys.length > 0) {
+    await assertCanGrantRoles(await loadAuthorizedUser(actorId), roleKeys);
+    const known = await prisma.role.count({ where: { key: { in: roleKeys } } });
+    if (known !== roleKeys.length) throw new NotFoundError("Rol bulunamadı.");
+  }
   const user = await prisma.$transaction(async (tx) => {
     const created = await tx.user.create({
       data: {
@@ -169,9 +185,9 @@ export async function createUser(
       },
     });
 
-    if (input.roleKeys.length > 0) {
+    if (roleKeys.length > 0) {
       const roles = await tx.role.findMany({
-        where: { key: { in: input.roleKeys } },
+        where: { key: { in: roleKeys } },
       });
       await tx.userRole.createMany({
         data: roles.map((role) => ({
@@ -252,6 +268,10 @@ export async function updateUser(
       "Bu kullanıcı Entra ID ile giriş yapıyor; e-posta adresi kimlik sağlayıcıdan gelir.",
     );
   }
+  // Changing an e-mail address lets forgot-password take the account over.
+  if (emailChanged) {
+    await assertCanActOnUser(await loadAuthorizedUser(actorId), id);
+  }
   const { email, ...rest } = input;
   const data = emailChanged ? { ...rest, email } : rest;
 
@@ -290,10 +310,17 @@ export async function setUserEnabled(
 ): Promise<UserSummaryDto> {
   const existing = await prisma.user.findUnique({ where: { id } });
   if (!existing || existing.deletedAt) throw new NotFoundError();
+  if (!enabled) {
+    await assertCanActOnUser(await loadAuthorizedUser(actorId), id);
+  }
 
-  await prisma.user.update({
-    where: { id },
-    data: { status: enabled ? "ACTIVE" : "DISABLED" },
+  await prisma.$transaction(async (tx) => {
+    if (!enabled) await lockRoleEditGuard(tx);
+    await tx.user.update({
+      where: { id },
+      data: { status: enabled ? "ACTIVE" : "DISABLED" },
+    });
+    if (!enabled) await assertRoleEditHolderRemains(tx);
   });
   if (!enabled) {
     await revokeAllUserSessions(id, "USER_DISABLED");
@@ -317,6 +344,9 @@ export async function assignRole(
     prisma.role.findUnique({ where: { key: roleKey } }),
   ]);
   if (!user || user.deletedAt || !role) throw new NotFoundError();
+  // Nobody grants roles to themselves, and nobody grants what they do not hold.
+  if (userId === actorId) throw new ForbiddenError("ROLE_EDIT");
+  await assertCanGrantRoles(await loadAuthorizedUser(actorId), [roleKey]);
 
   await prisma.$transaction(async (tx) => {
     await tx.userRole.upsert({
@@ -348,9 +378,12 @@ export async function removeRole(
 ): Promise<UserSummaryDto> {
   const role = await prisma.role.findUnique({ where: { key: roleKey } });
   if (!role) throw new NotFoundError();
+  await assertCanGrantRoles(await loadAuthorizedUser(actorId), [roleKey]);
 
   await prisma.$transaction(async (tx) => {
+    await lockRoleEditGuard(tx);
     await tx.userRole.deleteMany({ where: { userId, roleId: role.id } });
+    await assertRoleEditHolderRemains(tx);
     await writeAudit(
       {
         actorId,
@@ -379,6 +412,7 @@ export async function adminResetPassword(
   if (user.authProvider !== "LOCAL") {
     throw new ProviderMismatchError();
   }
+  await assertCanActOnUser(await loadAuthorizedUser(actorId), id);
   const violations = checkPasswordPolicy(newPassword, {
     email: user.email,
     displayName: user.displayName,
@@ -450,6 +484,7 @@ export async function revokeAllSessionsForUser(
 ): Promise<void> {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || user.deletedAt) throw new NotFoundError();
+  await assertCanActOnUser(await loadAuthorizedUser(actorId), userId);
 
   await revokeAllUserSessions(userId, "ADMIN");
   await writeAudit({

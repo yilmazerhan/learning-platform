@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
 import { verifyAuditChain, writeAudit } from "@/modules/audit";
@@ -75,6 +76,80 @@ describe("the audit chain", () => {
     expect((await verifyAuditChain()).ok).toBe(true);
   });
 
+  it("covers who acted: the actor id is hashed, the e-mail label is filled in, and both survive deleting the user", async () => {
+    const p = await person("PARTICIPANT");
+    const entityId = `actor-by-id-only-${randomUUID()}`;
+    await writeAudit({
+      actorId: p.user.id,
+      action: "CHAIN_TEST",
+      entityType: "Test",
+      entityId,
+    });
+    const row = await prisma.auditLog.findFirstOrThrow({
+      where: { entityId },
+    });
+    expect(row.hashVersion).toBe(2);
+    expect(row.actorRef).toBe(p.user.id);
+    expect(row.actorEmail).toBe(p.user.email);
+
+    // Pointing the row at someone else is caught as a broken hash.
+    await guard(false);
+    try {
+      await prisma.$executeRaw`UPDATE "AuditLog" SET "actorRef" = ${randomUUID()} WHERE id = ${row.id}`;
+      const broken = await verifyAuditChain();
+      expect(broken.ok).toBe(false);
+      expect(broken.brokenAt).toMatchObject({
+        id: Number(row.id),
+        reason: "hash",
+      });
+      await prisma.$executeRaw`UPDATE "AuditLog" SET "actorRef" = ${p.user.id} WHERE id = ${row.id}`;
+    } finally {
+      await guard(true);
+    }
+    expect((await verifyAuditChain()).ok).toBe(true);
+
+    await prisma.user.delete({ where: { id: p.user.id } });
+    const after = await prisma.auditLog.findUniqueOrThrow({
+      where: { id: row.id },
+    });
+    expect(after.actorId).toBeNull();
+    expect(after.actorRef).toBe(p.user.id);
+    expect((await verifyAuditChain()).ok).toBe(true);
+  });
+
+  it("still verifies a row written under the first hash version (before the actor was covered)", async () => {
+    // Append one row exactly as the old trigger did: version 1, the old function.
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        `ALTER TABLE "AuditLog" DISABLE TRIGGER audit_chain_before_insert`,
+      );
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(727001)`;
+      const [last] = await tx.$queryRaw<{ seq: bigint; hash: string }[]>`
+        SELECT seq, hash FROM "AuditLog" WHERE seq IS NOT NULL ORDER BY seq DESC LIMIT 1`;
+      const [{ id }] = await tx.$queryRaw<{ id: bigint }[]>`
+        SELECT nextval(pg_get_serial_sequence('"AuditLog"', 'id')) AS id`;
+      const seq = BigInt(last.seq) + BigInt(1);
+      const createdAt = new Date("2031-01-01T00:00:00Z");
+      await tx.$executeRaw`
+        INSERT INTO "AuditLog" (id, action, "entityType", "entityId", metadata, "createdAt", "hashVersion", seq, "prevHash", hash)
+        VALUES (${id}, 'CHAIN_TEST', 'Test', 'legacy', '{}'::jsonb, ${createdAt}, 1, ${seq}, ${last.hash},
+                audit_compute_hash(${last.hash}, ${seq}, ${id}, NULL, 'CHAIN_TEST', 'Test', 'legacy', NULL, NULL,
+                                   '{}'::jsonb, ${createdAt}::timestamptz))`;
+      await tx.$executeRawUnsafe(
+        `ALTER TABLE "AuditLog" ENABLE TRIGGER audit_chain_before_insert`,
+      );
+    });
+    // A version-2 row follows it and the whole chain still verifies.
+    await writeAudit({ action: "CHAIN_TEST", entityType: "Test" });
+    const result = await verifyAuditChain();
+    expect(result.ok).toBe(true);
+    const legacy = await prisma.auditLog.findFirstOrThrow({
+      where: { entityId: "legacy" },
+      orderBy: { id: "desc" },
+    });
+    expect(legacy.hashVersion).toBe(1);
+  });
+
   it("names the first broken row when one is edited behind the application's back", async () => {
     const target = await prisma.auditLog.findFirstOrThrow({
       where: { action: "CHAIN_TEST", entityId: "10" },
@@ -109,8 +184,8 @@ describe("the audit chain", () => {
       const broken = await verifyAuditChain();
       expect(broken.ok).toBe(false);
       expect(broken.brokenAt?.reason).toBe("gap");
-      await prisma.$executeRaw`INSERT INTO "AuditLog" (id, "actorEmail", action, "entityType", "entityId", metadata, "createdAt", seq, "prevHash", hash)
-        VALUES (${target.id}, ${target.actorEmail}, ${target.action}, ${target.entityType}, ${target.entityId}, ${JSON.stringify(target.metadata)}::jsonb, ${target.createdAt}, ${target.seq}, ${target.prevHash}, ${target.hash})`;
+      await prisma.$executeRaw`INSERT INTO "AuditLog" (id, "actorEmail", "actorRef", action, "entityType", "entityId", metadata, "createdAt", seq, "prevHash", hash, "hashVersion")
+        VALUES (${target.id}, ${target.actorEmail}, ${target.actorRef}, ${target.action}, ${target.entityType}, ${target.entityId}, ${JSON.stringify(target.metadata)}::jsonb, ${target.createdAt}, ${target.seq}, ${target.prevHash}, ${target.hash}, ${target.hashVersion})`;
     } finally {
       await prisma.$executeRawUnsafe(
         `ALTER TABLE "AuditLog" ENABLE TRIGGER audit_chain_before_insert`,

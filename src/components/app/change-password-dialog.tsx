@@ -41,9 +41,12 @@ type FormValues = z.infer<ReturnType<typeof makeFormSchema>>;
 export function ChangePasswordDialog({
   open,
   onOpenChange,
+  forced = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** An administrator-set password must be replaced before anything else: no cancel, no dismiss. */
+  forced?: boolean;
 }) {
   const t = useTranslations("shell.changePassword");
   const tc = useTranslations("common");
@@ -72,6 +75,7 @@ export function ChangePasswordDialog({
       toast({ title: t("changed") });
       reset();
       onOpenChange(false);
+      if (forced) window.location.reload();
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.details?.length) {
@@ -91,15 +95,21 @@ export function ChangePasswordDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        if (forced && !next) return;
         if (!next) reset();
         onOpenChange(next);
       }}
     >
-      <DialogContent>
+      <DialogContent
+        onEscapeKeyDown={forced ? (e) => e.preventDefault() : undefined}
+        onInteractOutside={forced ? (e) => e.preventDefault() : undefined}
+      >
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
           <DialogHeader>
             <DialogTitle>{t("title")}</DialogTitle>
-            <DialogDescription>{t("description")}</DialogDescription>
+            <DialogDescription>
+              {forced ? t("forcedDescription") : t("description")}
+            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
@@ -156,14 +166,16 @@ export function ChangePasswordDialog({
           </div>
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={isSubmitting}
-            >
-              {tc("cancel")}
-            </Button>
+            {!forced && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={isSubmitting}
+              >
+                {tc("cancel")}
+              </Button>
+            )}
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? t("submitting") : t("submit")}
             </Button>

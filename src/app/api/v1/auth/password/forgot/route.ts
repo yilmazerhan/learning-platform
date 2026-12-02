@@ -3,10 +3,16 @@ import { z } from "zod";
 import { config } from "@/server/config";
 import { jsonError, jsonSuccess } from "@/server/http/envelope";
 import { verifyCsrf } from "@/server/http/csrf";
-import { checkRateLimit } from "@/server/http/rate-limit";
+import {
+  checkDbRateLimit,
+  rateLimitedResponse,
+} from "@/server/http/rate-limit";
 import { getClientIp } from "@/server/http/request-context";
 import { localizeForRequest } from "@/server/http/locale";
 import { requestPasswordReset } from "@/modules/auth/local";
+
+/** Reset mails per address in one rate-limit window. */
+const PASSWORD_FORGOT_PER_EMAIL_MAX = 3;
 
 const bodySchema = z.object({ email: z.string().email() });
 
@@ -20,19 +26,16 @@ export async function POST(request: NextRequest) {
   }
 
   const ipAddress = getClientIp(request);
-  const rateLimitKey = `password-forgot:${ipAddress ?? "unknown"}`;
-  if (
-    !checkRateLimit(
-      rateLimitKey,
+  const windowMs = config.RATE_LIMIT_AUTH_WINDOW_MINUTES * 60_000;
+  // Without a known client address there is no honest per-address bucket (one shared bucket would let anyone block everyone).
+  if (ipAddress) {
+    const byIp = await checkDbRateLimit(
+      "password-forgot-ip",
+      ipAddress,
       config.RATE_LIMIT_AUTH_MAX,
-      config.RATE_LIMIT_AUTH_WINDOW_MINUTES * 60_000,
-    )
-  ) {
-    return jsonError(
-      429,
-      "RATE_LIMITED",
-      "Too many attempts. Try again later.",
+      windowMs,
     );
+    if (!byIp.allowed) return rateLimitedResponse(byIp.retryAfterSeconds);
   }
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
@@ -48,7 +51,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  await requestPasswordReset(parsed.data.email, ipAddress);
+  // Per mailbox, silently: the answer stays the same, but nobody can fill someone's inbox with reset mails.
+  const byEmail = await checkDbRateLimit(
+    "password-forgot-email",
+    parsed.data.email.trim().toLowerCase(),
+    PASSWORD_FORGOT_PER_EMAIL_MAX,
+    windowMs,
+  );
+  if (byEmail.allowed) {
+    await requestPasswordReset(parsed.data.email, ipAddress);
+  }
 
   return jsonSuccess({ message: await localizeForRequest(NEUTRAL_MESSAGE) });
 }

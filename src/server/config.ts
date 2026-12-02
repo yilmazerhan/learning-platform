@@ -204,6 +204,8 @@ const envSchema = z
     // TLS Certificate is written into.
     TLS_CERT_DIR: z.string().default("/opt/lms/certs"),
     FFMPEG_PATH: z.string().default("/usr/bin/ffmpeg"),
+    /** A transcode running longer than this is killed (a crafted file must not hold the worker forever). */
+    VIDEO_TRANSCODE_TIMEOUT_SEC: zInt(7200, { min: 60, max: 86_400 }),
     FFPROBE_PATH: z.string().default("/usr/bin/ffprobe"),
     /** Largest single video upload, in gigabytes. */
     UPLOAD_MAX_GB: zInt(4, { min: 1, max: 50 }),
@@ -310,14 +312,18 @@ const envSchema = z
             "SECRETS_KEY (or SECRETS_KEY_FILE) is required in production to encrypt stored secrets",
         });
       }
-      const placeholderPattern = /changeme|example|replace_me|default/i;
-      if (placeholderPattern.test(data.SESSION_SECRET)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["SESSION_SECRET"],
-          message:
-            "SESSION_SECRET looks like a placeholder value — generate a real secret for production",
-        });
+      // The values shipped in .env.example and the dev/test fixtures must never run a production install.
+      const placeholderPattern =
+        /replace|dev-|local-use|example|changeme|default|0123456789abcdef/i;
+      for (const key of ["SESSION_SECRET", "SECRETS_KEY"] as const) {
+        const value = data[key];
+        if (value && placeholderPattern.test(value)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [key],
+            message: `${key} looks like a placeholder value — generate a real secret for production (openssl rand -hex 32)`,
+          });
+        }
       }
       if (data.APP_URL.startsWith("https://") && data.COOKIE_SECURE === false) {
         ctx.addIssue({

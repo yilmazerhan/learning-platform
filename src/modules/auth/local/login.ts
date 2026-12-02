@@ -47,26 +47,49 @@ function getDummyHash(): Promise<string> {
   return dummyHashPromise;
 }
 
-async function recordAttempt(input: {
+/**
+ * The attempt row is written *before* the password is checked, so parallel
+ * guesses all count against the limit instead of racing on a stale read;
+ * `settleAttempt` fills in the outcome afterwards.
+ */
+async function beginAttempt(input: {
   email: string;
-  userId?: string | null;
-  successful: boolean;
-  reason?: string;
   ipAddress?: string | null;
   userAgent?: string | null;
-}) {
-  await prisma.loginAttempt.create({
+}): Promise<bigint> {
+  const row = await prisma.loginAttempt.create({
     data: {
       email: input.email,
-      userId: input.userId ?? undefined,
-      successful: input.successful,
-      reason: input.reason,
+      successful: false,
+      reason: "PENDING",
       ipAddress: input.ipAddress ?? undefined,
       userAgent: input.userAgent ? input.userAgent.slice(0, 512) : undefined,
+    },
+    select: { id: true },
+  });
+  return row.id;
+}
+
+async function settleAttempt(
+  id: bigint,
+  outcome: { userId?: string | null; successful: boolean; reason?: string },
+) {
+  await prisma.loginAttempt.update({
+    where: { id },
+    data: {
+      userId: outcome.userId ?? undefined,
+      successful: outcome.successful,
+      reason: outcome.reason ?? null,
     },
   });
 }
 
+/**
+ * Counts the attempt just written too, hence `>`. With a known client
+ * address the limit is per (email, address) and per address, so a stranger
+ * can't keep a chosen person out by hammering their email from elsewhere;
+ * the per-account lockout is what stops a distributed guess.
+ */
 async function isRateLimited(
   email: string,
   ipAddress?: string | null,
@@ -76,7 +99,11 @@ async function isRateLimited(
   );
   const [byEmail, byIp] = await Promise.all([
     prisma.loginAttempt.count({
-      where: { email, createdAt: { gte: windowStart } },
+      where: {
+        email,
+        createdAt: { gte: windowStart },
+        ...(ipAddress ? { ipAddress } : {}),
+      },
     }),
     ipAddress
       ? prisma.loginAttempt.count({
@@ -85,7 +112,7 @@ async function isRateLimited(
       : Promise.resolve(0),
   ]);
   return (
-    byEmail >= config.RATE_LIMIT_AUTH_MAX || byIp >= config.RATE_LIMIT_AUTH_MAX
+    byEmail > config.RATE_LIMIT_AUTH_MAX || byIp > config.RATE_LIMIT_AUTH_MAX
   );
 }
 
@@ -96,8 +123,12 @@ export interface LoginResult {
 
 export async function login(input: LoginInput): Promise<LoginResult> {
   const email = input.identifier.trim().toLowerCase();
+  const context = { ipAddress: input.ipAddress, userAgent: input.userAgent };
 
+  const attemptId = await beginAttempt({ email, ...context });
   if (await isRateLimited(email, input.ipAddress)) {
+    // A refused request doesn't extend its own block.
+    await prisma.loginAttempt.delete({ where: { id: attemptId } });
     throw new RateLimitedError();
   }
 
@@ -107,43 +138,45 @@ export async function login(input: LoginInput): Promise<LoginResult> {
 
   if (!user) {
     await verifyPassword(await getDummyHash(), input.password);
-    await recordAttempt({
-      email,
+    await settleAttempt(attemptId, {
       successful: false,
       reason: "UNKNOWN_EMAIL",
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
     });
     throw new InvalidCredentialsError();
   }
+
+  /** Every refusal that isn't a wrong password costs one dummy hash too, and its real reason lives only in the attempt row and the audit log. */
+  const refuse = async (reason: string, error: Error): Promise<never> => {
+    await verifyPassword(await getDummyHash(), input.password);
+    await settleAttempt(attemptId, {
+      userId: user.id,
+      successful: false,
+      reason,
+    });
+    await writeAudit({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: "AUTH_LOGIN_FAILED",
+      entityType: "User",
+      entityId: user.id,
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+      metadata: { reason },
+    });
+    throw error;
+  };
 
   const isDirectory = user.source === "DIRECTORY";
 
   // A local-source account that signs in through a corporate identity (SAML
   // JIT) has no password here at all.
   if (!isDirectory && user.authProvider !== "LOCAL") {
-    await recordAttempt({
-      email,
-      userId: user.id,
-      successful: false,
-      reason: "PROVIDER_MISMATCH",
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
-    });
-    throw new ProviderMismatchError();
+    return refuse("PROVIDER_MISMATCH", new ProviderMismatchError());
   }
 
   const methods = await getAuthMethods();
   if (isDirectory ? !methods.ldap : !methods.local) {
-    await recordAttempt({
-      email,
-      userId: user.id,
-      successful: false,
-      reason: "METHOD_DISABLED",
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
-    });
-    throw new AuthMethodDisabledError();
+    return refuse("METHOD_DISABLED", new AuthMethodDisabledError());
   }
 
   if (
@@ -152,27 +185,11 @@ export async function login(input: LoginInput): Promise<LoginResult> {
     user.deletedAt ||
     (!isDirectory && !user.passwordHash)
   ) {
-    await recordAttempt({
-      email,
-      userId: user.id,
-      successful: false,
-      reason: "ACCOUNT_INACTIVE",
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
-    });
-    throw new InvalidCredentialsError();
+    return refuse("ACCOUNT_INACTIVE", new InvalidCredentialsError());
   }
 
   if (user.lockedUntil && user.lockedUntil > new Date()) {
-    await recordAttempt({
-      email,
-      userId: user.id,
-      successful: false,
-      reason: "LOCKED_OUT",
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
-    });
-    throw new AccountLockedError(user.lockedUntil);
+    return refuse("LOCKED_OUT", new AccountLockedError(user.lockedUntil));
   }
 
   let passwordOk: boolean;
@@ -191,6 +208,7 @@ export async function login(input: LoginInput): Promise<LoginResult> {
       } catch (error) {
         if (error instanceof DirectoryUnavailableError) {
           // Nothing is known about the password: not a failed attempt.
+          await prisma.loginAttempt.delete({ where: { id: attemptId } });
           throw new LoginUnavailableError();
         }
         throw error;
@@ -204,42 +222,52 @@ export async function login(input: LoginInput): Promise<LoginResult> {
   }
 
   if (!passwordOk) {
-    const failedLoginCount = user.failedLoginCount + 1;
     const threshold = isDirectory
       ? config.LDAP_LOCKOUT_THRESHOLD
       : config.LOCKOUT_THRESHOLD;
-    const justLocked = failedLoginCount >= threshold;
-    const lockedUntil = justLocked
-      ? new Date(Date.now() + config.LOCKOUT_DURATION_MINUTES * 60_000)
-      : null;
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        failedLoginCount: justLocked ? 0 : failedLoginCount,
-        lockedUntil,
-      },
+    // The row lock makes the count-and-lock decision one step, so parallel
+    // wrong guesses can't each start from the same stale counter.
+    const outcome = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+      const fresh = await tx.user.findUniqueOrThrow({
+        where: { id: user.id },
+        select: { failedLoginCount: true, lockedUntil: true },
+      });
+      if (fresh.lockedUntil && fresh.lockedUntil > new Date()) {
+        return { justLocked: false, lockedUntil: fresh.lockedUntil };
+      }
+      const failedLoginCount = fresh.failedLoginCount + 1;
+      const justLocked = failedLoginCount >= threshold;
+      const lockedUntil = justLocked
+        ? new Date(Date.now() + config.LOCKOUT_DURATION_MINUTES * 60_000)
+        : null;
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          failedLoginCount: justLocked ? 0 : failedLoginCount,
+          lockedUntil,
+        },
+      });
+      return { justLocked, lockedUntil };
     });
-    await recordAttempt({
-      email,
+
+    await settleAttempt(attemptId, {
       userId: user.id,
       successful: false,
       reason: "BAD_PASSWORD",
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
     });
     await writeAudit({
       actorId: user.id,
       actorEmail: user.email,
-      action: justLocked ? "AUTH_LOCKED_OUT" : "AUTH_LOGIN_FAILED",
+      action: outcome.justLocked ? "AUTH_LOCKED_OUT" : "AUTH_LOGIN_FAILED",
       entityType: "User",
       entityId: user.id,
       ipAddress: input.ipAddress,
       userAgent: input.userAgent,
     });
 
-    if (justLocked && lockedUntil) {
-      throw new AccountLockedError(lockedUntil);
+    if (outcome.lockedUntil) {
+      throw new AccountLockedError(outcome.lockedUntil);
     }
     throw new InvalidCredentialsError();
   }
@@ -263,13 +291,7 @@ export async function login(input: LoginInput): Promise<LoginResult> {
     data: updateData,
   });
 
-  await recordAttempt({
-    email,
-    userId: user.id,
-    successful: true,
-    ipAddress: input.ipAddress,
-    userAgent: input.userAgent,
-  });
+  await settleAttempt(attemptId, { userId: user.id, successful: true });
   await writeAudit({
     actorId: user.id,
     actorEmail: user.email,

@@ -8,6 +8,7 @@
   "resultTitle": "{title}: result",
   "resultPassed": "You passed. Your score is <b>{score}%</b> ({correct} of {total} correct). Pass rate: {rate}%.",
   "resultFailed": "You did not pass. Your score is <b>{score}%</b> ({correct} of {total} correct). Pass rate: {rate}%.",
+  "resultFailedScoreOnly": "You did not pass. Your score is <b>{score}%</b>. Pass rate: {rate}%.",
   "courseCompleted": "Congratulations, you have completed the course.",
   "attemptsLeft": "Attempts left: <b>{left}</b>.",
   "rewatchRequired": "You have used all your attempts. To try again, watch this section's videos again; your attempts reset once you have.",

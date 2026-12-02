@@ -5,8 +5,11 @@ import {
   SESSION_COOKIE_NAME,
   sessionCookieAttributes,
 } from "@/modules/auth/session";
+import { safeRedirectPath } from "@/server/http/safe-redirect";
 import {
   processSamlAcs,
+  SAML_BINDING_COOKIE,
+  samlBindingCookieAttributes,
   SamlDisabledError,
   SamlRejectedError,
 } from "@/modules/auth/saml";
@@ -40,13 +43,21 @@ export async function POST(request: NextRequest) {
     const result = await processSamlAcs({
       samlResponse,
       relayState,
+      browserBinding: request.cookies.get(SAML_BINDING_COOKIE)?.value,
       ipAddress: getClientIp(request),
       userAgent: getUserAgent(request),
     });
 
     const response = NextResponse.redirect(
-      new URL(result.redirectPath, config.APP_URL),
+      new URL(
+        safeRedirectPath(result.redirectPath, config.APP_URL),
+        config.APP_URL,
+      ),
     );
+    response.cookies.set(SAML_BINDING_COOKIE, "", {
+      ...samlBindingCookieAttributes,
+      maxAge: 0,
+    });
     response.cookies.set(SESSION_COOKIE_NAME, result.cookieValue, {
       ...sessionCookieAttributes,
       maxAge: config.SESSION_ABSOLUTE_TIMEOUT_MINUTES * 60,
@@ -54,9 +65,14 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (err) {
     if (err instanceof SamlRejectedError || err instanceof SamlDisabledError) {
-      return NextResponse.redirect(
+      const rejected = NextResponse.redirect(
         new URL("/login?error=saml_rejected", config.APP_URL),
       );
+      rejected.cookies.set(SAML_BINDING_COOKIE, "", {
+        ...samlBindingCookieAttributes,
+        maxAge: 0,
+      });
+      return rejected;
     }
     throw err;
   }

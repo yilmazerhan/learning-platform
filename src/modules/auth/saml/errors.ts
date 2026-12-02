@@ -9,7 +9,9 @@ export type SamlRejectionReason =
   | "ATTRIBUTE_MAPPING_FAILED"
   | "ACCOUNT_INACTIVE"
   | "NO_ACCOUNT_PROVISIONED"
-  | "LOCAL_LINK_FORBIDDEN";
+  | "LOCAL_LINK_FORBIDDEN"
+  | "BROWSER_BINDING_MISMATCH"
+  | "IDENTITY_MISMATCH";
 
 export class SamlRejectedError extends Error {
   constructor(

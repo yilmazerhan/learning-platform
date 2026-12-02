@@ -15,10 +15,12 @@ import { verifyRelayState } from "./relay-state";
 import { mapProfileAttributes } from "./attribute-mapping";
 import { provisionOrLinkUser } from "./provision";
 import {
-  extractAssertionId,
-  extractNotOnOrAfter,
+  readAssertionMeta,
   usesWeakSignatureAlgorithm,
 } from "./signature-check";
+import { bindingMatches } from "./binding";
+import { safeRedirectPath } from "@/server/http/safe-redirect";
+import { config } from "@/server/config";
 import { tryConsumeAssertion } from "./replay-guard";
 import { SamlDisabledError, SamlRejectedError } from "./errors";
 import { isMethodUsable } from "@/modules/auth/methods";
@@ -26,6 +28,8 @@ import { isMethodUsable } from "@/modules/auth/methods";
 export interface SamlAcsInput {
   samlResponse: string;
   relayState: string;
+  /** Value of the `saml_rid` cookie the login route set in this browser (login CSRF binding). */
+  browserBinding: string | null | undefined;
   ipAddress?: string | null;
   userAgent?: string | null;
 }
@@ -63,6 +67,14 @@ export async function processSamlAcs(
     throw new SamlRejectedError(
       "RELAY_STATE_INVALID",
       "Your sign-in request could not be verified.",
+    );
+  }
+
+  if (!bindingMatches(input.browserBinding, relayPayload.rid)) {
+    await auditRejection("BROWSER_BINDING_MISMATCH", input);
+    throw new SamlRejectedError(
+      "BROWSER_BINDING_MISMATCH",
+      "This sign-in response does not match a request from this browser.",
     );
   }
 
@@ -111,17 +123,18 @@ export async function processSamlAcs(
     );
   }
 
-  const assertionId = extractAssertionId(rawResponseXml);
-  if (!assertionId) {
+  const assertion = readAssertionMeta(rawResponseXml);
+  if (!assertion) {
     await auditRejection("MISSING_ASSERTION_ID", input);
     throw new SamlRejectedError(
       "MISSING_ASSERTION_ID",
       "Your sign-in could not be verified.",
     );
   }
+  const assertionId = assertion.id;
 
   const notOnOrAfter =
-    extractNotOnOrAfter(rawResponseXml) ?? new Date(Date.now() + 5 * 60_000);
+    assertion.notOnOrAfter ?? new Date(Date.now() + 5 * 60_000);
   const fresh = await tryConsumeAssertion(assertionId, notOnOrAfter);
   if (!fresh) {
     await auditRejection("REPLAYED", input, { assertionId });
@@ -173,5 +186,9 @@ export async function processSamlAcs(
     userAgent: input.userAgent,
   });
 
-  return { cookieValue, redirectPath: relayPayload.path, user };
+  return {
+    cookieValue,
+    redirectPath: safeRedirectPath(relayPayload.path, config.APP_URL),
+    user,
+  };
 }

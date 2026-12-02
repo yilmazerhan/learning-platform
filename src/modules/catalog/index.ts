@@ -5,6 +5,7 @@ export {
   addInstructor,
   authorizeLessonEdit,
   coursesUsingVideo,
+  videoUsedByLockedVersion,
   removeLessonVideo,
   addLesson,
   addSection,

@@ -24,6 +24,7 @@
   "changePassword": {
     "title": "Parolayı değiştir",
     "description": "Bu cihazda oturumunuz açık kalır; diğer tüm oturumlar kapatılır.",
+    "forcedDescription": "Yönetici tarafından belirlenen parolayı değiştirmeden devam edemezsiniz.",
     "current": "Mevcut parola",
     "currentRequired": "Mevcut parolanızı girin.",
     "new": "Yeni parola",

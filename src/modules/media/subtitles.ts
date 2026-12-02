@@ -1,11 +1,15 @@
 /** WebVTT subtitle tracks per video and language. Stored as plain text; served as text/vtt. */
 import { Readable } from "node:stream";
 import { prisma } from "@/server/db";
-import { FileRejectedError, NotFoundError } from "@/server/http/handler";
+import {
+  ConflictError,
+  FileRejectedError,
+  NotFoundError,
+} from "@/server/http/handler";
 import { writeAudit } from "@/modules/audit";
 import type { AuthorizedUser } from "@/modules/authorization";
 import { assert } from "@/modules/authorization";
-import { coursesUsingVideo } from "@/modules/catalog";
+import { coursesUsingVideo, videoUsedByLockedVersion } from "@/modules/catalog";
 import { getFileStorage } from "@/modules/files";
 
 export const MAX_SUBTITLE_BYTES = 1024 * 1024;
@@ -34,6 +38,13 @@ async function authorizeVideoEdit(authz: AuthorizedUser, videoId: string) {
     }
   });
   if (!allowed) throw new NotFoundError();
+  // The track is shared by every version that uses the video; once one of them is
+  // beyond editing, a change here would alter reviewed or published content.
+  if (await videoUsedByLockedVersion(videoId)) {
+    throw new ConflictError(
+      "Bu video gözden geçirilmiş veya yayımlanmış bir sürümde kullanılıyor; altyazısı değiştirilemez. Yeni bir video yükleyin.",
+    );
+  }
 }
 
 /** A WebVTT file starts with "WEBVTT" (optionally after a BOM); anything else is not one. */

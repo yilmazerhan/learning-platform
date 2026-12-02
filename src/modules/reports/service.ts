@@ -6,6 +6,8 @@
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/server/db";
+import { NotReadyError } from "@/server/http/handler";
+import { EnrollmentStatus } from "@/generated/prisma/enums";
 import { writeAudit } from "@/modules/audit";
 import { ForbiddenError, type AuthorizedUser } from "@/modules/authorization";
 import { progressPercents } from "@/modules/progress";
@@ -129,10 +131,18 @@ async function progressReport(
   course: CourseFilter,
   f: ReportFilters,
 ): Promise<ReportResult> {
+  const status = f.status
+    ? Object.values(EnrollmentStatus).find((s) => s === f.status)
+    : undefined;
+  if (f.status && !status) {
+    throw new NotReadyError("Rapor filtresi geçersiz.", [
+      { field: "status", message: "Geçersiz durum." },
+    ]);
+  }
   const enrollments = await prisma.enrollment.findMany({
     where: {
       ...(course ? { courseId: course } : {}),
-      ...(f.status ? { status: f.status as never } : {}),
+      ...(status ? { status } : {}),
       ...(range(f) ? { createdAt: range(f) } : {}),
       user: userWhere(f),
     },

@@ -19,18 +19,20 @@ function generateSamlRequestId(): string {
 /**
  * Builds the SP-initiated redirect URL for a fresh login. Constructs a
  * one-off SAML instance so we can supply the exact request ID we embed in
- * the signed RelayState — see relay-state.ts.
+ * the signed RelayState — see relay-state.ts. The caller must also hand
+ * `requestId` to the browser as the HttpOnly binding cookie the ACS checks.
  */
 export async function buildLoginRedirectUrl(
   redirectPath: string,
-): Promise<string> {
+): Promise<{ url: string; requestId: string }> {
   const requestId = generateSamlRequestId();
   const relayState = createRelayState(requestId, redirectPath);
   const saml = new SAML({
     ...getBaseSamlConfig(),
     generateUniqueId: () => requestId,
   });
-  return saml.getAuthorizeUrlAsync(relayState, undefined, {});
+  const url = await saml.getAuthorizeUrlAsync(relayState, undefined, {});
+  return { url, requestId };
 }
 
 export function generateSpMetadata(): string {

@@ -18,6 +18,24 @@ export class MediaInvalidError extends Error {}
 
 const children = new Set<ChildProcess>();
 
+/**
+ * Input hardening for a file that came from a user: only local files and
+ * pipes may be opened (no http/tcp/concat/subfile tricks through a crafted
+ * playlist), and only the demuxers of the accepted containers (mp4/mov,
+ * Matroska/WebM; see ALLOWED_EXTENSIONS in upload.ts) may parse it. These are
+ * input options, so they go before `-i`.
+ */
+const INPUT_GUARD = [
+  "-protocol_whitelist",
+  "file,pipe",
+  "-format_whitelist",
+  "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm",
+];
+
+/** Larger than 8K (7680x4320) is refused before any transcoding starts. */
+const MAX_WIDTH = 7680;
+const MAX_HEIGHT = 4320;
+
 /** Called on worker shutdown so no ffmpeg keeps running with nobody watching it. */
 export function killAllMedia(): void {
   for (const child of children) child.kill("SIGKILL");
@@ -27,15 +45,24 @@ function run(
   bin: string,
   args: string[],
   opts: { onStdoutLine?: (line: string) => void; timeoutMs?: number } = {},
-): Promise<{ code: number; stdout: string; stderrTail: string }> {
+): Promise<{
+  code: number;
+  stdout: string;
+  stderrTail: string;
+  timedOut: boolean;
+}> {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"] });
     children.add(child);
     let stdout = "";
     let stderrTail = "";
     let buffer = "";
+    let timedOut = false;
     const timer = opts.timeoutMs
-      ? setTimeout(() => child.kill("SIGKILL"), opts.timeoutMs)
+      ? setTimeout(() => {
+          timedOut = true;
+          child.kill("SIGKILL");
+        }, opts.timeoutMs)
       : null;
 
     child.stdout.on("data", (chunk: Buffer) => {
@@ -62,7 +89,7 @@ function run(
     child.on("close", (code) => {
       children.delete(child);
       if (timer) clearTimeout(timer);
-      resolve({ code: code ?? -1, stdout, stderrTail });
+      resolve({ code: code ?? -1, stdout, stderrTail, timedOut });
     });
   });
 }
@@ -80,6 +107,7 @@ export async function probe(path: string): Promise<ProbeResult> {
         "json",
         "-show_format",
         "-show_streams",
+        ...INPUT_GUARD,
         path,
       ],
       { timeoutMs: 60_000 },
@@ -111,6 +139,11 @@ export async function probe(path: string): Promise<ProbeResult> {
   if (!video?.width || !video.height) {
     throw new MediaInvalidError(
       "Dosyada görüntü akışı yok (yalnızca ses olabilir).",
+    );
+  }
+  if (video.width > MAX_WIDTH || video.height > MAX_HEIGHT) {
+    throw new MediaInvalidError(
+      "Videonun çözünürlüğü 8K (7680x4320) sınırını aşıyor.",
     );
   }
   const duration = Number(json.format?.duration ?? video.duration);
@@ -177,6 +210,7 @@ export async function transcodeToHls(opts: TranscodeOptions): Promise<void> {
     "-hide_banner",
     "-nostdin",
     "-y",
+    ...INPUT_GUARD,
     "-i",
     opts.input,
     "-filter_complex",
@@ -248,6 +282,7 @@ export async function transcodeToHls(opts: TranscodeOptions): Promise<void> {
   );
 
   const result = await run(config.FFMPEG_PATH, args, {
+    timeoutMs: config.VIDEO_TRANSCODE_TIMEOUT_SEC * 1000,
     onStdoutLine: (line) => {
       const m = /^out_time_(?:us|ms)=(\d+)$/.exec(line);
       if (m && opts.durationSec > 0) {
@@ -256,6 +291,9 @@ export async function transcodeToHls(opts: TranscodeOptions): Promise<void> {
       }
     },
   });
+  if (result.timedOut) {
+    throw new MediaInvalidError("Dönüştürme zaman aşımına uğradı.");
+  }
   if (result.code !== 0) {
     throw new MediaInvalidError(
       `Dönüştürme başarısız: ${result.stderrTail.trim().split("\n").slice(-3).join(" | ")}`,
@@ -269,22 +307,27 @@ export async function extractPoster(
   durationSec: number,
 ): Promise<void> {
   const at = Math.min(5, durationSec / 2);
-  const result = await run(config.FFMPEG_PATH, [
-    "-hide_banner",
-    "-nostdin",
-    "-y",
-    "-ss",
-    String(at),
-    "-i",
-    input,
-    "-frames:v",
-    "1",
-    "-vf",
-    "scale=-2:360",
-    "-q:v",
-    "4",
-    output,
-  ]);
+  const result = await run(
+    config.FFMPEG_PATH,
+    [
+      "-hide_banner",
+      "-nostdin",
+      "-y",
+      "-ss",
+      String(at),
+      ...INPUT_GUARD,
+      "-i",
+      input,
+      "-frames:v",
+      "1",
+      "-vf",
+      "scale=-2:360",
+      "-q:v",
+      "4",
+      output,
+    ],
+    { timeoutMs: 120_000 },
+  );
   if (result.code !== 0) {
     throw new MediaInvalidError("Kapak görseli üretilemedi.");
   }

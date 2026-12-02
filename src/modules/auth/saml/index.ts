@@ -6,6 +6,7 @@
  * ARCHITECTURE.md §2 (module rules) for the boundary contract.
  */
 export { buildLoginRedirectUrl, generateSpMetadata } from "./client";
+export { SAML_BINDING_COOKIE, samlBindingCookieAttributes } from "./binding";
 export { processSamlAcs, type SamlAcsInput, type SamlAcsResult } from "./acs";
 export {
   SamlDisabledError,

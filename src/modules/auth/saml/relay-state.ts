@@ -2,12 +2,12 @@
  * A signed, stateless replacement for node-saml's InResponseTo cache
  * (see config.ts for why). Carries the AuthnRequest ID we generated and
  * the internal path to return the user to; both are verified on the way
- * back. `path` is restricted to a single leading slash — never `//...`
- * or an absolute URL — so RelayState can never become an open redirect
- * (SECURITY.md §2).
+ * back. `path` always goes through `safeRedirectPath` (same-origin path
+ * only), so RelayState can never become an open redirect (SECURITY.md §2).
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { config } from "@/server/config";
+import { safeRedirectPath } from "@/server/http/safe-redirect";
 
 const MAX_AGE_MS = 10 * 60 * 1000;
 
@@ -27,10 +27,7 @@ export function createRelayState(
   requestId: string,
   redirectPath: string,
 ): string {
-  const path =
-    redirectPath.startsWith("/") && !redirectPath.startsWith("//")
-      ? redirectPath
-      : "/";
+  const path = safeRedirectPath(redirectPath, config.APP_URL);
   const payload: RelayStatePayload = { rid: requestId, path, iat: Date.now() };
   const json = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${json}.${sign(json)}`;
@@ -65,7 +62,7 @@ export function verifyRelayState(relayState: string): RelayStatePayload | null {
       return null;
     }
     if (Date.now() - payload.iat > MAX_AGE_MS) return null;
-    if (!payload.path.startsWith("/") || payload.path.startsWith("//"))
+    if (safeRedirectPath(payload.path, config.APP_URL) !== payload.path)
       return null;
     return payload;
   } catch {

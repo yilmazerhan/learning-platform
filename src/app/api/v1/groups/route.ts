@@ -1,10 +1,13 @@
 import { listGroups, createGroup, groupSchema } from "@/modules/administration";
 import { protectedHandler } from "@/server/http/handler";
 
-export const GET = protectedHandler({}, async () => {
-  const groups = await listGroups();
-  return { data: groups };
-});
+export const GET = protectedHandler(
+  { permission: "GROUP_VIEW" },
+  async ({ authz }) => {
+    const groups = await listGroups(authz);
+    return { data: groups };
+  },
+);
 
 export const POST = protectedHandler<
   ReturnType<typeof groupSchema.parse>,

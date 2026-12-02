@@ -14,6 +14,10 @@ import { getPlatformName } from "@/modules/branding";
 import type { User } from "@/generated/prisma/client";
 import { hashPassword } from "./password";
 import { checkPasswordPolicy } from "./password-policy";
+import {
+  assertPasswordNotReused,
+  recordPasswordHistory,
+} from "./password-history";
 import { InvalidResetTokenError, PasswordPolicyError } from "./errors";
 
 function hashToken(token: string): string {
@@ -42,14 +46,20 @@ export async function requestPasswordReset(
     Date.now() + config.PASSWORD_RESET_TTL_MINUTES * 60_000,
   );
 
-  await prisma.passwordResetToken.create({
-    data: {
-      userId: user.id,
-      tokenHash: hashToken(rawToken),
-      expiresAt,
-      requestedIp: requestIp ?? undefined,
-    },
-  });
+  // Only the newest link works: issuing one voids every outstanding one.
+  await prisma.$transaction([
+    prisma.passwordResetToken.deleteMany({
+      where: { userId: user.id, usedAt: null },
+    }),
+    prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: hashToken(rawToken),
+        expiresAt,
+        requestedIp: requestIp ?? undefined,
+      },
+    }),
+  ]);
 
   await sendTemplatedEmail({
     templateKey: "password_reset",
@@ -82,7 +92,14 @@ export async function completePasswordReset(
     include: { user: true },
   });
 
-  if (!token || token.usedAt || token.expiresAt <= new Date()) {
+  if (
+    !token ||
+    token.usedAt ||
+    token.expiresAt <= new Date() ||
+    token.user.authProvider !== "LOCAL" ||
+    token.user.status !== "ACTIVE" ||
+    token.user.deletedAt
+  ) {
     throw new InvalidResetTokenError();
   }
 
@@ -94,14 +111,21 @@ export async function completePasswordReset(
     throw new PasswordPolicyError(violations);
   }
 
+  await assertPasswordNotReused(token.user, newPassword);
   const passwordHash = await hashPassword(newPassword);
 
-  const [, updated] = await prisma.$transaction([
-    prisma.passwordResetToken.update({
-      where: { id: token.id },
+  const updated = await prisma.$transaction(async (tx) => {
+    // Claiming the token is the guard: of two parallel requests only one gets a row back.
+    const claimed = await tx.passwordResetToken.updateMany({
+      where: { id: token.id, usedAt: null, expiresAt: { gt: new Date() } },
       data: { usedAt: new Date() },
-    }),
-    prisma.user.update({
+    });
+    if (claimed.count === 0) throw new InvalidResetTokenError();
+    await tx.passwordResetToken.deleteMany({
+      where: { userId: token.userId, usedAt: null },
+    });
+    await recordPasswordHistory(tx, token.userId, token.user.passwordHash);
+    const user = await tx.user.update({
       where: { id: token.userId },
       data: {
         passwordHash,
@@ -110,12 +134,13 @@ export async function completePasswordReset(
         failedLoginCount: 0,
         lockedUntil: null,
       },
-    }),
-    prisma.session.updateMany({
+    });
+    await tx.session.updateMany({
       where: { userId: token.userId, revokedAt: null },
       data: { revokedAt: new Date(), revokedReason: "PASSWORD_CHANGED" },
-    }),
-  ]);
+    });
+    return user;
+  });
 
   await writeAudit({
     actorId: updated.id,

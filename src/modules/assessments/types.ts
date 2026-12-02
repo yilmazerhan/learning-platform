@@ -47,8 +47,11 @@ export interface AttemptResultDto {
   correctCount: number;
   total: number;
   passRate: number;
-  /** Right or wrong per question; the right answers themselves are shown only after passing. */
-  perQuestion: { questionId: string; correct: boolean }[];
+  /**
+   * Right or wrong per question; the right answers themselves are shown only after passing.
+   * `null` while the quiz is failed and attempts remain: only the score is shown then.
+   */
+  perQuestion: { questionId: string; correct: boolean }[] | null;
   correctAnswers: { questionId: string; choiceIds: string[] }[] | null;
   sectionState: SectionState;
   /** The attempts are used up: the section's videos must be watched again. */

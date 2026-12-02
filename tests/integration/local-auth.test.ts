@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
 import { config } from "@/server/config";
+import { decryptSecret } from "@/server/secrets";
 import {
   AccountLockedError,
   InvalidCredentialsError,
@@ -269,10 +270,12 @@ describe("password reset", () => {
       where: { id: log.jobId },
     });
     createdJobIds.push(job.id);
-    const payload = job.payload as { to: string; html: string };
+    // The body is stored encrypted (C-3): only the worker, and this test, can read it.
+    const payload = job.payload as { to: string; bodyEnc: string };
     expect(payload.to).toBe(user.email);
+    const body = JSON.parse(decryptSecret(payload.bodyEnc)) as { html: string };
 
-    const hrefMatch = payload.html.match(/href="([^"]+)"/);
+    const hrefMatch = body.html.match(/href="([^"]+)"/);
     if (!hrefMatch) throw new Error("rendered email carried no reset link");
     const rawToken = extractResetToken(hrefMatch[1]);
     expect(hashResetToken(rawToken)).toBe(tokenRow.tokenHash);

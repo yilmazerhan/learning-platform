@@ -329,7 +329,6 @@ export interface VerificationDto {
   courseTitle: string;
   issuedAt: string;
   revokedAt: string | null;
-  revokeReason: string | null;
 }
 
 /** For any signed-in person: is this number a real, current certificate? Unknown numbers are simply "not found". */
@@ -347,6 +346,5 @@ export async function verifyCertificate(
     courseTitle: cert.courseTitle,
     issuedAt: cert.issuedAt.toISOString(),
     revokedAt: cert.revokedAt?.toISOString() ?? null,
-    revokeReason: cert.revokedAt ? cert.revokeReason : null,
   };
 }

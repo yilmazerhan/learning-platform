@@ -120,6 +120,14 @@ export async function recordWatch(
     throw new ConflictError("Bu dersin videosu henüz hazır değil.");
 
   return prisma.$transaction(async (tx) => {
+    // The time budget belongs to the enrollment, not to one lesson: reports for
+    // several lessons at once must not each claim the same real time. Serialize
+    // on the enrollment row and measure from its last report.
+    await tx.$queryRaw`SELECT id FROM "Enrollment" WHERE id = ${enrollment.id}::uuid FOR UPDATE`;
+    const { lastWatchSignalAt } = await tx.enrollment.findUniqueOrThrow({
+      where: { id: enrollment.id },
+      select: { lastWatchSignalAt: true },
+    });
     const sectionRow = await tx.sectionProgress.findUnique({
       where: {
         enrollmentId_sectionId: {
@@ -168,10 +176,17 @@ export async function recordWatch(
       },
     });
 
-    const elapsedSec = progress.lastSignalAt
+    const lastSignal = [
+      progress.lastSignalAt,
+      lastWatchSignalAt,
+    ].reduce<Date | null>(
+      (a, b) => (a && b ? (a > b ? a : b) : (a ?? b)),
+      null,
+    );
+    const elapsedSec = lastSignal
       ? Math.min(
           maxGapSec(),
-          Math.max(0, (now.getTime() - progress.lastSignalAt.getTime()) / 1000),
+          Math.max(0, (now.getTime() - lastSignal.getTime()) / 1000),
         )
       : 0;
     const budgetSec =
@@ -206,6 +221,10 @@ export async function recordWatch(
             : Math.min(input.position, duration),
         lastSignalAt: now,
       },
+    });
+    await tx.enrollment.update({
+      where: { id: enrollment.id },
+      data: { lastWatchSignalAt: now },
     });
     const claimedSec = input.intervals.reduce(
       (n, i) => n + Math.max(0, i.end - i.start),

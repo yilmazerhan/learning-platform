@@ -32,6 +32,8 @@ export type ApiErrorCode =
   | "DIRECTORY_BUSY"
   | "SYNC_SAFETY_STOP"
   | "LAST_AUTH_METHOD"
+  | "CONSENT_REQUIRED"
+  | "PASSWORD_CHANGE_REQUIRED"
   | "INTERNAL_ERROR";
 
 export function jsonSuccess<T>(

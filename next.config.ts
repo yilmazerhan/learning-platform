@@ -4,6 +4,8 @@ import createNextIntlPlugin from "next-intl/plugin";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
+  // No "X-Powered-By: Next.js" banner.
+  poweredByHeader: false,
   // Media/upload-pipeline libraries (ARCHITECTURE.md §6) do runtime
   // module resolution (native bindings, dynamic requires) that the
   // bundler can't statically analyze — "Cannot find module as expression

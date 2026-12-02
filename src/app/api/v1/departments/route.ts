@@ -5,10 +5,13 @@ import {
 } from "@/modules/administration";
 import { protectedHandler } from "@/server/http/handler";
 
-export const GET = protectedHandler({}, async () => {
-  const departments = await listDepartments();
-  return { data: departments };
-});
+export const GET = protectedHandler(
+  { permission: "DEPARTMENT_VIEW" },
+  async () => {
+    const departments = await listDepartments();
+    return { data: departments };
+  },
+);
 
 export const POST = protectedHandler<
   ReturnType<typeof departmentSchema.parse>,

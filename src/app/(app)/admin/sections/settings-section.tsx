@@ -502,7 +502,11 @@ function EmailTab({ canEdit }: { canEdit: boolean }) {
     } catch (err) {
       setTestResult({
         ok: false,
-        message: errorMessage(err, t("email.testFailed")),
+        // A changed server needs the password typed again: show that reason.
+        message:
+          err instanceof ApiError && err.details?.[0]
+            ? err.details[0].message
+            : errorMessage(err, t("email.testFailed")),
       });
     } finally {
       setTesting(false);

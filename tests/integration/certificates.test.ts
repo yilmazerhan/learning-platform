@@ -361,10 +361,10 @@ describe("verification and revocation", () => {
       revoked: true,
       revokeReason: "Hatalı kayıt",
     });
-    expect(await verifyCertificate(cert.number)).toMatchObject({
-      valid: false,
-      revokeReason: "Hatalı kayıt",
-    });
+    // The public check says that it was revoked, never why.
+    const verified = await verifyCertificate(cert.number);
+    expect(verified).toMatchObject({ valid: false });
+    expect(verified).not.toHaveProperty("revokeReason");
     expect(
       (
         await prisma.auditLog.findFirstOrThrow({

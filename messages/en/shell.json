@@ -24,6 +24,7 @@
   "changePassword": {
     "title": "Change password",
     "description": "You'll stay signed in on this device; every other session is signed out.",
+    "forcedDescription": "You must replace the password set by an administrator before you can continue.",
     "current": "Current password",
     "currentRequired": "Enter your current password.",
     "new": "New password",

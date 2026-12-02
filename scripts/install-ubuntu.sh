@@ -235,9 +235,10 @@ if [ -n "$CERT_FILE" ]; then
   install -m 0640 -o "$APP_USER" -g "$APP_USER" "$KEY_FILE" "$CERT_DIR/server.key"
   info "Verilen sertifika kuruldu."
 elif [ ! -f "$CERT_DIR/server.crt" ]; then
-  SAN="DNS:${HOST_NAME},DNS:localhost,IP:127.0.0.1"
-  [[ "$HOST_NAME" =~ ^[0-9.]+$ ]] && SAN="IP:${HOST_NAME},DNS:localhost,IP:127.0.0.1"
-  openssl req -x509 -newkey rsa:3072 -nodes -days 825 -sha256 \
+  # Yalnızca gerçek ad/IP: loopback SAN'ı yok. Geçerlilik en çok 397 gün.
+  SAN="DNS:${HOST_NAME}"
+  [[ "$HOST_NAME" =~ ^[0-9.]+$ ]] && SAN="IP:${HOST_NAME}"
+  openssl req -x509 -newkey rsa:3072 -nodes -days 397 -sha256 \
     -keyout "$CERT_DIR/server.key" -out "$CERT_DIR/server.crt" \
     -subj "/CN=${HOST_NAME}" -addext "subjectAltName=${SAN}" 2>/dev/null
   chown "$APP_USER":"$APP_USER" "$CERT_DIR"/server.*; chmod 0640 "$CERT_DIR"/server.*
@@ -290,6 +291,9 @@ ReadWritePaths=${ENV_DIR}/certs ${DATA_DIR}
 PrivateTmp=true
 # Dönüştürme CPU'yu doyurur; web isteklerini yavaşlatmasın.
 Nice=10
+# PrivateNetwork=yes KULLANILMAZ: aynı süreç veritabanına, SMTP'ye ve LDAP'a
+# bağlanır. ffmpeg ağ erişimini uygulama katmanı kapatır (-protocol_whitelist).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 
 [Install]
 WantedBy=multi-user.target
@@ -302,16 +306,34 @@ systemctl restart lms-web lms-worker
 if [ "$WITH_NGINX" -eq 1 ]; then
   step "Nginx"
   cat > /etc/nginx/sites-available/lms <<NGINX
+server_tokens off;
+
+# Adını bilmediğimiz Host başlığına (IP, başka bir DNS adı) cevap verilmez.
 server {
     listen 80 default_server;
     server_name _;
-    return 301 https://\$host\$request_uri;
+    return 444;
 }
 
 server {
     listen 443 ssl default_server;
     http2 on;
     server_name _;
+    ssl_certificate     ${CERT_DIR}/server.crt;
+    ssl_certificate_key ${CERT_DIR}/server.key;
+    return 444;
+}
+
+server {
+    listen 80;
+    server_name ${HOST_NAME};
+    return 301 https://\$host\$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${HOST_NAME};
 
     ssl_certificate     ${CERT_DIR}/server.crt;
     ssl_certificate_key ${CERT_DIR}/server.key;
@@ -324,6 +346,18 @@ server {
     proxy_http_version 1.1;
     proxy_read_timeout 300s;
     proxy_send_timeout 300s;
+
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+
+    location /_next/static/ {
+        proxy_pass http://127.0.0.1:${APP_PORT};
+        proxy_set_header Host \$host;
+        # Konumdaki add_header üsttekileri yok sayar: başlıklar burada tekrarlanır.
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
 
     location / {
         proxy_pass http://127.0.0.1:${APP_PORT};
