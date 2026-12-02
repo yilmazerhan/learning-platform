@@ -1,6 +1,8 @@
 /** Consistent success/error response shapes — API.md §1. */
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { localizeServerMessage } from "@/i18n/server-localize";
+import { getRequestLocale } from "./locale";
 
 export interface ApiErrorDetail {
   field: string;
@@ -46,18 +48,24 @@ export function jsonSuccess<T>(
   );
 }
 
-export function jsonError(
+/** Builds the error envelope; `message` and `details[].message` follow the request's interface language. */
+export async function jsonError(
   status: number,
   code: ApiErrorCode,
   message: string,
   details?: ApiErrorDetail[],
-): NextResponse {
+): Promise<NextResponse> {
+  const locale = await getRequestLocale();
+  const localized = details?.map((d) => ({
+    field: d.field,
+    message: localizeServerMessage(d.message, locale),
+  }));
   return NextResponse.json(
     {
       error: {
         code,
-        message,
-        ...(details && details.length > 0 ? { details } : {}),
+        message: localizeServerMessage(message, locale),
+        ...(localized && localized.length > 0 ? { details: localized } : {}),
         traceId: randomUUID(),
       },
     },

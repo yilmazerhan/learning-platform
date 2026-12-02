@@ -5,6 +5,7 @@ import { jsonError, jsonSuccess } from "@/server/http/envelope";
 import { verifyCsrf } from "@/server/http/csrf";
 import { checkRateLimit } from "@/server/http/rate-limit";
 import { getClientIp } from "@/server/http/request-context";
+import { localizeForRequest } from "@/server/http/locale";
 import { requestPasswordReset } from "@/modules/auth/local";
 
 const bodySchema = z.object({ email: z.string().email() });
@@ -49,5 +50,5 @@ export async function POST(request: NextRequest) {
 
   await requestPasswordReset(parsed.data.email, ipAddress);
 
-  return jsonSuccess({ message: NEUTRAL_MESSAGE });
+  return jsonSuccess({ message: await localizeForRequest(NEUTRAL_MESSAGE) });
 }

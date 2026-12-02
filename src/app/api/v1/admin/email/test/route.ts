@@ -1,4 +1,5 @@
 import { protectedHandler } from "@/server/http/handler";
+import { localizeForRequest } from "@/server/http/locale";
 import {
   sendSmtpTest,
   smtpTestSchema,
@@ -21,7 +22,10 @@ export const POST = protectedHandler<SmtpTestInput, undefined>(
     } catch (error) {
       if (error instanceof SmtpTestError) {
         return {
-          data: { success: false, message: error.message },
+          data: {
+            success: false,
+            message: await localizeForRequest(error.message),
+          },
         };
       }
       throw error;
@@ -33,6 +37,11 @@ export const POST = protectedHandler<SmtpTestInput, undefined>(
       entityId: "1",
       metadata: { to: input.to },
     });
-    return { data: { success: true, message: "Test e-postası gönderildi." } };
+    return {
+      data: {
+        success: true,
+        message: await localizeForRequest("Test e-postası gönderildi."),
+      },
+    };
   },
 );
