@@ -1,4 +1,5 @@
 import { AlertOctagon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +19,8 @@ export function ErrorState({
   onRetry?: () => void;
   className?: string;
 }) {
+  const t = useTranslations("shell");
+  const tc = useTranslations("common");
   return (
     <div
       role="alert"
@@ -30,11 +33,13 @@ export function ErrorState({
       <p className="text-sm">{message}</p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
-          Retry
+          {tc("retry")}
         </Button>
       )}
       {traceId && (
-        <p className="text-muted-foreground text-xs">Reference: {traceId}</p>
+        <p className="text-muted-foreground text-xs">
+          {t("errorReference", { id: traceId })}
+        </p>
       )}
     </div>
   );

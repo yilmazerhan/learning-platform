@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { ApiError, CSRF_COOKIE_NAME, postJson } from "@/lib/api-client";
 
 export function ConsentForm({ version }: { version: number }) {
+  const t = useTranslations("consent");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +23,7 @@ export function ConsentForm({ version }: { version: number }) {
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Kaydedilemedi.");
+      setError(err instanceof ApiError ? err.message : t("saveFailed"));
       setBusy(false);
     }
   }
@@ -34,7 +36,7 @@ export function ConsentForm({ version }: { version: number }) {
         </p>
       )}
       <Button disabled={busy} onClick={() => void accept()}>
-        Okudum, anladım
+        {t("accept")}
       </Button>
     </div>
   );

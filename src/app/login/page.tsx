@@ -1,24 +1,29 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { getAuthMethods } from "@/modules/auth/methods";
 import { getLogoInfo, getPlatformName } from "@/modules/branding";
 import { Brand } from "@/components/app/brand";
+import { LanguageSwitcher } from "@/components/app/language-switcher";
 import { LoginForm } from "./login-form";
 
 /** The name and logo come from the database and change at runtime; never prerender. */
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: `Giriş — ${await getPlatformName()}` };
+  const t = await getTranslations("auth");
+  const name = await getPlatformName();
+  return { title: t("loginTitle", { name }) };
 }
 
 export default async function LoginPage() {
+  const t = await getTranslations("auth");
   const [name, logo, methods] = await Promise.all([
     getPlatformName(),
     getLogoInfo(),
     getAuthMethods(),
   ]);
   return (
-    <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+    <main className="relative grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       <aside
         aria-hidden
         className="bg-ink relative hidden overflow-hidden lg:block"
@@ -30,16 +35,17 @@ export default async function LoginPage() {
         <div className="absolute inset-0 opacity-30 [background:radial-gradient(#fff_1px,transparent_1.3px)_0_0/26px_26px]" />
         <div className="stagger relative flex h-full flex-col justify-end gap-3 p-14 text-white">
           <p className="font-display text-6xl leading-[0.95] font-extrabold">
-            Öğren.
+            {t("taglineLearn")}
           </p>
           <p className="font-display text-6xl leading-[0.95] font-extrabold text-[#E7E84E]">
-            Sına.
+            {t("taglineTest")}
           </p>
           <p className="font-display text-6xl leading-[0.95] font-extrabold">
-            Belgele.
+            {t("taglineCertify")}
           </p>
         </div>
       </aside>
+      <LanguageSwitcher className="absolute top-4 right-4 z-10" />
       <div className="flex items-center justify-center p-6">
         <div className="stagger w-full max-w-sm space-y-6">
           <div className="flex flex-col items-center gap-2 text-center lg:items-start lg:text-left">
@@ -56,7 +62,7 @@ export default async function LoginPage() {
               )}
             </h1>
             <p className="text-muted-foreground text-sm">
-              Devam etmek için giriş yapın
+              {t("loginSubtitle")}
             </p>
           </div>
           <div className="bg-card rounded-lg border p-6 shadow-[6px_6px_0_0_var(--ink)] dark:shadow-[6px_6px_0_0_var(--blue)]">

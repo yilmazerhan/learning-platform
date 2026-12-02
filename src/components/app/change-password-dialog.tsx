@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -18,18 +19,24 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { ApiError, CSRF_COOKIE_NAME, postJson } from "@/lib/api-client";
 
-const formSchema = z
-  .object({
-    currentPassword: z.string().min(1, "Enter your current password."),
-    newPassword: z.string().min(1, "Enter a new password."),
-    confirmPassword: z.string().min(1, "Confirm your new password."),
-  })
-  .refine((data) => data.newPassword === data.confirmPassword, {
-    message: "Passwords do not match.",
-    path: ["confirmPassword"],
-  });
+function makeFormSchema(
+  t: (
+    key: "currentRequired" | "newRequired" | "confirmRequired" | "mismatch",
+  ) => string,
+) {
+  return z
+    .object({
+      currentPassword: z.string().min(1, t("currentRequired")),
+      newPassword: z.string().min(1, t("newRequired")),
+      confirmPassword: z.string().min(1, t("confirmRequired")),
+    })
+    .refine((data) => data.newPassword === data.confirmPassword, {
+      message: t("mismatch"),
+      path: ["confirmPassword"],
+    });
+}
 
-type FormValues = z.infer<typeof formSchema>;
+type FormValues = z.infer<ReturnType<typeof makeFormSchema>>;
 
 export function ChangePasswordDialog({
   open,
@@ -38,6 +45,9 @@ export function ChangePasswordDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useTranslations("shell.changePassword");
+  const tc = useTranslations("common");
+  const formSchema = useMemo(() => makeFormSchema(t), [t]);
   const { toast } = useToast();
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -59,7 +69,7 @@ export function ChangePasswordDialog({
         },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Password changed." });
+      toast({ title: t("changed") });
       reset();
       onOpenChange(false);
     } catch (err) {
@@ -72,7 +82,7 @@ export function ChangePasswordDialog({
           setFormError(err.message);
         }
       } else {
-        setFormError("Something went wrong. Try again.");
+        setFormError(t("error"));
       }
     }
   }
@@ -88,16 +98,13 @@ export function ChangePasswordDialog({
       <DialogContent>
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
           <DialogHeader>
-            <DialogTitle>Change password</DialogTitle>
-            <DialogDescription>
-              You&apos;ll stay signed in on this device; every other session is
-              signed out.
-            </DialogDescription>
+            <DialogTitle>{t("title")}</DialogTitle>
+            <DialogDescription>{t("description")}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="currentPassword">Current password</Label>
+              <Label htmlFor="currentPassword">{t("current")}</Label>
               <Input
                 id="currentPassword"
                 type="password"
@@ -112,7 +119,7 @@ export function ChangePasswordDialog({
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="newPassword">New password</Label>
+              <Label htmlFor="newPassword">{t("new")}</Label>
               <Input
                 id="newPassword"
                 type="password"
@@ -127,7 +134,7 @@ export function ChangePasswordDialog({
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm new password</Label>
+              <Label htmlFor="confirmPassword">{t("confirm")}</Label>
               <Input
                 id="confirmPassword"
                 type="password"
@@ -155,10 +162,10 @@ export function ChangePasswordDialog({
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
-              Cancel
+              {tc("cancel")}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Changing…" : "Change password"}
+              {isSubmitting ? t("submitting") : t("submit")}
             </Button>
           </DialogFooter>
         </form>

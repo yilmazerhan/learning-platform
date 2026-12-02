@@ -1,0 +1,23 @@
+{
+  "sessions": {
+    "metaTitle": "Sessions",
+    "title": "Sessions",
+    "loadError": "We couldn't load your sessions. Try again.",
+    "empty": "No active sessions.",
+    "device": "Device",
+    "ipAddress": "IP address",
+    "lastActive": "Last active",
+    "signedInVia": "Signed in via",
+    "unknownDevice": "Unknown device",
+    "thisDevice": "This device",
+    "signOut": "Sign out",
+    "signedOut": "Session signed out.",
+    "confirmTitle": "Sign out this session?",
+    "confirmDescription": "This device will need to sign in again to continue.",
+    "provider": {
+      "LOCAL": "Password",
+      "LDAP": "Directory account (LDAP)",
+      "SAML": "Organization account (SAML)"
+    }
+  }
+}

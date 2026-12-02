@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
+import { useLocale, useTranslations } from "next-intl";
 import { MonitorSmartphone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import {
 import { EmptyState } from "@/components/app/empty-state";
 import { ErrorState } from "@/components/app/error-state";
 import { ConfirmationDialog } from "@/components/app/confirmation-dialog";
+import { dateFnsLocale } from "@/i18n/date-fns";
 import { useToast } from "@/hooks/use-toast";
 import {
   ApiError,
@@ -36,6 +38,9 @@ interface SessionRow {
 }
 
 export function SessionsList() {
+  const t = useTranslations("account.sessions");
+  const tc = useTranslations("common");
+  const locale = useLocale();
   const { toast } = useToast();
   const [sessions, setSessions] = useState<SessionRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +53,7 @@ export function SessionsList() {
       const data = await getJson<SessionRow[]>("/api/v1/auth/sessions");
       setSessions(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong.");
+      setError(err instanceof ApiError ? err.message : tc("genericError"));
     }
   }
 
@@ -66,11 +71,11 @@ export function SessionsList() {
       setSessions(
         (prev) => prev?.filter((s) => s.id !== revokeTarget.id) ?? null,
       );
-      toast({ title: "Session signed out." });
+      toast({ title: t("signedOut") });
       setRevokeTarget(null);
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Something went wrong.",
+        title: err instanceof ApiError ? err.message : tc("genericError"),
         variant: "destructive",
       });
     } finally {
@@ -80,9 +85,9 @@ export function SessionsList() {
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!sessions)
-    return <p className="text-muted-foreground text-sm">Loading…</p>;
+    return <p className="text-muted-foreground text-sm">{tc("loading")}</p>;
   if (sessions.length === 0) {
-    return <EmptyState icon={MonitorSmartphone} title="No active sessions." />;
+    return <EmptyState icon={MonitorSmartphone} title={t("empty")} />;
   }
 
   return (
@@ -90,31 +95,32 @@ export function SessionsList() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Device</TableHead>
-            <TableHead>IP address</TableHead>
-            <TableHead>Last active</TableHead>
-            <TableHead>Signed in via</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead>{t("device")}</TableHead>
+            <TableHead>{t("ipAddress")}</TableHead>
+            <TableHead>{t("lastActive")}</TableHead>
+            <TableHead>{t("signedInVia")}</TableHead>
+            <TableHead className="text-right">{tc("actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {sessions.map((session) => (
             <TableRow key={session.id}>
               <TableCell className="max-w-xs truncate">
-                {session.userAgent ?? "Unknown device"}
+                {session.userAgent ?? t("unknownDevice")}
               </TableCell>
               <TableCell>{session.ipAddress ?? "—"}</TableCell>
               <TableCell>
                 {formatDistanceToNow(new Date(session.lastSeenAt), {
                   addSuffix: true,
+                  locale: dateFnsLocale(locale),
                 })}
                 {session.isCurrent && (
                   <Badge variant="secondary" className="ml-2">
-                    This device
+                    {t("thisDevice")}
                   </Badge>
                 )}
               </TableCell>
-              <TableCell>{session.authProvider}</TableCell>
+              <TableCell>{t(`provider.${session.authProvider}`)}</TableCell>
               <TableCell className="text-right">
                 {!session.isCurrent && (
                   <Button
@@ -122,7 +128,7 @@ export function SessionsList() {
                     size="sm"
                     onClick={() => setRevokeTarget(session)}
                   >
-                    Sign out
+                    {t("signOut")}
                   </Button>
                 )}
               </TableCell>
@@ -134,9 +140,9 @@ export function SessionsList() {
       <ConfirmationDialog
         open={revokeTarget !== null}
         onOpenChange={(open) => !open && setRevokeTarget(null)}
-        title="Sign out this session?"
-        description="This device will need to sign in again to continue."
-        confirmLabel="Sign out"
+        title={t("confirmTitle")}
+        description={t("confirmDescription")}
+        confirmLabel={t("signOut")}
         variant="destructive"
         isConfirming={isRevoking}
         onConfirm={handleRevoke}

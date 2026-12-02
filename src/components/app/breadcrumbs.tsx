@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { ChevronRight } from "lucide-react";
 
 export interface BreadcrumbItem {
@@ -8,10 +9,11 @@ export interface BreadcrumbItem {
 
 /** UI_UX_SPEC.md §3 — breadcrumbs on every page below the top level. */
 export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
+  const t = useTranslations("shell");
   if (items.length === 0) return null;
 
   return (
-    <nav aria-label="Breadcrumb" className="text-muted-foreground text-sm">
+    <nav aria-label={t("breadcrumb")} className="text-muted-foreground text-sm">
       <ol className="flex flex-wrap items-center gap-1.5">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;

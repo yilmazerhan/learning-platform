@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,12 +11,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError, postJson } from "@/lib/api-client";
 
-const formSchema = z.object({
-  identifier: z.string().trim().min(1, "E-posta veya kullanıcı adınızı girin."),
-  password: z.string().min(1, "Parolanızı girin."),
-});
+function makeFormSchema(
+  t: (key: "identifierRequired" | "passwordRequired") => string,
+) {
+  return z.object({
+    identifier: z.string().trim().min(1, t("identifierRequired")),
+    password: z.string().min(1, t("passwordRequired")),
+  });
+}
 
-type FormValues = z.infer<typeof formSchema>;
+type FormValues = z.infer<ReturnType<typeof makeFormSchema>>;
 
 export function LoginForm({
   passwordEnabled,
@@ -24,7 +29,9 @@ export function LoginForm({
   passwordEnabled: boolean;
   samlEnabled: boolean;
 }) {
+  const t = useTranslations("auth.login");
   const router = useRouter();
+  const formSchema = useMemo(() => makeFormSchema(t), [t]);
   const [formError, setFormError] = useState<string | null>(null);
 
   const {
@@ -43,7 +50,7 @@ export function LoginForm({
       if (err instanceof ApiError) {
         setFormError(err.message);
       } else {
-        setFormError("Bir sorun oluştu. Lütfen tekrar deneyin.");
+        setFormError(t("error"));
       }
     }
   }
@@ -58,7 +65,7 @@ export function LoginForm({
             noValidate
           >
             <div className="space-y-2">
-              <Label htmlFor="identifier">E-posta veya kullanıcı adı</Label>
+              <Label htmlFor="identifier">{t("identifier")}</Label>
               <Input
                 id="identifier"
                 type="text"
@@ -73,7 +80,7 @@ export function LoginForm({
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Parola</Label>
+              <Label htmlFor="password">{t("password")}</Label>
               <Input
                 id="password"
                 type="password"
@@ -95,7 +102,7 @@ export function LoginForm({
             )}
 
             <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? "Giriş yapılıyor…" : "Giriş yap"}
+              {isSubmitting ? t("submitting") : t("submit")}
             </Button>
           </form>
 
@@ -104,7 +111,7 @@ export function LoginForm({
               href="/forgot-password"
               className="text-muted-foreground text-sm hover:underline"
             >
-              Parolamı unuttum
+              {t("forgot")}
             </a>
           </div>
         </>
@@ -119,13 +126,13 @@ export function LoginForm({
               </div>
               <div className="relative flex justify-center text-xs uppercase">
                 <span className="bg-background text-muted-foreground px-2">
-                  veya
+                  {t("or")}
                 </span>
               </div>
             </div>
           )}
           <Button variant="outline" className="w-full" asChild>
-            <a href="/api/v1/auth/saml/login">Kurum hesabınızla giriş yapın</a>
+            <a href="/api/v1/auth/saml/login">{t("saml")}</a>
           </Button>
         </>
       )}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { format } from "date-fns";
+import { useFormatter, useTranslations } from "next-intl";
 import { Bell, BellOff } from "lucide-react";
 import type { NotificationDto } from "@/modules/notifications";
 import { getJson, postJson, CSRF_COOKIE_NAME } from "@/lib/api-client";
@@ -26,6 +26,8 @@ function entityHref(notification: NotificationDto): string | null {
 
 /** UI_UX_SPEC.md §3's shell bell — real unread count and a recent-items dropdown, polled rather than pushed (no realtime transport in this on-premise stack). */
 export function NotificationBell() {
+  const t = useTranslations("notifications.bell");
+  const format = useFormatter();
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -85,8 +87,8 @@ export function NotificationBell() {
           size="icon"
           aria-label={
             unreadCount > 0
-              ? `Notifications (${unreadCount} unread)`
-              : "Notifications"
+              ? t("labelUnread", { count: unreadCount })
+              : t("label")
           }
           className="relative"
         >
@@ -99,9 +101,9 @@ export function NotificationBell() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
-        <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+        <DropdownMenuLabel>{t("label")}</DropdownMenuLabel>
         {loaded && notifications.length === 0 ? (
-          <EmptyState icon={BellOff} title="No notifications yet" />
+          <EmptyState icon={BellOff} title={t("empty")} />
         ) : (
           <div className="max-h-80 space-y-1 overflow-y-auto p-1">
             {notifications.map((notification) => {
@@ -115,7 +117,12 @@ export function NotificationBell() {
                     {notification.body}
                   </span>
                   <span className="text-muted-foreground text-xs">
-                    {format(new Date(notification.createdAt), "d MMM, HH:mm")}
+                    {format.dateTime(new Date(notification.createdAt), {
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
                   </span>
                 </div>
               );
@@ -145,7 +152,7 @@ export function NotificationBell() {
           href="/notifications"
           className="text-primary block p-2 text-center text-sm hover:underline"
         >
-          View all notifications
+          {t("viewAll")}
         </Link>
       </DropdownMenuContent>
     </DropdownMenu>

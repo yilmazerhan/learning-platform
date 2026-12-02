@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { KeyRound, LogOut, MonitorSmartphone } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ export function UserMenu({
   email: string;
   authProvider: AuthProvider;
 }) {
+  const t = useTranslations("shell.userMenu");
   const router = useRouter();
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
@@ -82,25 +84,25 @@ export function UserMenu({
               }}
             >
               <KeyRound aria-hidden />
-              Parolayı değiştir
+              {t("changePassword")}
             </DropdownMenuItem>
           )}
           <DropdownMenuItem asChild>
             <Link href="/account/sessions">
               <MonitorSmartphone aria-hidden />
-              Oturumlar
+              {t("sessions")}
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <a href="/api/v1/me/export" download>
               <Download aria-hidden />
-              Verilerimi indir
+              {t("downloadData")}
             </a>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={handleLogout}>
             <LogOut aria-hidden />
-            Çıkış yap
+            {t("signOut")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

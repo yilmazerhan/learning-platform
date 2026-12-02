@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import {
 } from "@/components/ui/sheet";
 import { NAV_ICONS, type SidebarNavItem } from "@/components/app/sidebar";
 import { Brand, type BrandProps } from "@/components/app/brand";
+import { LanguageSwitcher } from "@/components/app/language-switcher";
 import { NotificationBell } from "@/components/app/notification-bell";
 import { UserMenu } from "@/components/app/user-menu";
 import type { AuthProvider } from "@/generated/prisma/client";
@@ -31,6 +33,7 @@ export function TopBar({
   authProvider: AuthProvider;
   brand: BrandProps;
 }) {
+  const t = useTranslations("shell");
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -41,7 +44,7 @@ export function TopBar({
           variant="ghost"
           size="icon"
           className="lg:hidden"
-          aria-label="Menüyü aç"
+          aria-label={t("openMenu")}
           onClick={() => setMobileNavOpen(true)}
         >
           <Menu aria-hidden />
@@ -53,7 +56,7 @@ export function TopBar({
             </SheetTitle>
           </SheetHeader>
           <nav
-            aria-label="Ana gezinme"
+            aria-label={t("mainNav")}
             className="flex flex-col gap-1 px-2 pb-4"
           >
             {navItems.map((item) => {
@@ -89,6 +92,7 @@ export function TopBar({
       <div className="max-w-md flex-1" />
 
       <div className="ml-auto flex items-center gap-1">
+        <LanguageSwitcher className="mr-1" />
         <NotificationBell />
         <UserMenu
           displayName={displayName}

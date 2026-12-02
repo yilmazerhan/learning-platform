@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,14 +11,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError, postJson } from "@/lib/api-client";
 
-const formSchema = z.object({
-  newPassword: z.string().min(1, "Yeni parolanızı girin."),
-});
+function makeFormSchema(t: (key: "newPasswordRequired") => string) {
+  return z.object({
+    newPassword: z.string().min(1, t("newPasswordRequired")),
+  });
+}
 
-type FormValues = z.infer<typeof formSchema>;
+type FormValues = z.infer<ReturnType<typeof makeFormSchema>>;
 
 export function ResetPasswordForm() {
+  const t = useTranslations("auth.reset");
   const router = useRouter();
+  const formSchema = useMemo(() => makeFormSchema(t), [t]);
   const token = useSearchParams().get("token");
   const [formError, setFormError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -30,7 +35,7 @@ export function ResetPasswordForm() {
 
   async function onSubmit(values: FormValues) {
     if (!token) {
-      setFormError("Bu sıfırlama bağlantısı eksik.");
+      setFormError(t("missingToken"));
       return;
     }
     setFormError(null);
@@ -46,7 +51,7 @@ export function ResetPasswordForm() {
         const detail = err.details?.map((d) => d.message).join(" ");
         setFormError(detail || err.message);
       } else {
-        setFormError("Bir sorun oluştu. Lütfen tekrar deneyin.");
+        setFormError(t("error"));
       }
     }
   }
@@ -54,7 +59,7 @@ export function ResetPasswordForm() {
   if (!token) {
     return (
       <p role="alert" className="text-destructive text-center text-sm">
-        Bu parola sıfırlama bağlantısı geçersiz veya süresi dolmuş.
+        {t("invalidLink")}
       </p>
     );
   }
@@ -62,7 +67,7 @@ export function ResetPasswordForm() {
   if (done) {
     return (
       <p role="status" className="text-center text-sm">
-        Parolanız sıfırlandı. Girişe yönlendiriliyorsunuz…
+        {t("done")}
       </p>
     );
   }
@@ -70,7 +75,7 @@ export function ResetPasswordForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       <div className="space-y-2">
-        <Label htmlFor="newPassword">Yeni parola</Label>
+        <Label htmlFor="newPassword">{t("newPassword")}</Label>
         <Input
           id="newPassword"
           type="password"
@@ -92,7 +97,7 @@ export function ResetPasswordForm() {
       )}
 
       <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? "Sıfırlanıyor…" : "Parolayı sıfırla"}
+        {isSubmitting ? t("submitting") : t("submit")}
       </Button>
     </form>
   );

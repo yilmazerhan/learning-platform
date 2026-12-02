@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { format, isToday, isYesterday } from "date-fns";
+import { isToday, isYesterday } from "date-fns";
+import { useFormatter, useTranslations } from "next-intl";
 import { BellOff } from "lucide-react";
 import type {
   NotificationDto,
@@ -22,17 +23,6 @@ import { useToast } from "@/hooks/use-toast";
 
 /** UI_UX_SPEC.md §6: tabs All/Unread, grouped by day, mark-all, and per-type in-app/email preferences. */
 
-const TYPE_LABELS: Record<NotificationDto["type"], string> = {
-  ASSIGNMENT_CREATED: "Yeni atamalar",
-  ASSIGNMENT_DUE_SOON: "Yaklaşan son tarihler",
-  ASSIGNMENT_OVERDUE: "Geciken atamalar",
-  ASSIGNMENT_CANCELLED: "İptal edilen atamalar",
-  COURSE_REVIEW_REQUESTED: "İncelemeye gönderilen kurslar",
-  COURSE_APPROVED: "Onaylanan kurslar",
-  COURSE_CHANGES_REQUESTED: "Düzeltme istenen kurslar",
-  CERTIFICATE_ISSUED: "Verilen sertifikalar",
-};
-
 function entityHref(notification: NotificationDto): string | null {
   if (notification.entityType === "certificates") return "/certificates";
   if (notification.entityType === "course_review")
@@ -42,14 +32,9 @@ function entityHref(notification: NotificationDto): string | null {
     : null;
 }
 
-function dayLabel(date: Date): string {
-  if (isToday(date)) return "Today";
-  if (isYesterday(date)) return "Yesterday";
-  return format(date, "d MMMM yyyy");
-}
-
 function groupByDay(
   notifications: NotificationDto[],
+  dayLabel: (date: Date) => string,
 ): { label: string; items: NotificationDto[] }[] {
   const groups: { label: string; items: NotificationDto[] }[] = [];
   for (const notification of notifications) {
@@ -71,6 +56,8 @@ function NotificationRow({
   notification: NotificationDto;
   onOpen: (notification: NotificationDto) => void;
 }) {
+  const t = useTranslations("notifications");
+  const format = useFormatter();
   const href = entityHref(notification);
   const unread = !notification.readAt;
 
@@ -82,14 +69,17 @@ function NotificationRow({
         <span className="text-sm font-medium">{notification.title}</span>
         {unread && (
           <span
-            aria-label="Unread"
+            aria-label={t("unread")}
             className="bg-primary size-2 shrink-0 rounded-full"
           />
         )}
       </div>
       <p className="text-muted-foreground text-sm">{notification.body}</p>
       <span className="text-muted-foreground text-xs">
-        {format(new Date(notification.createdAt), "d MMM yyyy, HH:mm")}
+        {format.dateTime(new Date(notification.createdAt), {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })}
       </span>
     </div>
   );
@@ -124,24 +114,29 @@ function PreferencesPanel({
     value: boolean,
   ) => void;
 }) {
+  const t = useTranslations("notifications");
   return (
     <div className="overflow-x-auto rounded-md border">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b">
-            <th className="p-2 text-left font-medium">Notification</th>
-            <th className="p-2 text-left font-medium">In-app</th>
-            <th className="p-2 text-left font-medium">Email</th>
+            <th className="p-2 text-left font-medium">
+              {t("colNotification")}
+            </th>
+            <th className="p-2 text-left font-medium">{t("colInApp")}</th>
+            <th className="p-2 text-left font-medium">{t("colEmail")}</th>
           </tr>
         </thead>
         <tbody>
           {preferences.map((pref) => (
             <tr key={pref.type} className="border-b last:border-0">
-              <td className="p-2">{TYPE_LABELS[pref.type]}</td>
+              <td className="p-2">{t(`types.${pref.type}`)}</td>
               <td className="p-2">
                 <input
                   type="checkbox"
-                  aria-label={`${TYPE_LABELS[pref.type]} in-app`}
+                  aria-label={t("inAppLabel", {
+                    type: t(`types.${pref.type}`),
+                  })}
                   checked={pref.inAppEnabled}
                   onChange={(e) =>
                     onToggle(pref.type, "inAppEnabled", e.target.checked)
@@ -151,7 +146,9 @@ function PreferencesPanel({
               <td className="p-2">
                 <input
                   type="checkbox"
-                  aria-label={`${TYPE_LABELS[pref.type]} email`}
+                  aria-label={t("emailLabel", {
+                    type: t(`types.${pref.type}`),
+                  })}
                   checked={pref.emailEnabled}
                   onChange={(e) =>
                     onToggle(pref.type, "emailEnabled", e.target.checked)
@@ -167,6 +164,8 @@ function PreferencesPanel({
 }
 
 export function NotificationsView() {
+  const t = useTranslations("notifications");
+  const format = useFormatter();
   const { toast } = useToast();
   const [filter, setFilter] = useState<NotificationFilter>("all");
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
@@ -181,7 +180,7 @@ export function NotificationsView() {
       .then(setNotifications)
       .catch(() =>
         toast({
-          title: "Couldn't load notifications.",
+          title: t("loadFailed"),
           variant: "destructive",
         }),
       )
@@ -197,7 +196,7 @@ export function NotificationsView() {
     getJson<NotificationPreferenceDto[]>("/api/v1/notifications/preferences")
       .then(setPreferences)
       .catch(() =>
-        toast({ title: "Couldn't load preferences.", variant: "destructive" }),
+        toast({ title: t("preferencesLoadFailed"), variant: "destructive" }),
       );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- toast identity is stable enough here.
   }, []);
@@ -225,7 +224,7 @@ export function NotificationsView() {
     // Re-fetch rather than patch in place: the "Unread" tab's list must
     // actually empty out once everything in it is read.
     load(filter);
-    toast({ title: "All notifications marked as read." });
+    toast({ title: t("allMarkedRead") });
   }
 
   function togglePreference(
@@ -243,13 +242,17 @@ export function NotificationsView() {
       preferences: [{ type, [field]: value }],
     }).catch(() =>
       toast({
-        title: "Couldn't save that preference.",
+        title: t("preferenceSaveFailed"),
         variant: "destructive",
       }),
     );
   }
 
-  const groups = groupByDay(notifications);
+  const groups = groupByDay(notifications, (date) => {
+    if (isToday(date)) return t("today");
+    if (isYesterday(date)) return t("yesterday");
+    return format.dateTime(date, { dateStyle: "long" });
+  });
   const hasUnread = notifications.some((n) => !n.readAt);
 
   return (
@@ -260,8 +263,8 @@ export function NotificationsView() {
       >
         <div className="flex items-center justify-between gap-2">
           <TabsList>
-            <TabsTrigger value="all">All</TabsTrigger>
-            <TabsTrigger value="unread">Unread</TabsTrigger>
+            <TabsTrigger value="all">{t("tabAll")}</TabsTrigger>
+            <TabsTrigger value="unread">{t("tabUnread")}</TabsTrigger>
           </TabsList>
           <Button
             type="button"
@@ -270,15 +273,15 @@ export function NotificationsView() {
             onClick={markAllRead}
             disabled={!hasUnread}
           >
-            Mark all as read
+            {t("markAllRead")}
           </Button>
         </div>
 
         <TabsContent value={filter} className="space-y-4">
           {loading ? (
-            <p className="text-muted-foreground text-sm">Loading…</p>
+            <p className="text-muted-foreground text-sm">{t("loading")}</p>
           ) : groups.length === 0 ? (
-            <EmptyState icon={BellOff} title="No notifications here." />
+            <EmptyState icon={BellOff} title={t("emptyHere")} />
           ) : (
             groups.map((group) => (
               <div key={group.label} className="space-y-2">
@@ -301,7 +304,7 @@ export function NotificationsView() {
       </Tabs>
 
       <div className="space-y-2">
-        <h2 className="text-sm font-medium">Preferences</h2>
+        <h2 className="text-sm font-medium">{t("preferences")}</h2>
         <PreferencesPanel
           preferences={preferences}
           onToggle={togglePreference}

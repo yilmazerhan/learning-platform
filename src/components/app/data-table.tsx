@@ -8,6 +8,7 @@
  * against. Same reasoning as the Prisma 7.10 pin in Phase 3.
  */
 import * as React from "react";
+import { useTranslations } from "next-intl";
 import {
   type ColumnDef,
   type SortingState,
@@ -51,12 +52,13 @@ import { EmptyState } from "@/components/app/empty-state";
 export function DataTable<TData, TValue>({
   columns,
   data,
-  emptyMessage = "No results.",
+  emptyMessage,
 }: {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
   emptyMessage?: string;
 }) {
+  const t = useTranslations("dataTable");
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>({});
@@ -79,7 +81,7 @@ export function DataTable<TData, TValue>({
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm">
               <Settings2 aria-hidden />
-              Columns
+              {t("columns")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -162,7 +164,10 @@ export function DataTable<TData, TValue>({
             ) : (
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-32">
-                  <EmptyState icon={Inbox} title={emptyMessage} />
+                  <EmptyState
+                    icon={Inbox}
+                    title={emptyMessage ?? t("noResults")}
+                  />
                 </TableCell>
               </TableRow>
             )}
@@ -172,8 +177,10 @@ export function DataTable<TData, TValue>({
 
       <div className="flex items-center justify-between">
         <p className="text-muted-foreground text-sm">
-          Page {table.getState().pagination.pageIndex + 1} of{" "}
-          {Math.max(1, table.getPageCount())}
+          {t("pageOf", {
+            page: table.getState().pagination.pageIndex + 1,
+            total: Math.max(1, table.getPageCount()),
+          })}
         </p>
         <div className="flex gap-2">
           <Button
@@ -182,7 +189,7 @@ export function DataTable<TData, TValue>({
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
-            Previous
+            {t("previous")}
           </Button>
           <Button
             variant="outline"
@@ -190,7 +197,7 @@ export function DataTable<TData, TValue>({
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
-            Next
+            {t("next")}
           </Button>
         </div>
       </div>

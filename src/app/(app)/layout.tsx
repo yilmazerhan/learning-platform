@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { getServerSessionContext } from "@/server/http/request-context";
 import { loadAuthorizedUser, PERMISSIONS } from "@/modules/authorization";
 import { getLogoInfo, getPlatformName } from "@/modules/branding";
@@ -39,6 +40,7 @@ export default async function AppLayout({
   if (!sessionContext) {
     redirect("/login");
   }
+  const t = await getTranslations("shell");
   const { user } = sessionContext;
   // The notice must be acknowledged (again, when it is replaced) before the platform is used.
   if (!(await getNotice(user.id)).accepted) redirect("/consent");
@@ -49,31 +51,47 @@ export default async function AppLayout({
   ]);
 
   const navItems: SidebarNavItem[] = [
-    { label: "Ana sayfa", href: "/dashboard", iconId: "dashboard" },
-    { label: "Katalog", href: "/catalog", iconId: "catalog" },
-    { label: "Sertifikalar", href: "/certificates", iconId: "certificates" },
+    { label: t("nav.dashboard"), href: "/dashboard", iconId: "dashboard" },
+    { label: t("nav.catalog"), href: "/catalog", iconId: "catalog" },
+    {
+      label: t("nav.certificates"),
+      href: "/certificates",
+      iconId: "certificates",
+    },
     ...(authz.permissions.has("ENROLLMENT_ASSIGN")
       ? [
           {
-            label: "Atamalar",
+            label: t("nav.assignments"),
             href: "/assignments",
             iconId: "assignments" as const,
           },
         ]
       : []),
     ...(authz.permissions.has("COURSE_VIEW")
-      ? [{ label: "Kurslarım", href: "/courses", iconId: "courses" as const }]
+      ? [
+          {
+            label: t("nav.courses"),
+            href: "/courses",
+            iconId: "courses" as const,
+          },
+        ]
       : []),
     {
-      label: "Bildirimler",
+      label: t("nav.notifications"),
       href: "/notifications",
       iconId: "notifications",
     },
     ...(authz.permissions.has("REPORT_VIEW")
-      ? [{ label: "Raporlar", href: "/reports", iconId: "reports" as const }]
+      ? [
+          {
+            label: t("nav.reports"),
+            href: "/reports",
+            iconId: "reports" as const,
+          },
+        ]
       : []),
     ...(ADMIN_PERMISSION_KEYS.some((key) => authz.permissions.has(key))
-      ? [{ label: "Yönetim", href: "/admin", iconId: "admin" as const }]
+      ? [{ label: t("nav.admin"), href: "/admin", iconId: "admin" as const }]
       : []),
   ];
 

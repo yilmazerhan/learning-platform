@@ -1,0 +1,45 @@
+{
+  "nav": {
+    "dashboard": "Home",
+    "catalog": "Catalog",
+    "certificates": "Certificates",
+    "assignments": "Assignments",
+    "courses": "My courses",
+    "notifications": "Notifications",
+    "reports": "Reports",
+    "admin": "Administration"
+  },
+  "mainNav": "Main navigation",
+  "collapseMenu": "Collapse menu",
+  "expandMenu": "Expand menu",
+  "collapse": "Collapse",
+  "openMenu": "Open menu",
+  "breadcrumb": "Breadcrumb",
+  "userMenu": {
+    "changePassword": "Change password",
+    "sessions": "Sessions",
+    "downloadData": "Download my data",
+    "signOut": "Sign out"
+  },
+  "changePassword": {
+    "title": "Change password",
+    "description": "You'll stay signed in on this device; every other session is signed out.",
+    "current": "Current password",
+    "currentRequired": "Enter your current password.",
+    "new": "New password",
+    "newRequired": "Enter a new password.",
+    "confirm": "Confirm new password",
+    "confirmRequired": "Confirm your new password.",
+    "mismatch": "Passwords do not match.",
+    "submit": "Change password",
+    "submitting": "Changing…",
+    "changed": "Password changed.",
+    "error": "Something went wrong. Try again."
+  },
+  "errorReference": "Reference: {id}",
+  "health": {
+    "healthy": "Healthy",
+    "degraded": "Degraded",
+    "down": "Down"
+  }
+}

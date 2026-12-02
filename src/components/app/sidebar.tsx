@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   BarChart3,
   BookOpen,
@@ -56,6 +57,7 @@ function isActive(pathname: string, href: string): boolean {
 }
 
 export function SidebarNav({ items }: { items: SidebarNavItem[] }) {
+  const t = useTranslations("shell");
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
 
@@ -79,7 +81,7 @@ export function SidebarNav({ items }: { items: SidebarNavItem[] }) {
 
   return (
     <nav
-      aria-label="Ana gezinme"
+      aria-label={t("mainNav")}
       className={cn(
         "bg-sidebar text-sidebar-foreground flex h-full flex-col justify-between border-r border-white/10 py-3 transition-[width]",
         collapsed ? "w-16" : "w-56",
@@ -125,7 +127,7 @@ export function SidebarNav({ items }: { items: SidebarNavItem[] }) {
           type="button"
           onClick={toggleCollapsed}
           aria-pressed={collapsed}
-          aria-label={collapsed ? "Menüyü genişlet" : "Menüyü daralt"}
+          aria-label={collapsed ? t("expandMenu") : t("collapseMenu")}
           className={cn(
             "text-sidebar-muted flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-white/10 hover:text-white focus-visible:outline-[var(--yellow)]",
             collapsed && "justify-center",
@@ -136,7 +138,7 @@ export function SidebarNav({ items }: { items: SidebarNavItem[] }) {
           ) : (
             <>
               <ChevronLeft className="size-4" aria-hidden />
-              <span aria-hidden>Daralt</span>
+              <span aria-hidden>{t("collapse")}</span>
             </>
           )}
         </button>

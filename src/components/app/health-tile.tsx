@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { HealthStatus } from "@/server/health";
 
 const STATUS_CONFIG: Record<
   HealthStatus,
-  { icon: typeof CheckCircle2; text: string; label: string }
+  { icon: typeof CheckCircle2; text: string }
 > = {
-  healthy: { icon: CheckCircle2, text: "text-success", label: "Healthy" },
-  degraded: { icon: AlertTriangle, text: "text-warning", label: "Degraded" },
-  down: { icon: XCircle, text: "text-destructive", label: "Down" },
+  healthy: { icon: CheckCircle2, text: "text-success" },
+  degraded: { icon: AlertTriangle, text: "text-warning" },
+  down: { icon: XCircle, text: "text-destructive" },
 };
 
 /** One admin dashboard health tile — UI_UX_SPEC.md §6, linking to the relevant admin page. */
@@ -24,7 +25,8 @@ export function HealthTile({
   detail: string;
   href: string;
 }) {
-  const { icon: Icon, text, label: statusLabel } = STATUS_CONFIG[status];
+  const t = useTranslations("shell.health");
+  const { icon: Icon, text } = STATUS_CONFIG[status];
   return (
     <Link
       href={href}
@@ -37,7 +39,7 @@ export function HealthTile({
             className={`flex items-center gap-1 text-xs font-medium ${text}`}
           >
             <Icon className="size-4" aria-hidden />
-            {statusLabel}
+            {t(status)}
           </span>
         </CardHeader>
         <CardContent>

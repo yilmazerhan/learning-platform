@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
 import { getServerSessionContext } from "@/server/http/request-context";
 import { loadAuthorizedUser } from "@/modules/authorization";
 import { homeFeed, type EnrollmentDto } from "@/modules/enrollment";
 import { Badge } from "@/components/ui/badge";
-import { LEVEL_LABEL, formatDate } from "@/lib/format";
+import { formatDate, levelLabel } from "@/lib/format";
 
 function CourseRow({ e }: { e: EnrollmentDto }) {
+  const t = useTranslations("dashboard");
+  const locale = useLocale();
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2">
       <Link
@@ -16,11 +20,13 @@ function CourseRow({ e }: { e: EnrollmentDto }) {
         {e.courseTitle}
       </Link>
       <span className="flex items-center gap-2 text-sm">
-        <span className="text-muted-foreground">%{e.progressPercent}</span>
-        {e.overdue && <Badge variant="destructive">Gecikti</Badge>}
+        <span className="text-muted-foreground">
+          {t("progress", { percent: e.progressPercent })}
+        </span>
+        {e.overdue && <Badge variant="destructive">{t("overdue")}</Badge>}
         {e.dueAt && (
           <span className="text-muted-foreground">
-            Son tarih: {formatDate(e.dueAt)}
+            {t("dueDate", { date: formatDate(e.dueAt, locale) })}
           </span>
         )}
       </span>
@@ -31,6 +37,8 @@ function CourseRow({ e }: { e: EnrollmentDto }) {
 export default async function DashboardPage() {
   const sessionContext = await getServerSessionContext();
   if (!sessionContext) redirect("/login");
+  const t = await getTranslations("dashboard");
+  const tf = await getTranslations("format");
   const feed = await homeFeed(await loadAuthorizedUser(sessionContext.user.id));
 
   return (
@@ -46,26 +54,29 @@ export default async function DashboardPage() {
         />
         <div className="relative space-y-4">
           <h1 className="font-display text-4xl font-extrabold tracking-tight">
-            Hoş geldiniz, {sessionContext.user.firstName}
+            {t("welcome", { name: sessionContext.user.firstName })}
           </h1>
-          <ul aria-label="Özet" className="flex flex-wrap gap-3 text-sm">
+          <ul
+            aria-label={t("summary")}
+            className="flex flex-wrap gap-3 text-sm"
+          >
             <li className="rounded-md bg-white/10 px-3 py-1.5">
               <strong className="mr-1 font-mono text-lg text-[#E7E84E]">
                 {feed.assigned.length}
               </strong>
-              atanan eğitim
+              {t("assignedCount")}
             </li>
             <li className="rounded-md bg-white/10 px-3 py-1.5">
               <strong className="mr-1 font-mono text-lg text-[#E7E84E]">
                 {feed.inProgress.length}
               </strong>
-              devam eden
+              {t("inProgressCount")}
             </li>
             <li className="rounded-md bg-white/10 px-3 py-1.5">
               <strong className="mr-1 font-mono text-lg text-[#E7E84E]">
                 {feed.completed.length}
               </strong>
-              tamamlanan
+              {t("completedCount")}
             </li>
           </ul>
         </div>
@@ -73,12 +84,10 @@ export default async function DashboardPage() {
 
       <section aria-labelledby="assigned" className="space-y-2">
         <h2 id="assigned" className="text-lg font-semibold">
-          Bana atanan eğitimler
+          {t("assignedHeading")}
         </h2>
         {feed.assigned.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            Size atanmış bir eğitim yok.
-          </p>
+          <p className="text-muted-foreground text-sm">{t("noAssigned")}</p>
         ) : (
           <ul className="bg-card divide-y rounded-lg border px-4">
             {feed.assigned.map((e) => (
@@ -90,13 +99,13 @@ export default async function DashboardPage() {
 
       <section aria-labelledby="in-progress" className="space-y-2">
         <h2 id="in-progress" className="text-lg font-semibold">
-          Devam eden kurslar
+          {t("inProgressHeading")}
         </h2>
         {feed.inProgress.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            Henüz kendi seçtiğiniz bir kurs yok.{" "}
+            {t("noInProgress")}{" "}
             <Link href="/catalog" className="underline">
-              Kataloğa göz atın.
+              {t("browseCatalog")}
             </Link>
           </p>
         ) : (
@@ -111,7 +120,7 @@ export default async function DashboardPage() {
       {feed.completed.length > 0 && (
         <section aria-labelledby="completed" className="space-y-2">
           <h2 id="completed" className="text-lg font-semibold">
-            Tamamlananlar
+            {t("completedHeading")}
           </h2>
           <ul className="bg-card divide-y rounded-lg border px-4">
             {feed.completed.map((e) => (
@@ -123,10 +132,10 @@ export default async function DashboardPage() {
 
       <section aria-labelledby="new-courses" className="space-y-2">
         <h2 id="new-courses" className="text-lg font-semibold">
-          Yeni kurslar
+          {t("newHeading")}
         </h2>
         {feed.newCourses.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Yeni kurs yok.</p>
+          <p className="text-muted-foreground text-sm">{t("noNew")}</p>
         ) : (
           <ul className="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {feed.newCourses.map((c) => (
@@ -138,7 +147,7 @@ export default async function DashboardPage() {
                   {c.title}
                 </Link>
                 <p className="text-muted-foreground text-xs">
-                  {LEVEL_LABEL[c.level]}
+                  {levelLabel(c.level, tf)}
                   {c.categoryName ? ` · ${c.categoryName}` : ""}
                 </p>
               </li>

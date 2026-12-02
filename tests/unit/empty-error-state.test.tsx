@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FileText } from "lucide-react";
 import { EmptyState } from "@/components/app/empty-state";
 import { ErrorState } from "@/components/app/error-state";
+import { renderWithIntl } from "../support/intl";
 
 describe("EmptyState", () => {
   it("renders the explanation and an optional action", () => {
-    render(
+    renderWithIntl(
       <EmptyState
         icon={FileText}
         title="No posts yet — create your first post"
@@ -26,7 +27,7 @@ describe("EmptyState", () => {
 describe("ErrorState", () => {
   it("shows the message, a traceId, and calls onRetry when clicked", async () => {
     const onRetry = vi.fn();
-    render(
+    renderWithIntl(
       <ErrorState
         message="Something went wrong."
         traceId="01J8Z-test"
@@ -38,12 +39,12 @@ describe("ErrorState", () => {
     );
     expect(screen.getByText(/01J8Z-test/)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yeniden dene" }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
   it("omits the Retry button when no onRetry is given", () => {
-    render(<ErrorState message="Something went wrong." />);
+    renderWithIntl(<ErrorState message="Something went wrong." />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

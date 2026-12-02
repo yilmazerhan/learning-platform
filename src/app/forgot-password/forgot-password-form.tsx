@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,13 +10,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { postJson } from "@/lib/api-client";
 
-const formSchema = z.object({
-  email: z.string().email("Geçerli bir e-posta adresi girin."),
-});
+function makeFormSchema(t: (key: "emailInvalid") => string) {
+  return z.object({
+    email: z.string().email(t("emailInvalid")),
+  });
+}
 
-type FormValues = z.infer<typeof formSchema>;
+type FormValues = z.infer<ReturnType<typeof makeFormSchema>>;
 
 export function ForgotPasswordForm() {
+  const t = useTranslations("auth.forgot");
+  const formSchema = useMemo(() => makeFormSchema(t), [t]);
   const [sent, setSent] = useState(false);
 
   const {
@@ -36,8 +41,7 @@ export function ForgotPasswordForm() {
   if (sent) {
     return (
       <p role="status" className="text-center text-sm">
-        Bu e-posta adresine ait bir hesap varsa, sıfırlama bağlantısı
-        gönderildi.
+        {t("sent")}
       </p>
     );
   }
@@ -45,7 +49,7 @@ export function ForgotPasswordForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       <div className="space-y-2">
-        <Label htmlFor="email">E-posta</Label>
+        <Label htmlFor="email">{t("email")}</Label>
         <Input
           id="email"
           type="email"
@@ -58,14 +62,14 @@ export function ForgotPasswordForm() {
         )}
       </div>
       <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? "Gönderiliyor…" : "Sıfırlama bağlantısı gönder"}
+        {isSubmitting ? t("submitting") : t("submit")}
       </Button>
       <div className="text-center">
         <a
           href="/login"
           className="text-muted-foreground text-sm hover:underline"
         >
-          Girişe dön
+          {t("back")}
         </a>
       </div>
     </form>

@@ -1,0 +1,45 @@
+{
+  "nav": {
+    "dashboard": "Ana sayfa",
+    "catalog": "Katalog",
+    "certificates": "Sertifikalar",
+    "assignments": "Atamalar",
+    "courses": "Kurslarım",
+    "notifications": "Bildirimler",
+    "reports": "Raporlar",
+    "admin": "Yönetim"
+  },
+  "mainNav": "Ana gezinme",
+  "collapseMenu": "Menüyü daralt",
+  "expandMenu": "Menüyü genişlet",
+  "collapse": "Daralt",
+  "openMenu": "Menüyü aç",
+  "breadcrumb": "Sayfa yolu",
+  "userMenu": {
+    "changePassword": "Parolayı değiştir",
+    "sessions": "Oturumlar",
+    "downloadData": "Verilerimi indir",
+    "signOut": "Çıkış yap"
+  },
+  "changePassword": {
+    "title": "Parolayı değiştir",
+    "description": "Bu cihazda oturumunuz açık kalır; diğer tüm oturumlar kapatılır.",
+    "current": "Mevcut parola",
+    "currentRequired": "Mevcut parolanızı girin.",
+    "new": "Yeni parola",
+    "newRequired": "Yeni parolanızı girin.",
+    "confirm": "Yeni parolayı onaylayın",
+    "confirmRequired": "Yeni parolanızı onaylayın.",
+    "mismatch": "Parolalar eşleşmiyor.",
+    "submit": "Parolayı değiştir",
+    "submitting": "Değiştiriliyor…",
+    "changed": "Parola değiştirildi.",
+    "error": "Bir şeyler ters gitti. Yeniden deneyin."
+  },
+  "errorReference": "Referans: {id}",
+  "health": {
+    "healthy": "Sağlıklı",
+    "degraded": "Kısmen çalışıyor",
+    "down": "Çalışmıyor"
+  }
+}
