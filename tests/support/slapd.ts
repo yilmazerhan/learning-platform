@@ -164,7 +164,17 @@ index uid eq
   // missing module) the reason is only ever printed here.
   const proc: ChildProcess = spawn(
     "/usr/sbin/slapd",
-    ["-f", conf, "-h", url, "-d", "256", "-u", "root"],
+    [
+      "-f",
+      conf,
+      "-h",
+      url,
+      "-d",
+      "256",
+      // slapd drops to this user at start-up; as root that must be named, and
+      // anyone else cannot switch users (it fails with "Could not set real group id").
+      ...(process.getuid?.() === 0 ? ["-u", "root"] : []),
+    ],
     { stdio: ["ignore", "pipe", "pipe"] },
   );
   let output = "";
