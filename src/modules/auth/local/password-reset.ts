@@ -24,6 +24,9 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+/** A newly created account is PENDING until its owner sets a password with the mailed link. */
+const CAN_SET_PASSWORD: ReadonlySet<string> = new Set(["ACTIVE", "PENDING"]);
+
 /** Always resolves — the route handler returns the same message regardless of the outcome here. */
 export async function requestPasswordReset(
   email: string,
@@ -35,7 +38,7 @@ export async function requestPasswordReset(
   if (
     !user ||
     user.authProvider !== "LOCAL" ||
-    user.status !== "ACTIVE" ||
+    !CAN_SET_PASSWORD.has(user.status) ||
     user.deletedAt
   ) {
     return;
@@ -97,7 +100,7 @@ export async function completePasswordReset(
     token.usedAt ||
     token.expiresAt <= new Date() ||
     token.user.authProvider !== "LOCAL" ||
-    token.user.status !== "ACTIVE" ||
+    !CAN_SET_PASSWORD.has(token.user.status) ||
     token.user.deletedAt
   ) {
     throw new InvalidResetTokenError();
@@ -133,6 +136,8 @@ export async function completePasswordReset(
         mustChangePassword: false,
         failedLoginCount: 0,
         lockedUntil: null,
+        // A new user's first password (the mailed link) is what activates the account.
+        status: "ACTIVE",
       },
     });
     await tx.session.updateMany({

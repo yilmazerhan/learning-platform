@@ -129,6 +129,41 @@ async function isRateLimited(
 /** Failed attempts allowed per address across all accounts, as a multiple of the per-account limit. */
 const IP_LIMIT_FACTOR = 5;
 
+/**
+ * Counts one wrong password against an account and locks it at the threshold.
+ * The row lock makes the count-and-lock decision one step, so parallel wrong
+ * guesses can't each start from the same stale counter. Shared with the
+ * password-change check, which is also a way to guess the current password.
+ */
+export async function recordWrongPassword(
+  userId: string,
+  threshold: number,
+): Promise<{ justLocked: boolean; lockedUntil: Date | null }> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
+    const fresh = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { failedLoginCount: true, lockedUntil: true },
+    });
+    if (fresh.lockedUntil && fresh.lockedUntil > new Date()) {
+      return { justLocked: false, lockedUntil: fresh.lockedUntil };
+    }
+    const failedLoginCount = fresh.failedLoginCount + 1;
+    const justLocked = failedLoginCount >= threshold;
+    const lockedUntil = justLocked
+      ? new Date(Date.now() + config.LOCKOUT_DURATION_MINUTES * 60_000)
+      : null;
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        failedLoginCount: justLocked ? 0 : failedLoginCount,
+        lockedUntil,
+      },
+    });
+    return { justLocked, lockedUntil };
+  });
+}
+
 export interface LoginResult {
   user: User;
   method: "LOCAL" | "LDAP";
@@ -238,31 +273,7 @@ export async function login(input: LoginInput): Promise<LoginResult> {
     const threshold = isDirectory
       ? config.LDAP_LOCKOUT_THRESHOLD
       : config.LOCKOUT_THRESHOLD;
-    // The row lock makes the count-and-lock decision one step, so parallel
-    // wrong guesses can't each start from the same stale counter.
-    const outcome = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
-      const fresh = await tx.user.findUniqueOrThrow({
-        where: { id: user.id },
-        select: { failedLoginCount: true, lockedUntil: true },
-      });
-      if (fresh.lockedUntil && fresh.lockedUntil > new Date()) {
-        return { justLocked: false, lockedUntil: fresh.lockedUntil };
-      }
-      const failedLoginCount = fresh.failedLoginCount + 1;
-      const justLocked = failedLoginCount >= threshold;
-      const lockedUntil = justLocked
-        ? new Date(Date.now() + config.LOCKOUT_DURATION_MINUTES * 60_000)
-        : null;
-      await tx.user.update({
-        where: { id: user.id },
-        data: {
-          failedLoginCount: justLocked ? 0 : failedLoginCount,
-          lockedUntil,
-        },
-      });
-      return { justLocked, lockedUntil };
-    });
+    const outcome = await recordWrongPassword(user.id, threshold);
 
     await settleAttempt(attemptId, {
       userId: user.id,
@@ -299,10 +310,24 @@ export async function login(input: LoginInput): Promise<LoginResult> {
     updateData.passwordHash = await hashPassword(input.password);
   }
 
-  const updated = await prisma.user.update({
-    where: { id: user.id },
-    data: updateData,
+  // A lock committed while this request was verifying the password (a parallel
+  // burst) must still win: re-check it under the row lock before issuing a session.
+  const signedIn = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+    const fresh = await tx.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { lockedUntil: true },
+    });
+    if (fresh.lockedUntil && fresh.lockedUntil > new Date())
+      return { locked: fresh.lockedUntil, user: null };
+    return {
+      locked: null,
+      user: await tx.user.update({ where: { id: user.id }, data: updateData }),
+    };
   });
+  if (!signedIn.user)
+    return refuse("LOCKED_OUT", new AccountLockedError(signedIn.locked));
+  const updated = signedIn.user;
 
   await settleAttempt(attemptId, { userId: user.id, successful: true });
   await writeAudit({

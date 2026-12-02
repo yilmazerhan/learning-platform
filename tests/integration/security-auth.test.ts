@@ -236,10 +236,40 @@ describe("L-4 password change rate limit", () => {
         ),
       );
 
-    for (let i = 0; i < 5; i++) expect((await attempt()).status).toBe(401);
-    const sixth = await attempt();
-    expect(sixth.status).toBe(429);
-    expect(sixth.headers.get("retry-after")).not.toBeNull();
+    // The lockout (a separate control, tested in fix2-auth.test.ts) would end this
+    // session at the same count, so raise it to see the durable rate limit alone.
+    const threshold = config.LOCKOUT_THRESHOLD;
+    config.LOCKOUT_THRESHOLD = 50;
+    try {
+      for (let i = 0; i < 5; i++) expect((await attempt()).status).toBe(401);
+      const sixth = await attempt();
+      expect(sixth.status).toBe(429);
+      expect(sixth.headers.get("retry-after")).not.toBeNull();
+    } finally {
+      config.LOCKOUT_THRESHOLD = threshold;
+    }
+  });
+
+  it("ends the session and locks the account when the guessing reaches the lockout threshold", async () => {
+    const user = await makeUser();
+    await acceptCurrentNotice(user.id);
+    const cookieValue = await sessionFor(user.id);
+    const attempt = () =>
+      changeRoute(
+        jsonRequest(
+          "/api/v1/auth/password/change",
+          { currentPassword: "not-the-password", newPassword: OTHER_PASSWORD },
+          { cookieValue, csrf: true },
+        ),
+      );
+    for (let i = 0; i < config.LOCKOUT_THRESHOLD; i++)
+      expect((await attempt()).status).toBe(401);
+    const after = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+    });
+    expect(after.lockedUntil).not.toBeNull();
+    // The session is gone: the next call is not even authenticated.
+    expect((await attempt()).status).toBe(401);
   });
 });
 

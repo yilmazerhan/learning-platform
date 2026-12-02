@@ -278,6 +278,11 @@ export async function updateUser(
   try {
     await prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id }, data });
+      // A reset link sent to the old address must not outlive the change.
+      if (emailChanged)
+        await tx.passwordResetToken.deleteMany({
+          where: { userId: id, usedAt: null },
+        });
       await writeAudit(
         {
           actorId,
@@ -431,6 +436,9 @@ export async function adminResetPassword(
         lockedUntil: null,
         status: user.status === "PENDING" ? "ACTIVE" : user.status,
       },
+    });
+    await tx.passwordResetToken.deleteMany({
+      where: { userId: id, usedAt: null },
     });
     await tx.session.updateMany({
       where: { userId: id, revokedAt: null },

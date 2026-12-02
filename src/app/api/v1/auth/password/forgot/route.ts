@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { config } from "@/server/config";
+import { after } from "next/server";
 import { jsonError, jsonSuccess } from "@/server/http/envelope";
 import { verifyCsrf } from "@/server/http/csrf";
 import {
@@ -59,7 +60,15 @@ export async function POST(request: NextRequest) {
     windowMs,
   );
   if (byEmail.allowed) {
-    await requestPasswordReset(parsed.data.email, ipAddress);
+    // Do the extra work for an existing account after the answer has gone out,
+    // so response time does not tell which addresses have an account.
+    const work = () =>
+      requestPasswordReset(parsed.data.email, ipAddress).catch(() => {});
+    try {
+      after(work);
+    } catch {
+      await work(); // outside a request scope (tests, scripts)
+    }
   }
 
   return jsonSuccess({ message: await localizeForRequest(NEUTRAL_MESSAGE) });

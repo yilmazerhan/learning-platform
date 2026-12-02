@@ -1,6 +1,8 @@
 /** Authenticated password change — AUTHENTICATION.md §2. */
 import { prisma } from "@/server/db";
+import { config } from "@/server/config";
 import { writeAudit } from "@/modules/audit";
+import { revokeAllUserSessions } from "@/modules/auth/session";
 import type { User } from "@/generated/prisma/client";
 import { hashPassword, verifyPassword } from "./password";
 import { checkPasswordPolicy } from "./password-policy";
@@ -9,6 +11,7 @@ import {
   recordPasswordHistory,
 } from "./password-history";
 import { InvalidCredentialsError, PasswordPolicyError } from "./errors";
+import { recordWrongPassword } from "./login";
 
 export async function changePassword(input: {
   userId: string;
@@ -30,6 +33,21 @@ export async function changePassword(input: {
     input.currentPassword,
   );
   if (!currentOk) {
+    // Guessing the current password is guessing the password: it counts like a failed sign-in.
+    const outcome = await recordWrongPassword(
+      user.id,
+      config.LOCKOUT_THRESHOLD,
+    );
+    await writeAudit({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: outcome.justLocked
+        ? "AUTH_LOCKED_OUT"
+        : "AUTH_PASSWORD_CHANGE_FAILED",
+      entityType: "User",
+      entityId: user.id,
+    });
+    if (outcome.justLocked) await revokeAllUserSessions(user.id, "ADMIN");
     throw new InvalidCredentialsError();
   }
 

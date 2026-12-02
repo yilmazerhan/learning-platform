@@ -92,6 +92,13 @@ export async function setAuthMethod(
       create: { method, enabled },
       update: { enabled },
     });
+    // Disabling a method is often an incident response: its live sessions must end too.
+    if (!enabled) {
+      await tx.session.updateMany({
+        where: { authProvider: method, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason: "ADMIN" },
+      });
+    }
     await writeAudit(
       {
         actorId,
