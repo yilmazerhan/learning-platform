@@ -62,12 +62,10 @@ describe("system metrics", () => {
     expect(m.memory.usedPercent).toBeLessThanOrEqual(100);
     // The program's own volume always exists.
     const app = m.disks.find((d) => d.kind === "application");
-    expect(app).toBeDefined();
-    expect(app!.totalBytes).toBeGreaterThan(0);
-    expect(app!.usedBytes + app!.freeBytes).toBeLessThanOrEqual(
-      app!.totalBytes,
-    );
-    expect(app!.usedPercent).toBeLessThanOrEqual(100);
+    if (!app) throw new Error("no application volume reported");
+    expect(app.totalBytes).toBeGreaterThan(0);
+    expect(app.usedBytes + app.freeBytes).toBeLessThanOrEqual(app.totalBytes);
+    expect(app.usedPercent).toBeLessThanOrEqual(100);
     expect(m.database?.sizeBytes).toBeGreaterThan(0);
     expect(m.process.rssBytes).toBeGreaterThan(0);
     expect(Date.parse(m.sampledAt)).not.toBeNaN();
