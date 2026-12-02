@@ -20,7 +20,10 @@ import {
   putJson,
 } from "@/lib/api-client";
 import { ConfirmationDialog } from "@/components/app/confirmation-dialog";
-import type { CourseDetailDto } from "@/modules/catalog";
+import type {
+  CourseDeletionImpactDto,
+  CourseDetailDto,
+} from "@/modules/catalog";
 import { DetailsPanel } from "./details-panel";
 import { OutlineEditor, type OutlineHandlers } from "./outline-editor";
 import { WorkflowPanel } from "./workflow-panel";
@@ -44,6 +47,8 @@ export function CourseBuilder({
   const [course, setCourse] = useState<CourseDetailDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [purgeImpact, setPurgeImpact] =
+    useState<CourseDeletionImpactDto | null>(null);
 
   // Only the newest request may write the screen: an older response that
   // arrives late would otherwise bring back a layout the user already left.
@@ -171,19 +176,33 @@ export function CourseBuilder({
     },
   };
 
-  async function deleteCourse() {
+  /** Archives, or (permanent) removes the course for good with everything that belongs to it. */
+  async function deleteCourse(permanent = false) {
     try {
-      const result = await deleteJson<{ result: "DELETED" | "ARCHIVED" }>(
-        base,
-        opts,
-      );
+      const result = await deleteJson<{
+        result: "DELETED" | "ARCHIVED" | "PURGED";
+      }>(permanent ? `${base}?permanent=true` : base, opts);
       toast({
         title:
-          result.result === "DELETED"
-            ? t("courseDeleted")
-            : t("courseArchived"),
+          result.result === "ARCHIVED"
+            ? t("courseArchived")
+            : t("courseDeleted"),
       });
       router.push("/courses");
+    } catch (err) {
+      toast({
+        title: err instanceof ApiError ? err.message : t("actionFailed"),
+        variant: "destructive",
+      });
+    }
+  }
+
+  /** The confirmation says what will be lost, so the numbers come from the server first. */
+  async function askPurge() {
+    try {
+      setPurgeImpact(
+        await getJson<CourseDeletionImpactDto>(`${base}/deletion-impact`),
+      );
     } catch (err) {
       toast({
         title: err instanceof ApiError ? err.message : t("actionFailed"),
@@ -220,8 +239,13 @@ export function CourseBuilder({
                 <Eye aria-hidden /> {t("previewAsParticipant")}
               </Link>
             </Button>
-            <Button variant="outline" onClick={() => setConfirmDelete(true)}>
-              {course.deletable ? t("deleteCourse") : t("archiveCourse")}
+            {!course.deletable && (
+              <Button variant="outline" onClick={() => setConfirmDelete(true)}>
+                {t("archiveCourse")}
+              </Button>
+            )}
+            <Button variant="destructive" onClick={askPurge}>
+              {course.deletable ? t("deleteCourse") : t("purgeCourse")}
             </Button>
           </>
         }
@@ -265,14 +289,34 @@ export function CourseBuilder({
       <ConfirmationDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title={course.deletable ? t("deleteTitle") : t("archiveTitle")}
-        description={
-          course.deletable ? t("deleteDescription") : t("archiveDescription")
-        }
-        confirmLabel={course.deletable ? tc("delete") : t("archiveConfirm")}
+        title={t("archiveTitle")}
+        description={t("archiveDescription")}
+        confirmLabel={t("archiveConfirm")}
         cancelLabel={tc("cancel")}
         variant="destructive"
-        onConfirm={deleteCourse}
+        onConfirm={() => deleteCourse(false)}
+      />
+      <ConfirmationDialog
+        open={purgeImpact !== null}
+        onOpenChange={(open) => {
+          if (!open) setPurgeImpact(null);
+        }}
+        title={t("purgeTitle")}
+        description={
+          purgeImpact
+            ? t("purgeDescription", {
+                title: purgeImpact.title,
+                versions: purgeImpact.versions,
+                enrollments: purgeImpact.enrollments,
+                certificates: purgeImpact.certificates,
+                videos: purgeImpact.videos,
+              })
+            : ""
+        }
+        confirmLabel={t("purgeConfirm")}
+        cancelLabel={tc("cancel")}
+        variant="destructive"
+        onConfirm={() => deleteCourse(true)}
       />
     </div>
   );

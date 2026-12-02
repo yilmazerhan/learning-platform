@@ -105,5 +105,9 @@
   "subtitleDeleteLabel": "{title} {label} altyazısını sil",
   "subtitleLanguageLabel": "{title} altyazı dili",
   "subtitleLabelLabel": "{title} altyazı etiketi",
-  "vttFileLabel": "{title} için WebVTT dosyası"
+  "vttFileLabel": "{title} için WebVTT dosyası",
+  "purgeCourse": "Kalıcı olarak sil",
+  "purgeTitle": "Kurs kalıcı olarak silinsin mi?",
+  "purgeDescription": "“{title}” kursu ve ona bağlı her şey kalıcı olarak silinir: {versions} sürüm, {enrollments} kayıt (ilerleme ve sınav sonuçlarıyla), {certificates} sertifika ve {videos} video (dosyalarıyla birlikte). Bu işlem geri alınamaz.",
+  "purgeConfirm": "Kalıcı olarak sil"
 }

@@ -2,6 +2,7 @@ import { protectedHandler } from "@/server/http/handler";
 import {
   deleteOrArchiveCourse,
   getCourse,
+  purgeCourse,
   updateCourse,
   updateCourseSchema,
   type UpdateCourseInput,
@@ -19,10 +20,16 @@ export const PATCH = protectedHandler<UpdateCourseInput, undefined>(
   }),
 );
 
-/** Deletes a never-published course; archives one with history. */
+/**
+ * Without a query: deletes a never-published course, archives one with history.
+ * With `?permanent=true`: removes the course for good, with its learners' records and all its videos.
+ */
 export const DELETE = protectedHandler(
   { permission: "COURSE_DELETE" },
-  async ({ authz, params }) => ({
-    data: await deleteOrArchiveCourse(authz, params.id),
+  async ({ authz, params, request }) => ({
+    data:
+      request.nextUrl.searchParams.get("permanent") === "true"
+        ? await purgeCourse(authz, params.id)
+        : await deleteOrArchiveCourse(authz, params.id),
   }),
 );

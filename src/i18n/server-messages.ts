@@ -600,6 +600,10 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
     tr: "Bu atama zaten iptal edilmiş.",
     en: "This assignment has already been cancelled.",
   },
+  "Bir video hâlâ işleniyor. İşlem bitince tekrar deneyin.": {
+    tr: "Bir video hâlâ işleniyor. İşlem bitince tekrar deneyin.",
+    en: "A video is still being processed. Try again when it has finished.",
+  },
   "En az bir kişi veya grup seçin.": {
     tr: "En az bir kişi veya grup seçin.",
     en: "Select at least one person or group.",

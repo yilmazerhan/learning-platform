@@ -105,5 +105,9 @@
   "subtitleDeleteLabel": "Delete {label} subtitle of {title}",
   "subtitleLanguageLabel": "Subtitle language for {title}",
   "subtitleLabelLabel": "Subtitle label for {title}",
-  "vttFileLabel": "WebVTT file for {title}"
+  "vttFileLabel": "WebVTT file for {title}",
+  "purgeCourse": "Delete permanently",
+  "purgeTitle": "Delete this course permanently?",
+  "purgeDescription": "The course “{title}” and everything that belongs to it will be deleted permanently: {versions} versions, {enrollments} enrollments (with their progress and quiz results), {certificates} certificates and {videos} videos (with their files). This cannot be undone.",
+  "purgeConfirm": "Delete permanently"
 }

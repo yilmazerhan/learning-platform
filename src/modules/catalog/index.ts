@@ -2,6 +2,11 @@
  * Courses, versions, sections, lessons, categories. Public surface of this module.
  */
 export {
+  courseDeletionImpact,
+  purgeCourse,
+  type CourseDeletionImpactDto,
+} from "./purge";
+export {
   addInstructor,
   authorizeLessonEdit,
   lockCourse,
