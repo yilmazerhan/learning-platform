@@ -52,11 +52,17 @@ const PAGES: Record<keyof typeof ACCOUNTS, string[]> = {
     "/courses/:course/edit",
     "/courses/:course/preview",
     "/catalog",
-    "/assignments",
     "/reports",
     "/notifications",
   ],
-  admin: ["/dashboard", "/admin", "/reports", "/courses", "/catalog"],
+  admin: [
+    "/dashboard",
+    "/assignments",
+    "/admin",
+    "/reports",
+    "/courses",
+    "/catalog",
+  ],
 };
 
 function watch(page: Page) {

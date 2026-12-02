@@ -135,7 +135,7 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-md border">
+        <div tabIndex={0} className="overflow-x-auto rounded-md border">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-left">
               <tr>

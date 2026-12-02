@@ -116,7 +116,7 @@ function PreferencesPanel({
 }) {
   const t = useTranslations("notifications");
   return (
-    <div className="overflow-x-auto rounded-md border">
+    <div tabIndex={0} className="overflow-x-auto rounded-md border">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b">

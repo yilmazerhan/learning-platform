@@ -215,7 +215,7 @@ export function ReportsView() {
           {report.rows.length === 0 ? (
             <EmptyState icon={BarChart3} title={t("empty")} />
           ) : (
-            <div className="overflow-x-auto rounded-lg border">
+            <div tabIndex={0} className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
                 <caption className="sr-only">{report.title}</caption>
                 <thead className="bg-muted/50 text-left">

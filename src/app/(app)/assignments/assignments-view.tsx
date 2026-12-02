@@ -390,7 +390,7 @@ export function AssignmentsView() {
         <EmptyState icon={ClipboardList} title={t("empty")} />
       )}
       {rows && rows.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border">
+        <div tabIndex={0} className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-left">
               <tr>

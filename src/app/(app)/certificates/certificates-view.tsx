@@ -31,7 +31,7 @@ function Table({
   const t = useTranslations("certificates");
   const formatter = useFormatter();
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div tabIndex={0} className="overflow-x-auto rounded-lg border">
       <table className="w-full text-sm">
         <thead className="bg-muted/50 text-left">
           <tr>
