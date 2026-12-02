@@ -85,10 +85,14 @@ async function settleAttempt(
 }
 
 /**
- * Counts the attempt just written too, hence `>`. With a known client
- * address the limit is per (email, address) and per address, so a stranger
- * can't keep a chosen person out by hammering their email from elsewhere;
- * the per-account lockout is what stops a distributed guess.
+ * Counts the attempt just written too, hence `>`. Only attempts that did not
+ * succeed count (an in-flight one is still unsettled, so it does too): a
+ * person who signs in correctly must never be held back by earlier successful
+ * sign-ins from the same address, which is the normal picture behind an office
+ * NAT or a proxy. The limit is per (email, address); a separate, wider limit
+ * per address alone stops one machine spraying many accounts without locking
+ * a whole office out over a few typos. The per-account lockout is what stops a
+ * distributed guess.
  */
 async function isRateLimited(
   email: string,
@@ -101,20 +105,29 @@ async function isRateLimited(
     prisma.loginAttempt.count({
       where: {
         email,
+        successful: false,
         createdAt: { gte: windowStart },
         ...(ipAddress ? { ipAddress } : {}),
       },
     }),
     ipAddress
       ? prisma.loginAttempt.count({
-          where: { ipAddress, createdAt: { gte: windowStart } },
+          where: {
+            ipAddress,
+            successful: false,
+            createdAt: { gte: windowStart },
+          },
         })
       : Promise.resolve(0),
   ]);
   return (
-    byEmail > config.RATE_LIMIT_AUTH_MAX || byIp > config.RATE_LIMIT_AUTH_MAX
+    byEmail > config.RATE_LIMIT_AUTH_MAX ||
+    byIp > config.RATE_LIMIT_AUTH_MAX * IP_LIMIT_FACTOR
   );
 }
+
+/** Failed attempts allowed per address across all accounts, as a multiple of the per-account limit. */
+const IP_LIMIT_FACTOR = 5;
 
 export interface LoginResult {
   user: User;

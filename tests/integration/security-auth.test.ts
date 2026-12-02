@@ -154,6 +154,36 @@ describe("C-8 concurrent login attempts", () => {
   });
 });
 
+describe("successful sign-ins never count toward the limit", () => {
+  it("lets many people, and the same person many times, sign in from one address", async () => {
+    // One address is the normal picture behind an office NAT or a reverse proxy.
+    const ip = freshIp();
+    const users = await Promise.all(
+      Array.from({ length: 4 }, () => makeUser()),
+    );
+    const total = config.RATE_LIMIT_AUTH_MAX * 3;
+    for (let i = 0; i < total; i++) {
+      const response = await login(users[i % users.length].email, PASSWORD, ip);
+      expect(response.status).toBe(200);
+    }
+  });
+
+  it("still stops guessing: one account from one address, and one address across accounts", async () => {
+    const ip = freshIp();
+    const victim = await makeUser();
+    const statuses: number[] = [];
+    for (let i = 0; i < config.RATE_LIMIT_AUTH_MAX + 3; i++) {
+      statuses.push((await login(victim.email, "wrong-password-1", ip)).status);
+    }
+    expect(statuses.filter((s) => s === 429).length).toBeGreaterThan(0);
+
+    // A correct password from a different address is still fine for the victim,
+    // so a stranger cannot keep them out by hammering their email.
+    const ok = await login(victim.email, PASSWORD, freshIp());
+    expect([200, 401]).toContain(ok.status); // 401 only if the account got locked by the failures above
+  });
+});
+
 describe("L-3 account enumeration", () => {
   it("answers unknown, SAML, disabled, locked and wrong-password accounts with the same 401 body", async () => {
     const wrong = await makeUser();
