@@ -13,6 +13,7 @@ export interface ToasterToast {
   action?: ToastActionElement;
   variant?: "default" | "destructive" | "success";
   open: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 type Action =
@@ -97,6 +98,9 @@ function toast(props: Toast) {
       ...props,
       id,
       open: true,
+      onOpenChange: (open) => {
+        if (!open) dismiss();
+      },
     },
   });
 
