@@ -23,7 +23,11 @@ import { config } from "@/server/config";
 import { writeAudit } from "@/modules/audit";
 import { createLogger } from "@/server/logger";
 import { getNotice } from "@/modules/privacy";
-import { checkRateLimit, rateLimitedResponse } from "./rate-limit";
+import {
+  checkDbRateLimit,
+  checkRateLimit,
+  rateLimitedResponse,
+} from "./rate-limit";
 import { getClientIp, getSessionContext } from "./request-context";
 import { verifyCsrf } from "./csrf";
 import { jsonError, jsonSuccess } from "./envelope";
@@ -152,7 +156,8 @@ export interface ProtectedHandlerOptions<TInput, TResource> {
   csrf?: { requireToken: boolean };
   permission?: PermissionKey;
   /** A tighter per-person limit for this route, per minute (on top of the general limit for writes). */
-  rateLimit?: { bucket: string; max: number };
+  /** `durable` keeps the count in PostgreSQL (survives restarts, shared by replicas); use it where abuse is a security matter, not on hot paths. */
+  rateLimit?: { bucket: string; max: number; durable?: boolean };
   /** Only the privacy-notice endpoints themselves may be used before the current notice is accepted. */
   allowWithoutConsent?: boolean;
   /** Only the password-change endpoint (and the privacy-notice ones) may be used while an administrator-set password is pending. */
@@ -191,25 +196,30 @@ export function protectedHandler<TInput = undefined, TResource = undefined>(
       actor = { id: user.id, email: user.email };
 
       // Writes are limited per person; a route may ask for a tighter limit of its own.
+      const tooMany = "Çok fazla istek. Biraz bekleyip yeniden deneyin.";
       const writes = !["GET", "HEAD", "OPTIONS"].includes(request.method);
       if (
-        (writes &&
-          !checkRateLimit(
-            `write:${user.id}`,
-            config.RATE_LIMIT_MUTATION_MAX,
-            60_000,
-          )) ||
-        (options.rateLimit &&
-          !checkRateLimit(
-            `${options.rateLimit.bucket}:${user.id}`,
-            options.rateLimit.max,
-            60_000,
-          ))
+        writes &&
+        !checkRateLimit(
+          `write:${user.id}`,
+          config.RATE_LIMIT_MUTATION_MAX,
+          60_000,
+        )
       ) {
-        return rateLimitedResponse(
-          60,
-          "Çok fazla istek. Biraz bekleyip yeniden deneyin.",
-        );
+        return rateLimitedResponse(60, tooMany);
+      }
+      if (options.rateLimit) {
+        const { bucket, max, durable } = options.rateLimit;
+        if (durable) {
+          const verdict = await checkDbRateLimit(bucket, user.id, max, 60_000);
+          if (!verdict.allowed)
+            return rateLimitedResponse(
+              verdict.retryAfterSeconds || 60,
+              tooMany,
+            );
+        } else if (!checkRateLimit(`${bucket}:${user.id}`, max, 60_000)) {
+          return rateLimitedResponse(60, tooMany);
+        }
       }
 
       if (user.mustChangePassword && !options.allowPasswordChangePending) {

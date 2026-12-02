@@ -280,6 +280,32 @@ describe("C-2: GROUP_EDIT cannot join a role-bearing group", () => {
   });
 });
 
+describe("applyGroupRoles leaves the person asking alone in both modes", () => {
+  it("MISSING_ONLY gives the roles to the other members, not to the actor", async () => {
+    // The actor's access comes from the group only: they have no role of their own.
+    const role = await createRole(
+      {
+        key: `SEC_${randomUUID().slice(0, 8).toUpperCase()}`,
+        name: "Group-only access",
+        permissionKeys: ["ROLE_EDIT", "GROUP_EDIT"],
+      },
+      admin.user.id,
+    );
+    roleIds.push(role.id);
+    const group = await localGroup([role.key]);
+    const actor = await newUser("Actor via group");
+    const other = await newUser("Other member");
+    await addGroupMember(group.id, actor.id, admin.user.id);
+    await addGroupMember(group.id, other.id, admin.user.id);
+
+    const result = await applyGroupRoles(group.id, "MISSING_ONLY", actor.id);
+
+    expect(result).toMatchObject({ changed: 1, protectedMembers: 1 });
+    expect((await getUserDetail(other.id)).roleKeys).toEqual([role.key]);
+    expect((await getUserDetail(actor.id)).roleKeys).toEqual([]);
+  });
+});
+
 describe("C-9: the ADMIN role and the last ROLE_EDIT holder", () => {
   it("does not let the system ADMIN role's permissions change", async () => {
     const adminRole = await prisma.role.findUniqueOrThrow({

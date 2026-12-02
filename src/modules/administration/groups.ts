@@ -352,7 +352,10 @@ export async function applyGroupRoles(
   let protectedMembers = 0;
   const targets: Member[] = [];
   for (const m of members) {
-    if (mode === "REPLACE" && isProtected(m, roleKeys, actorId)) {
+    if (
+      m.id === actorId ||
+      (mode === "REPLACE" && isProtected(m, roleKeys, actorId))
+    ) {
       protectedMembers++;
     } else if (mode === "MISSING_ONLY" && m.roleKeys.length > 0) {
       unchanged++;

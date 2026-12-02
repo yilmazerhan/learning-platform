@@ -365,7 +365,11 @@ describe("Applying a group's roles to its members", () => {
     const { actor, group, none, participant, rolesOf } = await setup();
     await setGroupRoles(group.id, ["INSTRUCTOR"], actor.id);
     const result = await applyGroupRoles(group.id, "MISSING_ONLY", actor.id);
-    expect(result).toMatchObject({ changed: 1, unchanged: 3 });
+    expect(result).toMatchObject({
+      changed: 1,
+      unchanged: 2,
+      protectedMembers: 1,
+    });
     expect(await rolesOf(none.id)).toEqual(["INSTRUCTOR"]);
     expect(await rolesOf(participant.id)).toEqual(["PARTICIPANT"]);
   });

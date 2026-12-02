@@ -228,7 +228,13 @@ describe("L-11 / L-14 / C-12 deployment files", () => {
   it("the install script's nginx block does the same and its certificate has no loopback SAN", async () => {
     const script = await text("scripts/install-ubuntu.sh");
     expect(script).toContain("server_tokens off;");
-    expect(script).toMatch(/listen 443 ssl default_server;[\s\S]*?return 444;/);
+    // An unknown Host (the bare IP) goes to the configured name: a fixed target, never the request's own Host.
+    expect(script).toMatch(
+      /listen 443 ssl default_server;[\s\S]*?return 301 https:\/\/\$\{HOST_NAME\}\\\$request_uri;/,
+    );
+    expect(script).toMatch(
+      /listen 80 default_server;[\s\S]*?return 301 https:\/\/\$\{HOST_NAME\}\\\$request_uri;/,
+    );
     expect(script).toContain("client_max_body_size 32m;");
     const staticBlock = /location \/_next\/static\/ \{[\s\S]*?\n    \}/.exec(
       script,

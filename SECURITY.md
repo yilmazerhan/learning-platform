@@ -64,6 +64,6 @@ Ekran kaydı engellenemez; filigran caydırıcıdır. LDAP bind, Entra çok fakt
 
 - `/api/ready`: anonim uzak çağıran yalnızca `status` görür; ayrıntı loopback veya `JOB_VIEW` ile (DEPLOYMENT.md).
 - FFmpeg/ffprobe: `-protocol_whitelist file,pipe`, `-format_whitelist`, 8K sınırı, dönüştürme zaman aşımı (`VIDEO_TRANSCODE_TIMEOUT_SEC`).
-- Nginx: `server_tokens off`, `default_server` ile `444`, `client_max_body_size 32m`, statik dosyalarda HSTS/nosniff yinelenir; Next.js `X-Powered-By` kapalı.
+- Nginx: `server_tokens off`, `default_server` (Docker: `444`; Ubuntu kurulumu: yapılandırılan ada sabit 301), `client_max_body_size 32m`, statik dosyalarda HSTS/nosniff yinelenir; Next.js `X-Powered-By` kapalı.
 - Kendinden imzalı sertifika üretimde önerilmez; kurum CA'sı (DEPLOYMENT.md, Sertifika).
 - Öğrenme bütünlüğü: izleme süresi bütçesi kayıt (enrollment) başınadır (paralel dersler aynı gerçek zamanı sayamaz); sınav başarısızsa ve hak kaldıysa yalnızca puan gösterilir, soru bazlı doğru/yanlış ancak geçilince veya haklar bitince açılır.

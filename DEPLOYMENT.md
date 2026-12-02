@@ -16,7 +16,7 @@ Bileşenler (compose): `nginx`, `app` (Next.js), `worker` (aynı imaj, `npm run 
 
 TLS sonlandırma, HSTS, `client_max_body_size` parça boyutuna göre, uygulama için `proxy_read_timeout`, giriş uçlarında `limit_req`.
 
-Nginx ayarları (nginx/nginx.conf ve `install-ubuntu.sh`'in ürettiği blok): `server_tokens off` (sürüm gizli), tanınmayan `Host` başlığına `default_server` ile `444` (cevap yok), `client_max_body_size 32m` (video parçaları en çok 16 MB), `/_next/static/` konumunda güvenlik başlıkları yinelenir (konumdaki `add_header` üsttekileri iptal eder). Next.js `X-Powered-By` göndermez.
+Nginx ayarları (nginx/nginx.conf ve `install-ubuntu.sh`'in ürettiği blok): `server_tokens off` (sürüm gizli), tanınmayan `Host` başlığı (ör. IP ile erişim) `install-ubuntu.sh` kurulumunda yapılandırılan ada yönlendirilir (301, hedef sabit: istekteki `Host` yansıtılmaz; Docker yapılandırmasında `444`). IP ile `https://` erişimde tarayıcı önce sertifika adı uyuşmazlığı uyarısı verir, çünkü sertifika ad içindir, `client_max_body_size 32m` (video parçaları en çok 16 MB), `/_next/static/` konumunda güvenlik başlıkları yinelenir (konumdaki `add_header` üsttekileri iptal eder). Next.js `X-Powered-By` göndermez.
 
 ## Sertifika (kendinden imzalı sertifika yerine kurum CA'sı)
 

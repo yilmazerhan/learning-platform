@@ -16,7 +16,7 @@ const schema = z.object({
 export const POST = protectedHandler<z.infer<typeof schema>, undefined>(
   {
     schema,
-    rateLimit: { bucket: "password-change", max: 5 },
+    rateLimit: { bucket: "password-change", max: 5, durable: true },
     allowPasswordChangePending: true,
   },
   async ({ session, user, input }) => {
