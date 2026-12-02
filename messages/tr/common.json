@@ -1,0 +1,23 @@
+{
+  "save": "Kaydet",
+  "cancel": "Vazgeç",
+  "delete": "Sil",
+  "edit": "Düzenle",
+  "close": "Kapat",
+  "back": "Geri",
+  "next": "İleri",
+  "loading": "Yükleniyor…",
+  "retry": "Yeniden dene",
+  "search": "Ara",
+  "confirm": "Onayla",
+  "yes": "Evet",
+  "no": "Hayır",
+  "none": "Yok",
+  "actions": "İşlemler",
+  "status": "Durum",
+  "name": "Ad",
+  "email": "E-posta",
+  "saved": "Kaydedildi.",
+  "genericError": "Bir şeyler ters gitti. Lütfen yeniden deneyin.",
+  "unknown": "Bilinmiyor"
+}

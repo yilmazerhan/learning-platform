@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
 import { getPlatformName } from "@/modules/branding";
 import "@fontsource-variable/roboto";
 import "@fontsource-variable/roboto-condensed";
@@ -14,18 +16,20 @@ export async function generateMetadata(): Promise<Metadata> {
   const name = await getPlatformName();
   return {
     title: { default: name, template: `%s — ${name}` },
-    description: "Kurum içi eğitim platformu.",
+    description: (await getTranslations("meta"))("description"),
   };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="tr">
-      <body className="font-sans antialiased">{children}</body>
+    <html lang={await getLocale()}>
+      <body className="font-sans antialiased">
+        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+      </body>
     </html>
   );
 }
