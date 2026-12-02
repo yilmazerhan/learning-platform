@@ -12,6 +12,9 @@ import {
   addLesson,
   addSection,
   createCategory,
+  deleteCategory,
+  updateCategory,
+  listCategories,
   createCourse,
   deleteLesson,
   deleteOrArchiveCourse,
@@ -426,5 +429,60 @@ describe("categories", () => {
     await expect(
       createCategory(instructor.authz, { name: `${name} 2` }),
     ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("can be renamed and reordered, keeping its key; names cannot clash", async () => {
+    const admin = await actor("ADMIN");
+    const instructor = await actor("INSTRUCTOR");
+    const tag = randomUUID().slice(0, 6);
+    const a = await createCategory(admin.authz, { name: `Ilk ${tag}` });
+    const b = await createCategory(admin.authz, { name: `Ikinci ${tag}` });
+    const renamed = await updateCategory(admin.authz, a.id, {
+      name: `Yeni Ad ${tag}`,
+      position: 7,
+    });
+    expect(renamed).toMatchObject({
+      key: a.key,
+      name: `Yeni Ad ${tag}`,
+      position: 7,
+      courseCount: 0,
+    });
+    await expect(
+      updateCategory(admin.authz, b.id, { name: `yeni ad ${tag}` }),
+    ).rejects.toBeInstanceOf(ConflictError);
+    await expect(
+      updateCategory(instructor.authz, a.id, { name: "x" }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await deleteCategory(admin.authz, a.id);
+    await deleteCategory(admin.authz, b.id);
+  });
+
+  it("is deleted only while empty, and the count shows its courses", async () => {
+    const admin = await actor("ADMIN");
+    const instructor = await actor("INSTRUCTOR");
+    const category = await createCategory(admin.authz, {
+      name: `Dolu ${randomUUID().slice(0, 6)}`,
+    });
+    const course = await createCourse(instructor.authz, {
+      title: "Kategorili kurs",
+      categoryId: category.id,
+    });
+    createdCourseIds.push(course.id);
+    const listed = (await listCategories()).find((c) => c.id === category.id);
+    expect(listed?.courseCount).toBe(1);
+    await expect(
+      deleteCategory(admin.authz, category.id),
+    ).rejects.toBeInstanceOf(ConflictError);
+    await expect(
+      deleteCategory(instructor.authz, category.id),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await prisma.course.update({
+      where: { id: course.id },
+      data: { categoryId: null },
+    });
+    await deleteCategory(admin.authz, category.id);
+    expect(
+      await prisma.category.findUnique({ where: { id: category.id } }),
+    ).toBeNull();
   });
 });

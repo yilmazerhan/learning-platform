@@ -2,6 +2,7 @@
 
 import en_account from "../../messages/en/account.json";
 import en_adminAudit from "../../messages/en/adminAudit.json";
+import en_adminCategories from "../../messages/en/adminCategories.json";
 import en_adminDepartments from "../../messages/en/adminDepartments.json";
 import en_adminDirectory from "../../messages/en/adminDirectory.json";
 import en_adminEmail from "../../messages/en/adminEmail.json";
@@ -39,6 +40,7 @@ import en_ui from "../../messages/en/ui.json";
 import en_verify from "../../messages/en/verify.json";
 import tr_account from "../../messages/tr/account.json";
 import tr_adminAudit from "../../messages/tr/adminAudit.json";
+import tr_adminCategories from "../../messages/tr/adminCategories.json";
 import tr_adminDepartments from "../../messages/tr/adminDepartments.json";
 import tr_adminDirectory from "../../messages/tr/adminDirectory.json";
 import tr_adminEmail from "../../messages/tr/adminEmail.json";
@@ -79,6 +81,7 @@ export const catalog = {
   "en": {
     "account": en_account,
     "adminAudit": en_adminAudit,
+    "adminCategories": en_adminCategories,
     "adminDepartments": en_adminDepartments,
     "adminDirectory": en_adminDirectory,
     "adminEmail": en_adminEmail,
@@ -118,6 +121,7 @@ export const catalog = {
   "tr": {
     "account": tr_account,
     "adminAudit": tr_adminAudit,
+    "adminCategories": tr_adminCategories,
     "adminDepartments": tr_adminDepartments,
     "adminDirectory": tr_adminDirectory,
     "adminEmail": tr_adminEmail,

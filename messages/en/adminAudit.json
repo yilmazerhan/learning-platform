@@ -91,6 +91,8 @@
     "USER_ROLE_REMOVED": "User role removed",
     "USER_SESSIONS_REVOKED": "User sessions revoked",
     "USER_UPDATED": "User updated",
-    "VIDEO_UPLOADED": "Video uploaded"
+    "VIDEO_UPLOADED": "Video uploaded",
+    "CATEGORY_UPDATED": "Category updated",
+    "CATEGORY_DELETED": "Category deleted"
   }
 }

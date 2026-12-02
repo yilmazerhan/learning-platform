@@ -95,4 +95,6 @@ export interface CategoryDto {
   key: string;
   name: string;
   position: number;
+  /** Courses filed under it (all statuses). */
+  courseCount: number;
 }

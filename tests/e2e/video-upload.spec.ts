@@ -8,6 +8,7 @@ import { login, readSeededPassword } from "./support/demo-accounts";
 
 let password: string;
 let clip: string;
+let bigClip: string;
 test.beforeAll(() => {
   password = readSeededPassword();
   clip = path.join(mkdtempSync(path.join(tmpdir(), "e2e-video-")), "ders.mp4");
@@ -30,6 +31,40 @@ test.beforeAll(() => {
     "aac",
     "-shortest",
     clip,
+  ]);
+  // ~20 MB of noisy video: more than two upload chunks (8 MB each).
+  bigClip = path.join(path.dirname(clip), "uzun-ders.mp4");
+  execFileSync("ffmpeg", [
+    "-v",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "testsrc=size=1280x720:rate=25:duration=12",
+    "-f",
+    "lavfi",
+    "-i",
+    "sine=frequency=440:duration=12",
+    "-vf",
+    "noise=alls=80:allf=t",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "ultrafast",
+    "-b:v",
+    "14M",
+    "-minrate",
+    "14M",
+    "-maxrate",
+    "14M",
+    "-bufsize",
+    "28M",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-shortest",
+    bigClip,
   ]);
 });
 
@@ -232,4 +267,27 @@ test("a prepared video plays in the preview, with speed ceiling, quality choice,
       await john.request.get(`/api/v1/videos/${videoId}/hls/v0/seg_00000.ts`)
     ).status(),
   ).toBe(404);
+});
+
+test("a video of several chunks uploads completely", async ({ page }) => {
+  await login(page, "jane.manager@example.local", password);
+  await page.goto("/courses");
+  await page
+    .getByRole("button", { name: /Yeni kurs|İlk kursu oluştur/ })
+    .first()
+    .click();
+  await page.getByLabel("Kurs adı").fill(`Uzun video ${Date.now()}`);
+  await page.getByRole("button", { name: "Oluştur" }).click();
+  await page.waitForURL(/\/courses\/[0-9a-f-]+\/edit/);
+  await page.getByLabel("Yeni bölüm başlığı").fill("Giriş");
+  await page.getByRole("button", { name: "Bölüm ekle" }).click();
+  const section = page.getByRole("region", { name: "Bölüm: Giriş" });
+  await section.getByLabel("Giriş bölümüne yeni ders başlığı").fill("Uzun");
+  await section.getByRole("button", { name: "Ders ekle" }).click();
+
+  await section.getByLabel("Uzun için video dosyası").setInputFiles(bigClip);
+  await expect(section.getByText("Sırada bekliyor…")).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(section.getByText("Video yüklenemedi.")).toHaveCount(0);
 });

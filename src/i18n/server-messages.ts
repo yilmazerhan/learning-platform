@@ -131,6 +131,10 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
       en: "This group is imported from the directory; its members and name can only be changed there.",
     },
   "Rol bulunamadı.": { tr: "Rol bulunamadı.", en: "Role not found." },
+  "Bu kategoride kurslar var; önce kursların kategorisini değiştirin.": {
+    tr: "Bu kategoride kurslar var; önce kursların kategorisini değiştirin.",
+    en: "This category has courses; change the courses' category first.",
+  },
   "Grubun uygulanacak bir rolü yok.": {
     tr: "Grubun uygulanacak bir rolü yok.",
     en: "The group has no role to apply.",

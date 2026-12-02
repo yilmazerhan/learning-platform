@@ -10,6 +10,8 @@ export {
   addSection,
   createCategory,
   createCourse,
+  deleteCategory,
+  updateCategory,
   deleteLesson,
   deleteOrArchiveCourse,
   deleteSection,

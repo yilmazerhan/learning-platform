@@ -86,6 +86,14 @@ export const categorySchema = z
   .strict();
 export type CategoryInput = z.infer<typeof categorySchema>;
 
+export const updateCategorySchema = z
+  .object({
+    name: z.string().trim().min(1).max(100).optional(),
+    position: z.number().int().min(0).max(10_000).optional(),
+  })
+  .strict();
+export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
+
 export const transitionSchema = z
   .object({
     action: z.enum([

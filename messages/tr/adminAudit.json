@@ -91,6 +91,8 @@
     "USER_ROLE_REMOVED": "Kullanıcının rolü kaldırıldı",
     "USER_SESSIONS_REVOKED": "Kullanıcı oturumları sonlandırıldı",
     "USER_UPDATED": "Kullanıcı güncellendi",
-    "VIDEO_UPLOADED": "Video yüklendi"
+    "VIDEO_UPLOADED": "Video yüklendi",
+    "CATEGORY_UPDATED": "Kategori güncellendi",
+    "CATEGORY_DELETED": "Kategori silindi"
   }
 }

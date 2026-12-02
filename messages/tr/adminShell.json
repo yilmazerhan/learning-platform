@@ -12,7 +12,8 @@
     "emailTemplates": "E-posta şablonları",
     "notifications": "Bildirimler",
     "jobs": "Arka plan işleri",
-    "auditLogs": "Denetim kaydı"
+    "auditLogs": "Denetim kaydı",
+    "categories": "Kategoriler"
   },
   "userPicker": {
     "placeholder": "Ad veya e-posta ile ara…",

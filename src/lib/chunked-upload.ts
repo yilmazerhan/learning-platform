@@ -5,6 +5,7 @@ import {
   getCsrfToken,
   getJson,
   postJson,
+  unexpectedResponse,
 } from "./api-client";
 
 export interface UploadSessionInfo {
@@ -42,12 +43,8 @@ function putChunk(
         if (xhr.status >= 200 && xhr.status < 300) resolve(json.data);
         else reject(new ApiError(json.error));
       } catch {
-        reject(
-          new ApiError({
-            code: "UPLOAD_FAILED",
-            message: "Yükleme başarısız.",
-          }),
-        );
+        // Not the JSON envelope (a proxy's error page, for instance): keep the HTTP status.
+        reject(unexpectedResponse(xhr.status));
       }
     };
     xhr.onerror = () =>
@@ -105,7 +102,8 @@ export async function uploadVideo(
         err instanceof ApiError &&
         (err.code === "NETWORK" ||
           err.code === "INVALID_TRANSITION" ||
-          err.code === "UPLOAD_FAILED");
+          err.code === "UPLOAD_FAILED" ||
+          err.code.startsWith("HTTP_5")); // a proxy hiccup (502/503/504) is worth another try
       if (!retryable || ++failures > MAX_RETRIES) throw err;
       await new Promise((r) => setTimeout(r, 500 * 2 ** failures));
       // Resume from whatever the server actually holds.

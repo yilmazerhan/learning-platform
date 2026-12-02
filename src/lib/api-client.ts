@@ -28,6 +28,37 @@ export class ApiError extends Error {
   }
 }
 
+function isEnglish(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    /(?:^|; )lms_locale=en/.test(document.cookie)
+  );
+}
+
+/** The server (or a proxy in front of it) answered with something that is not the JSON envelope: say which HTTP status instead of failing with an unreadable parse error. */
+export function unexpectedResponse(status: number): ApiError {
+  return new ApiError({
+    code: `HTTP_${status}`,
+    message: isEnglish()
+      ? `The server sent an unexpected response (HTTP ${status}).`
+      : `Sunucu beklenmedik bir yanıt verdi (HTTP ${status}).`,
+  });
+}
+
+/** `fetch` that reports a lost connection as an ApiError the screens can show. */
+async function safeFetch(input: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch {
+    throw new ApiError({
+      code: "NETWORK",
+      message: isEnglish()
+        ? "Could not reach the server."
+        : "Sunucuya ulaşılamadı.",
+    });
+  }
+}
+
 export function getCsrfToken(cookieName: string): string | undefined {
   if (typeof document === "undefined") return undefined;
   const match = document.cookie.match(
@@ -37,8 +68,14 @@ export function getCsrfToken(cookieName: string): string | undefined {
 }
 
 async function handleResponse<T>(response: Response): Promise<T> {
-  const json = await response.json();
+  let json: { data?: T; error?: ConstructorParameters<typeof ApiError>[0] };
+  try {
+    json = await response.json();
+  } catch {
+    throw unexpectedResponse(response.status);
+  }
   if (!response.ok) {
+    if (!json.error) throw unexpectedResponse(response.status);
     throw new ApiError(json.error);
   }
   return json.data as T;
@@ -54,7 +91,7 @@ function csrfHeaders(csrfCookieName?: string): Record<string, string> {
 }
 
 export async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, { credentials: "same-origin" });
+  const response = await safeFetch(url, { credentials: "same-origin" });
   return handleResponse<T>(response);
 }
 
@@ -63,7 +100,7 @@ export async function postJson<T>(
   body: unknown,
   options: { csrfCookieName?: string } = {},
 ): Promise<T> {
-  const response = await fetch(url, {
+  const response = await safeFetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -80,7 +117,7 @@ export async function patchJson<T>(
   body: unknown,
   options: { csrfCookieName?: string } = {},
 ): Promise<T> {
-  const response = await fetch(url, {
+  const response = await safeFetch(url, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
@@ -97,7 +134,7 @@ export async function putJson<T>(
   body: unknown,
   options: { csrfCookieName?: string } = {},
 ): Promise<T> {
-  const response = await fetch(url, {
+  const response = await safeFetch(url, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
@@ -118,7 +155,7 @@ export async function sendFile<T>(
 ): Promise<T> {
   const formData = new FormData();
   formData.append("file", file);
-  const response = await fetch(url, {
+  const response = await safeFetch(url, {
     method,
     headers: csrfHeaders(options.csrfCookieName),
     credentials: "same-origin",
@@ -131,7 +168,7 @@ export async function deleteJson<T>(
   url: string,
   options: { csrfCookieName?: string } = {},
 ): Promise<T> {
-  const response = await fetch(url, {
+  const response = await safeFetch(url, {
     method: "DELETE",
     headers: csrfHeaders(options.csrfCookieName),
     credentials: "same-origin",

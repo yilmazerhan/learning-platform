@@ -18,6 +18,7 @@ import {
 } from "@/modules/authorization";
 import type {
   CategoryInput,
+  UpdateCategoryInput,
   CreateCourseInput,
   CreateLessonInput,
   OutlineInput,
@@ -771,30 +772,51 @@ function slug(name: string): string {
   );
 }
 
+type CategoryRow = {
+  id: string;
+  key: string;
+  name: string;
+  position: number;
+  _count: { courses: number };
+};
+
+function toCategoryDto(row: CategoryRow): CategoryDto {
+  return {
+    id: row.id,
+    key: row.key,
+    name: row.name,
+    position: row.position,
+    courseCount: row._count.courses,
+  };
+}
+
+const CATEGORY_INCLUDE = { _count: { select: { courses: true } } } as const;
+
 export async function listCategories(): Promise<CategoryDto[]> {
   const rows = await prisma.category.findMany({
+    include: CATEGORY_INCLUDE,
     orderBy: [{ position: "asc" }, { name: "asc" }],
   });
-  return rows.map(({ id, key, name, position }) => ({
-    id,
-    key,
-    name,
-    position,
-  }));
+  return rows.map(toCategoryDto);
+}
+
+function assertCategoryManager(authz: AuthorizedUser) {
+  if (!authz.permissions.has("COURSE_MANAGE_ALL"))
+    throw new ForbiddenError("COURSE_MANAGE_ALL");
 }
 
 export async function createCategory(
   authz: AuthorizedUser,
   input: CategoryInput,
 ): Promise<CategoryDto> {
-  if (!authz.permissions.has("COURSE_MANAGE_ALL"))
-    throw new ForbiddenError("COURSE_MANAGE_ALL");
+  assertCategoryManager(authz);
   const key = slug(input.name);
   const existing = await prisma.category.findUnique({ where: { key } });
   if (existing) throw new ConflictError("Bu isimde bir kategori zaten var.");
   const created = await prisma.$transaction(async (tx) => {
     const row = await tx.category.create({
       data: { key, name: input.name, position: input.position ?? 0 },
+      include: CATEGORY_INCLUDE,
     });
     await writeAudit(
       {
@@ -807,12 +829,82 @@ export async function createCategory(
     );
     return row;
   });
-  return {
-    id: created.id,
-    key: created.key,
-    name: created.name,
-    position: created.position,
-  };
+  return toCategoryDto(created);
+}
+
+/** Renames and/or reorders a category. Its key (and so every link to it) stays as it was. */
+export async function updateCategory(
+  authz: AuthorizedUser,
+  id: string,
+  input: UpdateCategoryInput,
+): Promise<CategoryDto> {
+  assertCategoryManager(authz);
+  const existing = await prisma.category.findUnique({ where: { id } });
+  if (!existing) throw new NotFoundError();
+  if (input.name !== undefined && input.name !== existing.name) {
+    const clash = await prisma.category.findFirst({
+      where: {
+        id: { not: id },
+        OR: [
+          { key: slug(input.name) },
+          { name: { equals: input.name, mode: "insensitive" } },
+        ],
+      },
+    });
+    if (clash) throw new ConflictError("Bu isimde bir kategori zaten var.");
+  }
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.category.update({
+      where: { id },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.position !== undefined ? { position: input.position } : {}),
+      },
+      include: CATEGORY_INCLUDE,
+    });
+    await writeAudit(
+      {
+        actorId: authz.id,
+        action: "CATEGORY_UPDATED",
+        entityType: "Category",
+        entityId: id,
+        metadata: { before: existing.name, after: row.name },
+      },
+      tx,
+    );
+    return row;
+  });
+  return toCategoryDto(updated);
+}
+
+/** Only an empty category can go: courses must not silently lose theirs. */
+export async function deleteCategory(
+  authz: AuthorizedUser,
+  id: string,
+): Promise<void> {
+  assertCategoryManager(authz);
+  const existing = await prisma.category.findUnique({
+    where: { id },
+    include: CATEGORY_INCLUDE,
+  });
+  if (!existing) throw new NotFoundError();
+  if (existing._count.courses > 0)
+    throw new ConflictError(
+      "Bu kategoride kurslar var; önce kursların kategorisini değiştirin.",
+    );
+  await prisma.$transaction(async (tx) => {
+    await tx.category.delete({ where: { id } });
+    await writeAudit(
+      {
+        actorId: authz.id,
+        action: "CATEGORY_DELETED",
+        entityType: "Category",
+        entityId: id,
+        metadata: { name: existing.name },
+      },
+      tx,
+    );
+  });
 }
 
 // ---------------------------------------------------------------- options

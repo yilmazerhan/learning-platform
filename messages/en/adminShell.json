@@ -12,7 +12,8 @@
     "emailTemplates": "Email templates",
     "notifications": "Notifications",
     "jobs": "Background jobs",
-    "auditLogs": "Audit log"
+    "auditLogs": "Audit log",
+    "categories": "Categories"
   },
   "userPicker": {
     "placeholder": "Search by name or email…",

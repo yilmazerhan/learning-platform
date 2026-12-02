@@ -7,6 +7,7 @@ import { UsersSection } from "./sections/users-section";
 import { RolesSection } from "./sections/roles-section";
 import { GroupsSection } from "./sections/groups-section";
 import { DepartmentsSection } from "./sections/departments-section";
+import { CategoriesSection } from "./sections/categories-section";
 import { SettingsSection } from "./sections/settings-section";
 import { DirectorySection } from "./sections/directory-section";
 import { EmailTemplatesSection } from "./sections/email-templates-section";
@@ -30,6 +31,7 @@ export interface AdminGrants {
   GROUP_EDIT: boolean;
   DEPARTMENT_VIEW: boolean;
   DEPARTMENT_EDIT: boolean;
+  COURSE_MANAGE_ALL: boolean;
   DIRECTORY_VIEW: boolean;
   DIRECTORY_EDIT: boolean;
   SETTINGS_VIEW: boolean;
@@ -66,6 +68,12 @@ export function AdminShell({ grants }: { grants: AdminGrants }) {
       label: t("tabs.groups"),
       visible: grants.GROUP_VIEW,
       render: () => <GroupsSection canEditRoles={grants.ROLE_EDIT} />,
+    },
+    {
+      value: "categories",
+      label: t("tabs.categories"),
+      visible: grants.COURSE_MANAGE_ALL,
+      render: () => <CategoriesSection />,
     },
     {
       value: "departments",
