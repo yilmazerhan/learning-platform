@@ -54,6 +54,10 @@ function buildCsp(nonceValue: string): string {
 }
 
 export function middleware(request: NextRequest) {
+  // A NUL byte is never valid in a URL we serve; the database would reject it with an error page.
+  if (/%00/i.test(request.nextUrl.pathname + request.nextUrl.search)) {
+    return new NextResponse("Bad request", { status: 400 });
+  }
   const nonceValue = nonce();
   const csp = buildCsp(nonceValue);
 

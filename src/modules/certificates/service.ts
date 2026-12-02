@@ -314,7 +314,7 @@ export async function verifyCertificate(
   number: string,
 ): Promise<VerificationDto> {
   const cert = await prisma.certificate.findUnique({
-    where: { number: number.trim().toUpperCase() },
+    where: { number: number.replaceAll("\u0000", "").trim().toUpperCase() },
   });
   if (!cert) throw new NotFoundError();
   return {

@@ -489,6 +489,11 @@ model AuditLog {
   userAgent  String?
   metadata   Json     @default("{}")
   createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  /// Filled by a database trigger: position in the tamper-evident chain, the
+  /// previous row's hash and this row's hash (see the audit_chain migration).
+  seq        BigInt?  @unique
+  prevHash   String?
+  hash       String?
 
   actor User? @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: SetNull)
 

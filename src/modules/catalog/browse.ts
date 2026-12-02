@@ -100,7 +100,8 @@ export async function listCatalog(
   authz: AuthorizedUser,
   filter: CatalogFilter = {},
 ): Promise<CatalogCourseDto[]> {
-  const q = filter.q?.trim() ?? "";
+  // A NUL byte is not valid text for the database; it can only be an attack or a mistake.
+  const q = (filter.q ?? "").replaceAll("\u0000", "").trim();
   const matched = q ? await searchCourseIds(q) : null;
   if (matched && matched.length === 0) return [];
 

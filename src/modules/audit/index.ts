@@ -6,3 +6,4 @@
  * ARCHITECTURE.md §2 (module rules) for the boundary contract.
  */
 export { writeAudit, type AuditEventInput } from "./audit-writer";
+export { verifyAuditChain, type ChainVerification } from "./chain";

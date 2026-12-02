@@ -19,8 +19,11 @@ import {
   type PermissionKey,
   type PolicyResource,
 } from "@/modules/authorization";
+import { config } from "@/server/config";
+import { writeAudit } from "@/modules/audit";
 import { createLogger } from "@/server/logger";
-import { getSessionContext } from "./request-context";
+import { checkRateLimit } from "./rate-limit";
+import { getClientIp, getSessionContext } from "./request-context";
 import { verifyCsrf } from "./csrf";
 import { jsonError, jsonSuccess } from "./envelope";
 
@@ -147,6 +150,8 @@ export interface ProtectedHandlerOptions<TInput, TResource> {
   /** Defaults to `{ requireToken: true }` — every endpoint behind this wrapper acts on an existing session. */
   csrf?: { requireToken: boolean };
   permission?: PermissionKey;
+  /** A tighter per-person limit for this route, per minute (on top of the general limit for writes). */
+  rateLimit?: { bucket: string; max: number };
   /** Loads the acted-on resource. Returning `null`/`undefined` responds 404. Required whenever `permission` is resource-scoped. */
   loadResource?: (
     ctx: LoadResourceContext<TInput>,
@@ -171,12 +176,37 @@ export function protectedHandler<TInput = undefined, TResource = undefined>(
     request: NextRequest,
     routeContext?: RouteContext,
   ): Promise<NextResponse> {
+    let actor: { id: string; email: string } | null = null;
     try {
       const sessionContext = await getSessionContext(request);
       if (!sessionContext) {
         return jsonError(401, "UNAUTHENTICATED", "Sign in to continue.");
       }
       const { session, user } = sessionContext;
+      actor = { id: user.id, email: user.email };
+
+      // Writes are limited per person; a route may ask for a tighter limit of its own.
+      const writes = !["GET", "HEAD", "OPTIONS"].includes(request.method);
+      if (
+        (writes &&
+          !checkRateLimit(
+            `write:${user.id}`,
+            config.RATE_LIMIT_MUTATION_MAX,
+            60_000,
+          )) ||
+        (options.rateLimit &&
+          !checkRateLimit(
+            `${options.rateLimit.bucket}:${user.id}`,
+            options.rateLimit.max,
+            60_000,
+          ))
+      ) {
+        return jsonError(
+          429,
+          "RATE_LIMITED",
+          "Çok fazla istek. Biraz bekleyip yeniden deneyin.",
+        );
+      }
 
       if (!verifyCsrf(request, options.csrf ?? { requireToken: true })) {
         return jsonError(403, "CSRF_FAILED", "Request could not be verified.");
@@ -256,6 +286,16 @@ export function protectedHandler<TInput = undefined, TResource = undefined>(
       });
     } catch (err) {
       if (err instanceof ForbiddenError) {
+        // A refused request is a security event; the record must never break the answer.
+        await writeAudit({
+          actorId: actor?.id,
+          actorEmail: actor?.email,
+          action: "AUTHZ_DENIED",
+          entityType: "Request",
+          entityId: request.nextUrl.pathname.slice(0, 200),
+          ipAddress: getClientIp(request),
+          metadata: { method: request.method, permission: err.permission },
+        }).catch(() => undefined);
         return jsonError(
           403,
           "FORBIDDEN",

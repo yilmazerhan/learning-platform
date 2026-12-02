@@ -12,7 +12,7 @@ import {
  * computed here; the body has no field for either (unknown fields are refused).
  */
 export const POST = protectedHandler<SubmitInput, undefined>(
-  { schema: submitSchema },
+  { schema: submitSchema, rateLimit: { bucket: "quiz", max: 20 } },
   async ({ user, params, input }) => {
     if (!z.string().uuid().safeParse(params.id).success)
       throw new NotFoundError();

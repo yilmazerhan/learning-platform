@@ -4,7 +4,7 @@ Bu belge ürünün ne olduğunu, hangi sırayla inşa edileceğini ve her adım�
 zaman "bitti" sayılacağını tanımlar. Kod yazılmadan önce okunur, her faz
 kapandığında güncellenir.
 
-**Durum:** F1–F13 tamamlandı. F14 sırada.
+**Durum:** F1–F14 tamamlandı. F15 sırada.
 
 **Girdi:** Ürün sahibinin istek dokümanı,
 [docs/istek-dokumani.md](./docs/istek-dokumani.md). Dokümandaki her istek
@@ -1275,7 +1275,7 @@ Kararlar ve sapmalar:
 - Onay kapısı yalnızca arayüzde (sayfa düzeni); API uçları onaysız çağrılabilir. Aydınlatma bir bilgilendirme/kayıt yükümlülüğüdür, yetkilendirme değil; giriş yolu arayüzden geçtiği için pratikte atlanamaz.
 - Mevcut `RetentionPolicy` tablosu ve `dryRun` seçeneği kullanılmadı; süreler ortam değişkeniyle ayarlanır (daha az hareketli parça). Kuru çalıştırma istenirse F19'da eklenir.
 
-#### F14 · Güvenlik sıkılaştırma ve denetim kaydı bütünlüğü — M
+#### F14 · Güvenlik sıkılaştırma ve denetim kaydı bütünlüğü — M — **tamamlandı**
 
 **Kapsam:** `SECURITY.md` tehdit tablosunun baştan sona taranması; IDOR
 testleri (başkasının izleme kaydı, denemesi, sertifikası, raporu); oran
@@ -1287,6 +1287,35 @@ listesi için [OWASP ASVS](https://owasp.org/www-project-application-security-ve
 **Bitti sayılır:** TC9 geçiyor; zincirde bir satır elle değiştirildiğinde
 doğrulama komutu kırılan yeri gösteriyor; tehdit tablosundaki her satırın
 karşılığında bir test veya yazılı gerekçe var.
+
+**Faz raporu (F14).** `SECURITY.md` tehdit tablosu satır satır tarandı; her
+satırın karşılığı bir test dosyası veya yazılı gerekçe olarak tabloya işlendi.
+Denetim kaydı hash zincirine bağlandı: veritabanı tetikleyicisi (`seq`, `prevHash`,
+`hash`; advisory kilit altında, eş zamanlı yazmada bile doğru sıra) ve satırın
+değiştirilmesini/silinmesini engelleyen ikinci tetikleyici; mevcut satırlar geçişte
+zincire alındı. `npm run audit:verify` ve `GET /admin/audit-logs/verify` zinciri
+yeniden hesaplayıp ilk kırık satırı (`hash`, `previous-hash`, `gap`) söyler. Her
+yetki reddi (`AUTHZ_DENIED`: kişi, yol, yöntem, IP, istenen yetki) denetim kaydına
+yazılır; başarısız giriş kaydı F3'ten var. Oran sınırı: her yazma isteği kişi başı
+dakikada `RATE_LIMIT_MUTATION_MAX`, izleme sinyali 90, sınav açma/gönderme 20
+(429). Ara katman, `%00` içeren adresleri 400 ile reddeder.
+
+Testler: 7 entegrasyon (25 eş zamanlı yazma tek zincir; uygulama üzerinden
+UPDATE/DELETE reddi; kullanıcı silinince kayıt kalır ve zincir sağlam; satır elle
+değiştirilince doğrulama o satırı gösterir; satır silinince "boşluk"; arama, rapor ve
+sertifika numarasında enjeksiyon dizileri yalnızca veri) ve 2 uçtan uca (CSP ve
+başlıklar, `unsafe-inline` yok; yetki reddi denetim kaydında, zincir sağlam, izleme
+sinyalinde 429). Toplam 30 uçtan uca test. Tarama sırasında iki gerçek hata bulunup
+düzeltildi: aramada NUL baytı veritabanı hatası (500) üretiyordu; denetim listesi
+yeni `seq` (BigInt) alanını serileştiremiyordu.
+
+Kararlar ve sapmalar:
+
+- Zincir veritabanında (tetikleyici) olduğundan uygulamayı atlayan yazarlar da zincire girer; süper kullanıcı tetikleyiciyi kapatabilir, bu yüzden veritabanı erişimi kısıtlanmalı ve baş özet dışarıda saklanmalıdır (`SECURITY.md`).
+- Son satırların silinmesi içeriden tespit edilemez; çözüm baş özetin SIEM'e yazılması (F17 log yönlendirme belgesinde).
+- Oran sınırları süreç içi (tek sunucu, `checkRateLimit`); birden çok kopya çalıştırılırsa paylaşımlı bir depo gerekir. Nginx tarafı F17'de.
+- OWASP ASVS kontrol listesi baştan sona işaretlenmedi; tehdit tablosu eşlemesi yapıldı. ASVS taraması pilot öncesi güvenlik incelemesine (`scripts/security-review.sh`) bırakıldı.
+- Gerçek AD'ye karşı LDAPS/imzalama kabul testi hâlâ müşteri ortamı gerektiriyor (F18 pilot).
 
 #### F15 · Performans ve kapasite — S
 

@@ -72,13 +72,15 @@ function courseWhere(
   return allowed ? { in: allowed } : undefined;
 }
 
+const clean = (q: string) => q.replaceAll("\u0000", "");
+
 const userWhere = (f: ReportFilters): Prisma.UserWhereInput => ({
   ...(f.userId ? { id: f.userId } : {}),
   ...(f.q
     ? {
         OR: [
-          { displayName: { contains: f.q, mode: "insensitive" } },
-          { email: { contains: f.q, mode: "insensitive" } },
+          { displayName: { contains: clean(f.q), mode: "insensitive" } },
+          { email: { contains: clean(f.q), mode: "insensitive" } },
         ],
       }
     : {}),

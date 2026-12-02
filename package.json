@@ -21,6 +21,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:bootstrap": "tsx prisma/bootstrap.ts",
     "job:enqueue": "tsx src/jobs/enqueue-cli.ts",
+    "audit:verify": "tsx src/cli/verify-audit-chain.ts",
     "secrets:rotate": "tsx src/cli/rotate-secrets-key.ts",
     "backup": "bash scripts/backup.sh",
     "restore:drill": "bash scripts/restore-drill.sh",

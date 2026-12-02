@@ -12,7 +12,7 @@ import {
  * the body carries only time ranges (anything else is rejected as unknown).
  */
 export const POST = protectedHandler<WatchSignalInput, undefined>(
-  { schema: watchSignalSchema },
+  { schema: watchSignalSchema, rateLimit: { bucket: "watch", max: 90 } },
   async ({ user, params, input }) => {
     if (!z.string().uuid().safeParse(params.id).success)
       throw new NotFoundError();

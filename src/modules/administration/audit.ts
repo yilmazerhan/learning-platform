@@ -33,7 +33,11 @@ function auditLogWhere(filters: AuditLogFilters) {
 
 /** `AuditLog.id` is a Prisma `BigInt`, which `JSON.stringify` can't serialize — carried as a string instead. */
 function serializeAuditLog(log: AuditLog) {
-  return { ...log, id: log.id.toString() };
+  return {
+    ...log,
+    id: log.id.toString(),
+    seq: log.seq?.toString() ?? null,
+  };
 }
 
 export async function listAuditLogs(
