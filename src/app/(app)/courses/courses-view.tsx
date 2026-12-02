@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { BookOpen } from "lucide-react";
+import { dateFnsLocale } from "@/i18n/date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,6 +51,7 @@ interface Options {
   categories: { id: string; name: string }[];
 }
 
+/** Turkish labels kept for the course editor; this screen uses `courses.versionStatus.*`. */
 export const VERSION_STATUS_LABEL: Record<string, string> = {
   DRAFT: "Taslak",
   IN_REVIEW: "İncelemede",
@@ -59,6 +62,8 @@ export const VERSION_STATUS_LABEL: Record<string, string> = {
 };
 
 export function CoursesView({ canCreate }: { canCreate: boolean }) {
+  const t = useTranslations("courses");
+  const locale = useLocale();
   const router = useRouter();
   const { toast } = useToast();
   const [courses, setCourses] = useState<CourseRow[] | null>(null);
@@ -74,7 +79,7 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
     try {
       setCourses(await getJson<CourseRow[]>("/api/v1/courses"));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Bir sorun oluştu.");
+      setError(err instanceof ApiError ? err.message : t("genericError"));
     }
   }
   useEffect(() => {
@@ -100,7 +105,7 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
       router.push(`/courses/${course.id}/edit`);
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Kurs oluşturulamadı.",
+        title: err instanceof ApiError ? err.message : t("createError"),
         variant: "destructive",
       });
       setCreating(false);
@@ -109,23 +114,23 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!courses)
-    return <p className="text-muted-foreground text-sm">Yükleniyor…</p>;
+    return <p className="text-muted-foreground text-sm">{t("loading")}</p>;
 
   return (
     <div className="space-y-4">
       {canCreate && (
         <div className="flex justify-end">
-          <Button onClick={() => setOpen(true)}>Yeni kurs</Button>
+          <Button onClick={() => setOpen(true)}>{t("newCourse")}</Button>
         </div>
       )}
 
       {courses.length === 0 ? (
         <EmptyState
           icon={BookOpen}
-          title="Henüz bir kursunuz yok."
+          title={t("empty")}
           action={
             canCreate ? (
-              <Button onClick={() => setOpen(true)}>İlk kursu oluştur</Button>
+              <Button onClick={() => setOpen(true)}>{t("createFirst")}</Button>
             ) : undefined
           }
         />
@@ -134,12 +139,12 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-left">
               <tr>
-                <th className="px-3 py-2 font-medium">Kurs</th>
-                <th className="px-3 py-2 font-medium">Durum</th>
-                <th className="px-3 py-2 font-medium">Kategori</th>
-                <th className="px-3 py-2 font-medium">İçerik</th>
-                <th className="px-3 py-2 font-medium">Sahibi</th>
-                <th className="px-3 py-2 font-medium">Güncelleme</th>
+                <th className="px-3 py-2 font-medium">{t("course")}</th>
+                <th className="px-3 py-2 font-medium">{t("status")}</th>
+                <th className="px-3 py-2 font-medium">{t("category")}</th>
+                <th className="px-3 py-2 font-medium">{t("content")}</th>
+                <th className="px-3 py-2 font-medium">{t("owner")}</th>
+                <th className="px-3 py-2 font-medium">{t("updated")}</th>
               </tr>
             </thead>
             <tbody>
@@ -164,18 +169,24 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
                       }
                     >
                       {c.status === "ARCHIVED"
-                        ? "Arşivlendi"
-                        : (VERSION_STATUS_LABEL[c.versionStatus] ??
-                          c.versionStatus)}
+                        ? t("versionStatus.ARCHIVED")
+                        : c.versionStatus in VERSION_STATUS_LABEL
+                          ? t(`versionStatus.${c.versionStatus}`)
+                          : c.versionStatus}
                     </Badge>
                   </td>
                   <td className="px-3 py-2">{c.categoryName ?? "—"}</td>
                   <td className="px-3 py-2">
-                    {c.sectionCount} bölüm, {c.lessonCount} ders
+                    {t("contentSummary", {
+                      sections: c.sectionCount,
+                      lessons: c.lessonCount,
+                    })}
                   </td>
                   <td className="px-3 py-2">{c.ownerName}</td>
                   <td className="px-3 py-2">
-                    {format(new Date(c.updatedAt), "d MMM yyyy HH:mm")}
+                    {format(new Date(c.updatedAt), "d MMM yyyy HH:mm", {
+                      locale: dateFnsLocale(locale),
+                    })}
                   </td>
                 </tr>
               ))}
@@ -187,10 +198,8 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="w-full sm:max-w-md">
           <SheetHeader>
-            <SheetTitle>Yeni kurs</SheetTitle>
-            <SheetDescription>
-              Önce adını verin; bölümleri ve dersleri sonra eklersiniz.
-            </SheetDescription>
+            <SheetTitle>{t("newCourse")}</SheetTitle>
+            <SheetDescription>{t("sheetDescription")}</SheetDescription>
           </SheetHeader>
           <form
             className="space-y-4 px-4 pb-4"
@@ -200,7 +209,7 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
             }}
           >
             <div className="space-y-1.5">
-              <Label htmlFor="new-course-title">Kurs adı</Label>
+              <Label htmlFor="new-course-title">{t("courseName")}</Label>
               <Input
                 id="new-course-title"
                 value={title}
@@ -209,13 +218,13 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-course-category">Kategori</Label>
+              <Label htmlFor="new-course-category">{t("category")}</Label>
               <Select value={categoryId} onValueChange={setCategoryId}>
                 <SelectTrigger id="new-course-category">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Kategorisiz</SelectItem>
+                  <SelectItem value="none">{t("noCategory")}</SelectItem>
                   {options?.categories.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.name}
@@ -229,7 +238,7 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
               className="w-full"
               disabled={creating || !title.trim()}
             >
-              Oluştur
+              {t("create")}
             </Button>
           </form>
         </SheetContent>

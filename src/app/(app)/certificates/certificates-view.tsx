@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Award } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +15,6 @@ import {
   getJson,
   postJson,
 } from "@/lib/api-client";
-import { formatDate } from "@/lib/format";
 import type { CertificateDto } from "@/modules/certificates";
 
 type Row = CertificateDto & { userId?: string };
@@ -28,18 +28,20 @@ function Table({
   mine: boolean;
   onRevoke?: (r: Row) => void;
 }) {
+  const t = useTranslations("certificates");
+  const formatter = useFormatter();
   return (
     <div className="overflow-x-auto rounded-lg border">
       <table className="w-full text-sm">
         <thead className="bg-muted/50 text-left">
           <tr>
-            <th className="px-3 py-2 font-medium">Eğitim</th>
-            {!mine && <th className="px-3 py-2 font-medium">Kişi</th>}
-            <th className="px-3 py-2 font-medium">Numara</th>
-            <th className="px-3 py-2 font-medium">Tarih</th>
-            <th className="px-3 py-2 font-medium">Durum</th>
+            <th className="px-3 py-2 font-medium">{t("course")}</th>
+            {!mine && <th className="px-3 py-2 font-medium">{t("person")}</th>}
+            <th className="px-3 py-2 font-medium">{t("number")}</th>
+            <th className="px-3 py-2 font-medium">{t("date")}</th>
+            <th className="px-3 py-2 font-medium">{t("status")}</th>
             <th className="px-3 py-2">
-              <span className="sr-only">İşlemler</span>
+              <span className="sr-only">{t("actions")}</span>
             </th>
           </tr>
         </thead>
@@ -49,14 +51,18 @@ function Table({
               <td className="px-3 py-2">{r.courseTitle}</td>
               {!mine && <td className="px-3 py-2">{r.recipientName}</td>}
               <td className="px-3 py-2 font-mono text-xs">{r.number}</td>
-              <td className="px-3 py-2">{formatDate(r.issuedAt)}</td>
+              <td className="px-3 py-2">
+                {formatter.dateTime(new Date(r.issuedAt), {
+                  dateStyle: "long",
+                })}
+              </td>
               <td className="px-3 py-2">
                 {r.revoked ? (
-                  <Badge variant="destructive">İptal edildi</Badge>
+                  <Badge variant="destructive">{t("revoked")}</Badge>
                 ) : r.ready ? (
-                  <Badge variant="success">Geçerli</Badge>
+                  <Badge variant="success">{t("valid")}</Badge>
                 ) : (
-                  <Badge variant="outline">Hazırlanıyor</Badge>
+                  <Badge variant="outline">{t("preparing")}</Badge>
                 )}
               </td>
               <td className="px-3 py-2 text-right">
@@ -64,9 +70,9 @@ function Table({
                   <Button asChild size="sm" variant="outline">
                     <a
                       href={`/api/v1/certificates/${r.id}/download`}
-                      aria-label={`${r.courseTitle} sertifikasını indir`}
+                      aria-label={t("downloadAria", { title: r.courseTitle })}
                     >
-                      PDF indir
+                      {t("download")}
                     </a>
                   </Button>
                 )}
@@ -74,10 +80,10 @@ function Table({
                   <Button
                     size="sm"
                     variant="ghost"
-                    aria-label={`${r.number} sertifikasını iptal et`}
+                    aria-label={t("revokeAria", { number: r.number })}
                     onClick={() => onRevoke(r)}
                   >
-                    İptal et
+                    {t("revoke")}
                   </Button>
                 )}
               </td>
@@ -96,6 +102,7 @@ export function CertificatesView({
   canSeeRegister: boolean;
   canRevoke: boolean;
 }) {
+  const t = useTranslations("certificates");
   const { toast } = useToast();
   const [mine, setMine] = useState<Row[] | null>(null);
   const [register, setRegister] = useState<Row[]>([]);
@@ -120,13 +127,13 @@ export function CertificatesView({
         { reason },
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Sertifika iptal edildi." });
+      toast({ title: t("revokedToast") });
       setRevoking(null);
       setReason("");
       await load();
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "İptal edilemedi.",
+        title: err instanceof ApiError ? err.message : t("revokeError"),
         variant: "destructive",
       });
     }
@@ -136,15 +143,12 @@ export function CertificatesView({
     <div className="space-y-8">
       <section aria-labelledby="my-certs" className="space-y-2">
         <h2 id="my-certs" className="text-lg font-semibold">
-          Sertifikalarım
+          {t("mine")}
         </h2>
         {mine === null ? (
-          <p className="text-muted-foreground text-sm">Yükleniyor…</p>
+          <p className="text-muted-foreground text-sm">{t("loading")}</p>
         ) : mine.length === 0 ? (
-          <EmptyState
-            icon={Award}
-            title="Henüz sertifikanız yok. Bir eğitimi tamamlayınca burada görünür."
-          />
+          <EmptyState icon={Award} title={t("empty")} />
         ) : (
           <Table rows={mine} mine />
         )}
@@ -152,7 +156,7 @@ export function CertificatesView({
 
       <section aria-labelledby="verify" className="space-y-2">
         <h2 id="verify" className="text-lg font-semibold">
-          Sertifika doğrula
+          {t("verify")}
         </h2>
         <form
           className="flex items-end gap-2"
@@ -163,25 +167,25 @@ export function CertificatesView({
           }}
         >
           <div className="space-y-1">
-            <Label htmlFor="verify-number">Sertifika numarası</Label>
+            <Label htmlFor="verify-number">{t("verifyNumber")}</Label>
             <Input
               id="verify-number"
               value={number}
               onChange={(e) => setNumber(e.target.value)}
-              placeholder="SRT-XXXX-XXXX-XXXX"
+              placeholder={t("verifyPlaceholder")}
             />
           </div>
-          <Button type="submit">Doğrula</Button>
+          <Button type="submit">{t("verifyButton")}</Button>
         </form>
       </section>
 
       {canSeeRegister && (
         <section aria-labelledby="register" className="space-y-2">
           <h2 id="register" className="text-lg font-semibold">
-            Verilen sertifikalar
+            {t("issued")}
           </h2>
           {register.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Kayıt yok.</p>
+            <p className="text-muted-foreground text-sm">{t("noRecords")}</p>
           ) : (
             <Table
               rows={register}
@@ -195,7 +199,7 @@ export function CertificatesView({
       {revoking && (
         <form
           role="dialog"
-          aria-label="Sertifikayı iptal et"
+          aria-label={t("revokeDialog")}
           className="space-y-2 rounded-lg border p-4"
           onSubmit={(e) => {
             e.preventDefault();
@@ -203,10 +207,13 @@ export function CertificatesView({
           }}
         >
           <p className="text-sm">
-            <strong>{revoking.number}</strong> ({revoking.recipientName}) iptal
-            edilecek. Doğrulamada geçersiz görünür ve sahibi indiremez.
+            {t.rich("revokeWarning", {
+              b: (c) => <strong>{c}</strong>,
+              number: revoking.number,
+              name: revoking.recipientName,
+            })}
           </p>
-          <Label htmlFor="revoke-reason">İptal gerekçesi</Label>
+          <Label htmlFor="revoke-reason">{t("reason")}</Label>
           <Input
             id="revoke-reason"
             value={reason}
@@ -219,14 +226,14 @@ export function CertificatesView({
               variant="destructive"
               disabled={reason.trim().length < 3}
             >
-              İptal et
+              {t("revoke")}
             </Button>
             <Button
               type="button"
               variant="ghost"
               onClick={() => setRevoking(null)}
             >
-              Vazgeç
+              {t("cancel")}
             </Button>
           </div>
         </form>

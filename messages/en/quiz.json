@@ -1,0 +1,22 @@
+{
+  "openError": "Could not open the quiz.",
+  "submitError": "Could not submit the quiz.",
+  "backToLesson": "Back to lesson",
+  "backToLessons": "Back to lessons",
+  "backToVideos": "Back to videos",
+  "opening": "Opening quiz…",
+  "resultTitle": "{title}: result",
+  "resultPassed": "You passed. Your score is <b>{score}%</b> ({correct} of {total} correct). Pass rate: {rate}%.",
+  "resultFailed": "You did not pass. Your score is <b>{score}%</b> ({correct} of {total} correct). Pass rate: {rate}%.",
+  "courseCompleted": "Congratulations, you have completed the course.",
+  "attemptsLeft": "Attempts left: <b>{left}</b>.",
+  "rewatchRequired": "You have used all your attempts. To try again, watch this section's videos again; your attempts reset once you have.",
+  "correct": "Correct",
+  "incorrect": "Incorrect",
+  "correctAnswer": "Correct answer: {answer}",
+  "quizTitle": "{title}: quiz",
+  "attemptInfo": "Attempt {no} of {max} · Pass rate: {rate}%",
+  "multiHint": "(select all that apply)",
+  "finish": "Finish quiz",
+  "later": "Continue later"
+}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BookOpen } from "lucide-react";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { getServerSessionContext } from "@/server/http/request-context";
 import { NotFoundError } from "@/server/http/handler";
 import { loadAuthorizedUser } from "@/modules/authorization";
@@ -9,10 +10,13 @@ import { getCatalogCourse } from "@/modules/catalog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/app/page-header";
-import { LEVEL_LABEL, formatDate, formatDuration } from "@/lib/format";
+import { formatDuration, levelLabel } from "@/lib/format";
 import { EnrollButton } from "./enroll-button";
 
-export const metadata: Metadata = { title: "Kurs" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("catalog");
+  return { title: t("courseTitle") };
+}
 
 /** A course's landing page: what it teaches, what it contains, and how to join. */
 export default async function CatalogCoursePage({
@@ -20,6 +24,9 @@ export default async function CatalogCoursePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const t = await getTranslations("catalog");
+  const tf = await getTranslations("format");
+  const formatter = await getFormatter();
   const session = await getServerSessionContext();
   if (!session) redirect("/login");
   const { id } = await params;
@@ -44,19 +51,22 @@ export default async function CatalogCoursePage({
       <PageHeader
         title={course.title}
         breadcrumbs={[
-          { label: "Katalog", href: "/catalog" },
+          { label: t("title"), href: "/catalog" },
           { label: course.title },
         ]}
       />
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Badge variant="outline">{LEVEL_LABEL[course.level]}</Badge>
+        <Badge variant="outline">{levelLabel(course.level, tf)}</Badge>
         {course.categoryName && (
           <Badge variant="secondary">{course.categoryName}</Badge>
         )}
         <span className="text-muted-foreground">
-          {course.sectionCount} bölüm · {course.lessonCount} ders ·{" "}
-          {formatDuration(course.durationSec)} · Eğitmen:{" "}
-          {course.instructors.join(", ")}
+          {t("detailLine", {
+            sections: course.sectionCount,
+            lessons: course.lessonCount,
+            duration: formatDuration(course.durationSec, tf),
+            instructors: course.instructors.join(", "),
+          })}
         </span>
       </div>
 
@@ -66,20 +76,29 @@ export default async function CatalogCoursePage({
           className="bg-muted flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm"
         >
           <Badge variant={e.status === "COMPLETED" ? "success" : "info"}>
-            {e.status === "COMPLETED" ? "Tamamlandı" : "Kayıtlısınız"}
+            {e.status === "COMPLETED" ? t("completed") : t("enrolled")}
           </Badge>
-          {e.source === "ASSIGNED" && <span>Bu eğitim size atandı.</span>}
+          {e.source === "ASSIGNED" && <span>{t("assignedToYou")}</span>}
           <Button asChild size="sm">
             <Link href={`/learn/${course.id}`}>
-              {e.status === "COMPLETED" ? "Yeniden izle" : "Öğrenmeye devam et"}
+              {e.status === "COMPLETED" ? t("watchAgain") : t("continue")}
             </Link>
           </Button>
           {e.dueAt && (
             <span
               className={overdue ? "text-destructive font-medium" : undefined}
             >
-              Son tarih: {formatDate(e.dueAt)}
-              {overdue ? " (geçti)" : ""}
+              {overdue
+                ? t("dueDateOverdue", {
+                    date: formatter.dateTime(new Date(e.dueAt), {
+                      dateStyle: "long",
+                    }),
+                  })
+                : t("dueDate", {
+                    date: formatter.dateTime(new Date(e.dueAt), {
+                      dateStyle: "long",
+                    }),
+                  })}
             </span>
           )}
         </div>
@@ -99,7 +118,7 @@ export default async function CatalogCoursePage({
           className="space-y-2 rounded-lg border p-4"
         >
           <h2 id="outcomes" className="text-lg font-semibold">
-            Neler öğreneceksiniz
+            {t("outcomes")}
           </h2>
           <ul className="grid gap-1 sm:grid-cols-2">
             {course.outcomes.map((o) => (
@@ -113,14 +132,14 @@ export default async function CatalogCoursePage({
 
       <section aria-labelledby="curriculum" className="space-y-3">
         <h2 id="curriculum" className="text-lg font-semibold">
-          Müfredat
+          {t("curriculum")}
         </h2>
         <ol className="space-y-3">
           {course.sections.map((s, i) => (
             <li key={s.id} className="rounded-lg border">
               <div className="bg-muted/40 flex items-center gap-2 px-3 py-2 font-medium">
                 <BookOpen className="size-4" aria-hidden />
-                Bölüm {i + 1}: {s.title}
+                {t("sectionTitle", { number: i + 1, title: s.title })}
               </div>
               <ul className="divide-y">
                 {s.lessons.map((l) => (
@@ -131,7 +150,7 @@ export default async function CatalogCoursePage({
                     <span>{l.title}</span>
                     {l.durationSec !== null && (
                       <span className="text-muted-foreground">
-                        {formatDuration(l.durationSec)}
+                        {formatDuration(l.durationSec, tf)}
                       </span>
                     )}
                   </li>
@@ -142,7 +161,7 @@ export default async function CatalogCoursePage({
         </ol>
       </section>
       <p className="text-muted-foreground text-xs">
-        Geçme yüzdesi: %{course.passRate}
+        {t("passRate", { rate: course.passRate })}
       </p>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Library, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { EmptyState } from "@/components/app/empty-state";
 import { ErrorState } from "@/components/app/error-state";
 import { ApiError, getJson } from "@/lib/api-client";
-import { LEVEL_LABEL, formatDuration } from "@/lib/format";
+import { LEVELS, formatDuration, levelLabel } from "@/lib/format";
 import type { CatalogCourseDto } from "@/modules/catalog";
 
 const selectClass =
@@ -17,6 +18,9 @@ const selectClass =
 
 /** Browse and search the courses this person may see. */
 export function CatalogView() {
+  const t = useTranslations("catalog");
+  const tf = useTranslations("format");
+  const tc = useTranslations("common");
   const [q, setQ] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [level, setLevel] = useState("");
@@ -47,22 +51,20 @@ export function CatalogView() {
         })
         .catch((err) => {
           if (current)
-            setError(
-              err instanceof ApiError ? err.message : "Katalog yüklenemedi.",
-            );
+            setError(err instanceof ApiError ? err.message : t("loadError"));
         });
     }, 250);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [q, categoryId, level]);
+  }, [q, categoryId, level, t]);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-60 flex-1 space-y-1">
-          <Label htmlFor="catalog-search">Kurs ara</Label>
+          <Label htmlFor="catalog-search">{t("searchLabel")}</Label>
           <div className="relative">
             <Search
               className="text-muted-foreground absolute top-2.5 left-3 size-4"
@@ -74,19 +76,19 @@ export function CatalogView() {
               className="pl-9"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Örn. iş güvenliği"
+              placeholder={t("searchPlaceholder")}
             />
           </div>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="catalog-category">Kategori</Label>
+          <Label htmlFor="catalog-category">{t("category")}</Label>
           <select
             id="catalog-category"
             className={selectClass}
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
           >
-            <option value="">Tümü</option>
+            <option value="">{t("all")}</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -95,17 +97,17 @@ export function CatalogView() {
           </select>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="catalog-level">Seviye</Label>
+          <Label htmlFor="catalog-level">{t("level")}</Label>
           <select
             id="catalog-level"
             className={selectClass}
             value={level}
             onChange={(e) => setLevel(e.target.value)}
           >
-            <option value="">Tümü</option>
-            {Object.entries(LEVEL_LABEL).map(([k, v]) => (
+            <option value="">{t("all")}</option>
+            {LEVELS.map((k) => (
               <option key={k} value={k}>
-                {v}
+                {levelLabel(k, tf)}
               </option>
             ))}
           </select>
@@ -114,22 +116,18 @@ export function CatalogView() {
 
       {error && <ErrorState message={error} onRetry={() => setQ((x) => x)} />}
       {!error && courses === null && (
-        <p className="text-muted-foreground text-sm">Yükleniyor…</p>
+        <p className="text-muted-foreground text-sm">{tc("loading")}</p>
       )}
       {!error && courses?.length === 0 && (
         <EmptyState
           icon={Library}
-          title={
-            q || categoryId || level
-              ? "Aramanıza uyan kurs yok."
-              : "Henüz yayında kurs yok."
-          }
+          title={q || categoryId || level ? t("emptyFiltered") : t("empty")}
         />
       )}
       {courses && courses.length > 0 && (
         <ul
           className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
-          aria-label="Kurslar"
+          aria-label={t("courses")}
         >
           {courses.map((c) => (
             <li
@@ -137,7 +135,7 @@ export function CatalogView() {
               className="lift bg-card flex flex-col gap-2 rounded-lg border p-4"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline">{LEVEL_LABEL[c.level]}</Badge>
+                <Badge variant="outline">{levelLabel(c.level, tf)}</Badge>
                 {c.categoryName && (
                   <Badge variant="secondary">{c.categoryName}</Badge>
                 )}
@@ -148,8 +146,8 @@ export function CatalogView() {
                     }
                   >
                     {c.enrollment.status === "COMPLETED"
-                      ? "Tamamlandı"
-                      : "Kayıtlısınız"}
+                      ? t("completed")
+                      : t("enrolled")}
                   </Badge>
                 )}
               </div>
@@ -162,8 +160,11 @@ export function CatalogView() {
                 <p className="text-muted-foreground text-sm">{c.summary}</p>
               )}
               <p className="text-muted-foreground mt-auto text-xs">
-                {c.lessonCount} ders · {formatDuration(c.durationSec)} ·{" "}
-                {c.instructors.join(", ")}
+                {t("summaryLine", {
+                  lessons: c.lessonCount,
+                  duration: formatDuration(c.durationSec, tf),
+                  instructors: c.instructors.join(", "),
+                })}
               </p>
             </li>
           ))}

@@ -1,0 +1,16 @@
+{
+  "failed": "Video oynatılamadı.",
+  "retry": "Yeniden dene",
+  "label": "{title} video oynatıcı",
+  "pause": "Duraklat",
+  "play": "Oynat",
+  "position": "Konum",
+  "unmute": "Sesi aç",
+  "mute": "Sesi kapat",
+  "speed": "Oynatma hızı",
+  "quality": "Kalite",
+  "auto": "Otomatik",
+  "captions": "Altyazı",
+  "captionsOff": "Kapalı",
+  "fullscreen": "Tam ekran"
+}

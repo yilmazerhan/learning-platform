@@ -2,13 +2,14 @@
 
 import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
+import { useFormatter, useTranslations } from "next-intl";
 import { CheckCircle2, Circle, Lock, LockOpen } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { VideoPlayer } from "@/components/app/video-player";
 import { CSRF_COOKIE_NAME, getCsrfToken, getJson } from "@/lib/api-client";
-import { formatDate, formatDuration } from "@/lib/format";
+import { formatDuration } from "@/lib/format";
 import type { AttemptResultDto } from "@/modules/assessments";
 import { QuizPanel } from "./quiz-panel";
 import type {
@@ -16,14 +17,6 @@ import type {
   LearningLessonDto,
   WatchResultDto,
 } from "@/modules/progress";
-
-const SECTION_STATE_LABEL = {
-  LOCKED: "Sınav kilitli",
-  OPEN: "Sınav açık",
-  PASSED: "Sınav geçildi",
-  REWATCH: "Yeniden izleyin",
-} as const;
-const NO_QUIZ_LABEL = "Sınav yok";
 
 export function LearnView({
   initial,
@@ -34,6 +27,9 @@ export function LearnView({
   initialLessonId: string | null;
   watermark: string;
 }) {
+  const t = useTranslations("learn");
+  const tf = useTranslations("format");
+  const formatter = useFormatter();
   const [view, setView] = useState(initial);
   const lessons = view.sections.flatMap((s) => s.lessons);
   const [selectedId, setSelectedId] = useState(
@@ -108,11 +104,10 @@ export function LearnView({
           })),
         }));
         if (result.completed && !lesson.completed)
-          setAnnouncement(`"${lesson.title}" dersi tamamlandı.`);
-        if (result.sectionUnlocked)
-          setAnnouncement("Bölüm sınavının kilidi açıldı.");
+          setAnnouncement(t("lessonCompleted", { title: lesson.title }));
+        if (result.sectionUnlocked) setAnnouncement(t("quizUnlocked"));
       },
-    [],
+    [t],
   );
 
   return (
@@ -120,7 +115,7 @@ export function LearnView({
       <PageHeader
         title={view.course.title}
         breadcrumbs={[
-          { label: "Ana sayfa", href: "/dashboard" },
+          { label: t("home"), href: "/dashboard" },
           { label: view.course.title },
         ]}
       />
@@ -129,20 +124,24 @@ export function LearnView({
           className="h-2 w-48"
           value={view.progressPercent}
           max={100}
-          aria-label="Kurs ilerlemesi"
+          aria-label={t("courseProgress")}
         />
-        <span>%{view.progressPercent} tamamlandı</span>
+        <span>{t("progressDone", { percent: view.progressPercent })}</span>
         {view.enrollment.dueAt && (
           <span className="text-muted-foreground">
-            Son tarih: {formatDate(view.enrollment.dueAt)}
+            {t("dueDate", {
+              date: formatter.dateTime(new Date(view.enrollment.dueAt), {
+                dateStyle: "long",
+              }),
+            })}
           </span>
         )}
       </div>
       {view.enrollment.status === "COMPLETED" && (
         <p className="mb-4 text-sm">
-          Bu eğitimi tamamladınız.{" "}
+          {t("courseCompleted")}{" "}
           <Link href="/certificates" className="underline">
-            Sertifikanız
+            {t("yourCertificate")}
           </Link>
         </p>
       )}
@@ -151,7 +150,7 @@ export function LearnView({
       </p>
 
       <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <nav aria-label="Müfredat" className="space-y-4">
+        <nav aria-label={t("curriculum")} className="space-y-4">
           {view.sections.map((s, i) => (
             <section
               key={s.id}
@@ -162,7 +161,7 @@ export function LearnView({
                 id={`sec-${s.id}`}
                 className="bg-muted/40 px-3 py-2 text-sm font-medium"
               >
-                Bölüm {i + 1}: {s.title}
+                {t("sectionTitle", { number: i + 1, title: s.title })}
               </h2>
               <ul className="divide-y">
                 {s.lessons.map((l) => (
@@ -178,7 +177,7 @@ export function LearnView({
                       {l.completed ? (
                         <CheckCircle2
                           className="text-success mt-0.5 size-4 shrink-0"
-                          aria-label="Tamamlandı"
+                          aria-label={t("lessonDone")}
                         />
                       ) : (
                         <Circle
@@ -190,7 +189,7 @@ export function LearnView({
                         {l.title}
                         <span className="text-muted-foreground block text-xs">
                           {l.durationSec !== null
-                            ? formatDuration(l.durationSec)
+                            ? formatDuration(l.durationSec, tf)
                             : ""}
                           {!l.completed && l.percent > 0
                             ? ` · %${l.percent}`
@@ -220,28 +219,29 @@ export function LearnView({
                             : "outline"
                   }
                 >
-                  {s.quiz ? SECTION_STATE_LABEL[s.state] : NO_QUIZ_LABEL}
+                  {s.quiz ? t(`state.${s.state}`) : t("noQuiz")}
                 </Badge>
                 {s.quiz && s.state === "OPEN" && (
                   <Button
                     size="sm"
                     onClick={() => setQuizSectionId(s.id)}
-                    aria-label={`${s.title} sınavına gir`}
+                    aria-label={t("takeQuizAria", { title: s.title })}
                   >
-                    {s.quiz.openAttemptId ? "Sınava devam et" : "Sınava gir"}{" "}
-                    (kalan hak: {s.quiz.attemptsLeft})
+                    {s.quiz.openAttemptId
+                      ? t("resumeQuiz", { left: s.quiz.attemptsLeft })
+                      : t("takeQuiz", { left: s.quiz.attemptsLeft })}
                   </Button>
                 )}
                 {s.quiz &&
                   s.state === "PASSED" &&
                   s.quiz.lastScore !== null && (
                     <span className="text-muted-foreground">
-                      Puan: %{s.quiz.lastScore}
+                      {t("score", { score: s.quiz.lastScore })}
                     </span>
                   )}
                 {s.quiz && s.state === "REWATCH" && (
                   <span className="text-muted-foreground">
-                    Hakkınız bitti: videoları yeniden izleyin.
+                    {t("outOfAttempts")}
                   </span>
                 )}
               </div>
@@ -258,7 +258,7 @@ export function LearnView({
               onDone={(r) => {
                 lastResult.current = r;
                 void reload();
-                if (r.passed) setAnnouncement("Sınavı geçtiniz.");
+                if (r.passed) setAnnouncement(t("quizPassed"));
               }}
               onClose={() => {
                 const last = lastResult.current;
@@ -289,9 +289,7 @@ export function LearnView({
               )}
             </>
           ) : (
-            <p className="text-muted-foreground text-sm">
-              Bu derste henüz video yok.
-            </p>
+            <p className="text-muted-foreground text-sm">{t("noVideo")}</p>
           )}
 
           <section
@@ -299,7 +297,7 @@ export function LearnView({
             className="space-y-2 rounded-lg border p-4"
           >
             <h2 id="overview" className="text-lg font-semibold">
-              Genel bakış
+              {t("overview")}
             </h2>
             {view.course.description && (
               <p className="text-muted-foreground text-sm whitespace-pre-line">
@@ -316,9 +314,9 @@ export function LearnView({
               </ul>
             )}
             <p className="text-muted-foreground text-xs">
-              Geçme yüzdesi: %{view.course.passRate} ·{" "}
+              {t("passRate", { rate: view.course.passRate })} ·{" "}
               <Link href={`/catalog/${view.course.id}`} className="underline">
-                Kurs sayfası
+                {t("coursePage")}
               </Link>
             </p>
           </section>

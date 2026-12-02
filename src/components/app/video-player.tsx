@@ -10,6 +10,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 
 export interface PlayerSubtitle {
@@ -76,6 +77,7 @@ export function VideoPlayer({
   }) => Promise<void>;
   signalIntervalSec?: number;
 }) {
+  const t = useTranslations("player");
   const box = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const hls = useRef<Hls | null>(null);
@@ -277,13 +279,13 @@ export function VideoPlayer({
         role="alert"
         className="bg-muted flex aspect-video flex-col items-center justify-center gap-3 rounded-lg border text-sm"
       >
-        Video oynatılamadı.
+        {t("failed")}
         <Button
           variant="outline"
           size="sm"
           onClick={() => setAttempt((a) => a + 1)}
         >
-          Yeniden dene
+          {t("retry")}
         </Button>
       </div>
     );
@@ -293,7 +295,7 @@ export function VideoPlayer({
     <div
       ref={box}
       role="group"
-      aria-label={`${title} video oynatıcı`}
+      aria-label={t("label", { title })}
       tabIndex={0}
       onKeyDown={onKey}
       onContextMenu={(e) => e.preventDefault()}
@@ -374,7 +376,7 @@ export function VideoPlayer({
           variant="ghost"
           size="icon"
           className="size-8 text-white hover:bg-white/20 hover:text-white"
-          aria-label={playing ? "Duraklat" : "Oynat"}
+          aria-label={playing ? t("pause") : t("play")}
           onClick={toggle}
         >
           {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
@@ -389,7 +391,7 @@ export function VideoPlayer({
           step={1}
           value={Math.floor(time)}
           onChange={(e) => seek(Number(e.target.value))}
-          aria-label="Konum"
+          aria-label={t("position")}
           aria-valuetext={`${clock(time)} / ${clock(duration)}`}
           className="min-w-24 flex-1"
         />
@@ -398,7 +400,7 @@ export function VideoPlayer({
           variant="ghost"
           size="icon"
           className="size-8 text-white hover:bg-white/20 hover:text-white"
-          aria-label={muted ? "Sesi aç" : "Sesi kapat"}
+          aria-label={muted ? t("unmute") : t("mute")}
           onClick={() => {
             if (video.current) video.current.muted = !video.current.muted;
           }}
@@ -406,7 +408,7 @@ export function VideoPlayer({
           {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
         </Button>
         <select
-          aria-label="Oynatma hızı"
+          aria-label={t("speed")}
           value={rate}
           className="rounded bg-white/10 px-1 py-1"
           onChange={(e) => {
@@ -423,7 +425,7 @@ export function VideoPlayer({
         </select>
         {levels.length > 1 && (
           <select
-            aria-label="Kalite"
+            aria-label={t("quality")}
             value={level}
             className="rounded bg-white/10 px-1 py-1"
             onChange={(e) => {
@@ -433,7 +435,7 @@ export function VideoPlayer({
             }}
           >
             <option value={-1} className="text-black">
-              Otomatik
+              {t("auto")}
             </option>
             {levels.map((l) => (
               <option key={l.index} value={l.index} className="text-black">
@@ -446,13 +448,13 @@ export function VideoPlayer({
           <label className="flex items-center gap-1">
             <Captions className="size-4" aria-hidden />
             <select
-              aria-label="Altyazı"
+              aria-label={t("captions")}
               value={caption}
               className="rounded bg-white/10 px-1 py-1"
               onChange={(e) => setCaptionTrack(e.target.value)}
             >
               <option value="" className="text-black">
-                Kapalı
+                {t("captionsOff")}
               </option>
               {subtitles.map((s) => (
                 <option
@@ -471,7 +473,7 @@ export function VideoPlayer({
           variant="ghost"
           size="icon"
           className="size-8 text-white hover:bg-white/20 hover:text-white"
-          aria-label="Tam ekran"
+          aria-label={t("fullscreen")}
           onClick={() => void box.current?.requestFullscreen()}
         >
           <Maximize aria-hidden />

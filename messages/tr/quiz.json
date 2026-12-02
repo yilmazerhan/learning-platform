@@ -1,0 +1,22 @@
+{
+  "openError": "Sınav açılamadı.",
+  "submitError": "Sınav gönderilemedi.",
+  "backToLesson": "Derse dön",
+  "backToLessons": "Derslere dön",
+  "backToVideos": "Videolara dön",
+  "opening": "Sınav açılıyor…",
+  "resultTitle": "{title}: sonuç",
+  "resultPassed": "Geçtiniz. Puanınız <b>%{score}</b> ({correct} / {total} doğru). Geçme yüzdesi %{rate}.",
+  "resultFailed": "Geçemediniz. Puanınız <b>%{score}</b> ({correct} / {total} doğru). Geçme yüzdesi %{rate}.",
+  "courseCompleted": "Tebrikler, eğitimi tamamladınız.",
+  "attemptsLeft": "Kalan deneme hakkınız: <b>{left}</b>.",
+  "rewatchRequired": "Deneme hakkınız bitti. Yeni deneme için bu bölümün videolarını yeniden izlemeniz gerekiyor; izledikten sonra hakkınız baştan başlar.",
+  "correct": "Doğru",
+  "incorrect": "Yanlış",
+  "correctAnswer": "Doğru cevap: {answer}",
+  "quizTitle": "{title}: sınav",
+  "attemptInfo": "Deneme {no} / {max} · Geçme yüzdesi %{rate}",
+  "multiHint": "(birden fazla seçebilirsiniz)",
+  "finish": "Sınavı bitir",
+  "later": "Sonra devam et"
+}

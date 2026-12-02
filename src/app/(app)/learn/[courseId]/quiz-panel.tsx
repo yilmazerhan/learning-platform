@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { ApiError, CSRF_COOKIE_NAME, postJson } from "@/lib/api-client";
 import type { AttemptDto, AttemptResultDto } from "@/modules/assessments";
@@ -21,6 +22,7 @@ export function QuizPanel({
   onDone: (result: AttemptResultDto) => void;
   onClose: () => void;
 }) {
+  const t = useTranslations("quiz");
   const [attempt, setAttempt] = useState<AttemptDto | null>(null);
   const [picked, setPicked] = useState<Record<string, string[]>>({});
   const [result, setResult] = useState<AttemptResultDto | null>(null);
@@ -34,12 +36,12 @@ export function QuizPanel({
       .catch(
         (err) =>
           current &&
-          setError(err instanceof ApiError ? err.message : "Sınav açılamadı."),
+          setError(err instanceof ApiError ? err.message : t("openError")),
       );
     return () => {
       current = false;
     };
-  }, [quizId]);
+  }, [quizId, t]);
 
   function toggle(questionId: string, choiceId: string, multi: boolean) {
     setPicked((p) => {
@@ -72,7 +74,7 @@ export function QuizPanel({
       setResult(r);
       onDone(r);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Sınav gönderilemedi.");
+      setError(err instanceof ApiError ? err.message : t("submitError"));
     } finally {
       setBusy(false);
     }
@@ -85,13 +87,13 @@ export function QuizPanel({
           {error}
         </p>
         <Button variant="outline" onClick={onClose}>
-          Derse dön
+          {t("backToLesson")}
         </Button>
       </div>
     );
   }
   if (!attempt)
-    return <p className="text-muted-foreground text-sm">Sınav açılıyor…</p>;
+    return <p className="text-muted-foreground text-sm">{t("opening")}</p>;
 
   if (result) {
     const right = new Map(
@@ -103,27 +105,34 @@ export function QuizPanel({
     return (
       <section aria-labelledby="quiz-result" className="space-y-4">
         <h2 id="quiz-result" className="text-lg font-semibold">
-          {sectionTitle}: sonuç
+          {t("resultTitle", { title: sectionTitle })}
         </h2>
         <p
           role="status"
           className={`rounded-md border px-3 py-2 text-sm ${result.passed ? "bg-success/10" : "bg-destructive/10"}`}
         >
-          {result.passed ? "Geçtiniz." : "Geçemediniz."} Puanınız{" "}
-          <strong>%{result.scorePercent}</strong> ({result.correctCount} /{" "}
-          {result.total} doğru). Geçme yüzdesi %{result.passRate}.
+          {t.rich(result.passed ? "resultPassed" : "resultFailed", {
+            b: (c) => <strong>{c}</strong>,
+            score: result.scorePercent,
+            correct: result.correctCount,
+            total: result.total,
+            rate: result.passRate,
+          })}
         </p>
         {result.courseCompleted && (
           <p
             role="status"
             className="bg-success/10 rounded-md border px-3 py-2 text-sm font-medium"
           >
-            Tebrikler, eğitimi tamamladınız.
+            {t("courseCompleted")}
           </p>
         )}
         {!result.passed && !result.rewatchRequired && (
           <p className="text-sm">
-            Kalan deneme hakkınız: <strong>{result.attemptsLeft}</strong>.
+            {t.rich("attemptsLeft", {
+              b: (c) => <strong>{c}</strong>,
+              left: result.attemptsLeft,
+            })}
           </p>
         )}
         {result.rewatchRequired && (
@@ -131,9 +140,7 @@ export function QuizPanel({
             role="alert"
             className="rounded-md border border-orange-400 bg-orange-50 px-3 py-2 text-sm text-orange-900"
           >
-            Deneme hakkınız bitti. Yeni deneme için bu bölümün videolarını
-            yeniden izlemeniz gerekiyor; izledikten sonra hakkınız baştan
-            başlar.
+            {t("rewatchRequired")}
           </p>
         )}
         <ol className="space-y-2">
@@ -150,12 +157,12 @@ export function QuizPanel({
                   {verdict?.correct ? (
                     <CheckCircle2
                       className="text-success mt-0.5 size-4 shrink-0"
-                      aria-label="Doğru"
+                      aria-label={t("correct")}
                     />
                   ) : (
                     <XCircle
                       className="text-destructive mt-0.5 size-4 shrink-0"
-                      aria-label="Yanlış"
+                      aria-label={t("incorrect")}
                     />
                   )}
                   <span>
@@ -164,11 +171,12 @@ export function QuizPanel({
                 </p>
                 {right.has(q.id) && (
                   <p className="text-muted-foreground">
-                    Doğru cevap:{" "}
-                    {q.choices
-                      .filter((c) => right.get(q.id)?.has(c.id))
-                      .map((c) => c.text)
-                      .join(", ")}
+                    {t("correctAnswer", {
+                      answer: q.choices
+                        .filter((c) => right.get(q.id)?.has(c.id))
+                        .map((c) => c.text)
+                        .join(", "),
+                    })}
                   </p>
                 )}
               </li>
@@ -177,10 +185,10 @@ export function QuizPanel({
         </ol>
         <Button onClick={onClose}>
           {result.passed
-            ? "Derslere dön"
+            ? t("backToLessons")
             : result.rewatchRequired
-              ? "Videolara dön"
-              : "Derse dön"}
+              ? t("backToVideos")
+              : t("backToLesson")}
         </Button>
       </section>
     );
@@ -196,11 +204,14 @@ export function QuizPanel({
       }}
     >
       <h2 id="quiz-title" className="text-lg font-semibold">
-        {sectionTitle}: sınav
+        {t("quizTitle", { title: sectionTitle })}
       </h2>
       <p className="text-muted-foreground text-sm">
-        Deneme {attempt.attemptNo} / {attempt.maxAttempts} · Geçme yüzdesi %
-        {attempt.passRate}
+        {t("attemptInfo", {
+          no: attempt.attemptNo,
+          max: attempt.maxAttempts,
+          rate: attempt.passRate,
+        })}
       </p>
       <ol className="space-y-4">
         {attempt.questions.map((q, i) => {
@@ -213,7 +224,7 @@ export function QuizPanel({
                   {multi && (
                     <span className="text-muted-foreground font-normal">
                       {" "}
-                      (birden fazla seçebilirsiniz)
+                      {t("multiHint")}
                     </span>
                   )}
                 </legend>
@@ -240,10 +251,10 @@ export function QuizPanel({
       )}
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>
-          Sınavı bitir
+          {t("finish")}
         </Button>
         <Button type="button" variant="ghost" onClick={onClose}>
-          Sonra devam et
+          {t("later")}
         </Button>
       </div>
     </form>

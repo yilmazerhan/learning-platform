@@ -1,0 +1,31 @@
+{
+  "title": "Learn",
+  "home": "Home",
+  "lessonCompleted": "Lesson \"{title}\" completed.",
+  "quizUnlocked": "The section quiz is now unlocked.",
+  "quizPassed": "You passed the quiz.",
+  "courseProgress": "Course progress",
+  "progressDone": "{percent}% complete",
+  "dueDate": "Due date: {date}",
+  "courseCompleted": "You have completed this course.",
+  "yourCertificate": "Your certificate",
+  "curriculum": "Curriculum",
+  "sectionTitle": "Section {number}: {title}",
+  "lessonDone": "Completed",
+  "state": {
+    "LOCKED": "Quiz locked",
+    "OPEN": "Quiz open",
+    "PASSED": "Quiz passed",
+    "REWATCH": "Watch again"
+  },
+  "noQuiz": "No quiz",
+  "takeQuizAria": "Take the quiz for {title}",
+  "takeQuiz": "Take quiz (attempts left: {left})",
+  "resumeQuiz": "Resume quiz (attempts left: {left})",
+  "score": "Score: {score}%",
+  "outOfAttempts": "No attempts left: watch the videos again.",
+  "noVideo": "This lesson has no video yet.",
+  "overview": "Overview",
+  "passRate": "Pass rate: {rate}%",
+  "coursePage": "Course page"
+}

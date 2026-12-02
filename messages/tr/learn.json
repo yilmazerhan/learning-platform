@@ -1,0 +1,31 @@
+{
+  "title": "Öğrenme",
+  "home": "Ana sayfa",
+  "lessonCompleted": "\"{title}\" dersi tamamlandı.",
+  "quizUnlocked": "Bölüm sınavının kilidi açıldı.",
+  "quizPassed": "Sınavı geçtiniz.",
+  "courseProgress": "Kurs ilerlemesi",
+  "progressDone": "%{percent} tamamlandı",
+  "dueDate": "Son tarih: {date}",
+  "courseCompleted": "Bu eğitimi tamamladınız.",
+  "yourCertificate": "Sertifikanız",
+  "curriculum": "Müfredat",
+  "sectionTitle": "Bölüm {number}: {title}",
+  "lessonDone": "Tamamlandı",
+  "state": {
+    "LOCKED": "Sınav kilitli",
+    "OPEN": "Sınav açık",
+    "PASSED": "Sınav geçildi",
+    "REWATCH": "Yeniden izleyin"
+  },
+  "noQuiz": "Sınav yok",
+  "takeQuizAria": "{title} sınavına gir",
+  "takeQuiz": "Sınava gir (kalan hak: {left})",
+  "resumeQuiz": "Sınava devam et (kalan hak: {left})",
+  "score": "Puan: %{score}",
+  "outOfAttempts": "Hakkınız bitti: videoları yeniden izleyin.",
+  "noVideo": "Bu derste henüz video yok.",
+  "overview": "Genel bakış",
+  "passRate": "Geçme yüzdesi: %{rate}",
+  "coursePage": "Kurs sayfası"
+}

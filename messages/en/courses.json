@@ -1,0 +1,28 @@
+{
+  "title": "My courses",
+  "genericError": "Something went wrong.",
+  "createError": "Could not create the course.",
+  "loading": "Loading…",
+  "newCourse": "New course",
+  "empty": "You have no courses yet.",
+  "createFirst": "Create your first course",
+  "course": "Course",
+  "status": "Status",
+  "category": "Category",
+  "content": "Content",
+  "owner": "Owner",
+  "updated": "Updated",
+  "versionStatus": {
+    "DRAFT": "Draft",
+    "IN_REVIEW": "In review",
+    "CHANGES_REQUESTED": "Changes requested",
+    "APPROVED": "Approved",
+    "PUBLISHED": "Published",
+    "ARCHIVED": "Archived"
+  },
+  "contentSummary": "{sections, plural, one {# section} other {# sections}}, {lessons, plural, one {# lesson} other {# lessons}}",
+  "sheetDescription": "Give it a name first; you add sections and lessons afterwards.",
+  "courseName": "Course name",
+  "noCategory": "No category",
+  "create": "Create"
+}

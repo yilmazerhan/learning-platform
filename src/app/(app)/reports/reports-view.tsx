@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BarChart3, Download } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,28 +11,34 @@ import { ErrorState } from "@/components/app/error-state";
 import { ApiError, getJson } from "@/lib/api-client";
 import type { ReportResult, ReportType } from "@/modules/reports";
 
-const TYPES: { id: ReportType; label: string }[] = [
-  { id: "progress", label: "Kullanıcı ilerleme" },
-  { id: "activity", label: "Etkinlik kayıtları" },
-  { id: "course", label: "Kurs" },
-  { id: "assignments", label: "Atamalar" },
-  { id: "certificates", label: "Sertifikalar" },
+const TYPES: ReportType[] = [
+  "progress",
+  "activity",
+  "course",
+  "assignments",
+  "certificates",
 ];
 const selectClass =
   "border-input bg-background h-9 rounded-md border px-3 text-sm";
 
-function formatCell(key: string, value: string | number | null): string {
+function formatCell(
+  formatter: ReturnType<typeof useFormatter>,
+  key: string,
+  value: string | number | null,
+): string {
   if (value === null || value === "") return "—";
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
-    return new Intl.DateTimeFormat("tr-TR", {
+    return formatter.dateTime(new Date(value), {
       dateStyle: "short",
       timeStyle: key === "at" || key === "endedAt" ? "short" : undefined,
-    }).format(new Date(value));
+    });
   }
   return String(value);
 }
 
 export function ReportsView() {
+  const t = useTranslations("reports");
+  const formatter = useFormatter();
   const [type, setType] = useState<ReportType>("progress");
   const [courses, setCourses] = useState<{ id: string; title: string }[]>([]);
   const [courseId, setCourseId] = useState("");
@@ -66,16 +73,14 @@ export function ReportsView() {
         .catch(
           (err) =>
             current &&
-            setError(
-              err instanceof ApiError ? err.message : "Rapor alınamadı.",
-            ),
+            setError(err instanceof ApiError ? err.message : t("loadError")),
         );
     }, 250);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [type, query]);
+  }, [type, query, t]);
 
   const exportHref = (format: "csv" | "json") =>
     `/api/v1/reports/${type}?${query}${query ? "&" : ""}format=${format}`;
@@ -84,36 +89,36 @@ export function ReportsView() {
     <div className="space-y-4">
       <div
         role="tablist"
-        aria-label="Rapor türü"
+        aria-label={t("typeLabel")}
         className="flex flex-wrap gap-2"
       >
-        {TYPES.map((t) => (
+        {TYPES.map((id) => (
           <Button
-            key={t.id}
+            key={id}
             role="tab"
-            aria-selected={type === t.id}
-            variant={type === t.id ? "default" : "outline"}
+            aria-selected={type === id}
+            variant={type === id ? "default" : "outline"}
             size="sm"
             onClick={() => {
               setReport(null);
-              setType(t.id);
+              setType(id);
             }}
           >
-            {t.label}
+            {t(`types.${id}`)}
           </Button>
         ))}
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
-          <Label htmlFor="rep-course">Kurs</Label>
+          <Label htmlFor="rep-course">{t("course")}</Label>
           <select
             id="rep-course"
             className={selectClass}
             value={courseId}
             onChange={(e) => setCourseId(e.target.value)}
           >
-            <option value="">Tümü</option>
+            <option value="">{t("all")}</option>
             {courses.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.title}
@@ -123,7 +128,7 @@ export function ReportsView() {
         </div>
         {type !== "course" && (
           <div className="space-y-1">
-            <Label htmlFor="rep-q">Kişi (ad veya e-posta)</Label>
+            <Label htmlFor="rep-q">{t("person")}</Label>
             <Input
               id="rep-q"
               value={q}
@@ -133,7 +138,7 @@ export function ReportsView() {
           </div>
         )}
         <div className="space-y-1">
-          <Label htmlFor="rep-from">Başlangıç</Label>
+          <Label htmlFor="rep-from">{t("from")}</Label>
           <Input
             id="rep-from"
             type="date"
@@ -142,7 +147,7 @@ export function ReportsView() {
           />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="rep-to">Bitiş</Label>
+          <Label htmlFor="rep-to">{t("to")}</Label>
           <Input
             id="rep-to"
             type="date"
@@ -166,11 +171,11 @@ export function ReportsView() {
 
       {error && <ErrorState message={error} onRetry={() => setQ((x) => x)} />}
       {!error && !report && (
-        <p className="text-muted-foreground text-sm">Yükleniyor…</p>
+        <p className="text-muted-foreground text-sm">{t("loading")}</p>
       )}
       {!error && report && (
         <>
-          <ul aria-label="Özet" className="flex flex-wrap gap-4">
+          <ul aria-label={t("summary")} className="flex flex-wrap gap-4">
             {report.summary.map((s) => (
               <li key={s.label} className="rounded-lg border px-4 py-2 text-sm">
                 <span className="text-muted-foreground">{s.label}</span>{" "}
@@ -181,12 +186,10 @@ export function ReportsView() {
 
           {type === "course" && report.rows.length > 0 && (
             <section
-              aria-label="Bölüm grafiği"
+              aria-label={t("chartLabel")}
               className="space-y-2 rounded-lg border p-4"
             >
-              <h2 className="text-sm font-semibold">
-                Bölümde sınavı geçenlerin kayıtlılara oranı
-              </h2>
+              <h2 className="text-sm font-semibold">{t("chartTitle")}</h2>
               {report.rows.map((r) => (
                 <div
                   key={`${r.course}-${r.section}`}
@@ -199,7 +202,7 @@ export function ReportsView() {
                     className="h-2 w-48"
                     max={Math.max(1, Number(r.enrolled))}
                     value={Number(r.passed)}
-                    aria-label={`${r.section} geçen`}
+                    aria-label={t("passedAria", { section: String(r.section) })}
                   />
                   <span className="text-muted-foreground">
                     {String(r.passed)} / {String(r.enrolled)}
@@ -210,7 +213,7 @@ export function ReportsView() {
           )}
 
           {report.rows.length === 0 ? (
-            <EmptyState icon={BarChart3} title="Bu filtreyle kayıt yok." />
+            <EmptyState icon={BarChart3} title={t("empty")} />
           ) : (
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
@@ -233,7 +236,7 @@ export function ReportsView() {
                     <tr key={i}>
                       {report.columns.map((c) => (
                         <td key={c.key} className="px-3 py-2 whitespace-nowrap">
-                          {formatCell(c.key, row[c.key])}
+                          {formatCell(formatter, c.key, row[c.key])}
                         </td>
                       ))}
                     </tr>
@@ -242,7 +245,7 @@ export function ReportsView() {
               </table>
               {report.rows.length > 200 && (
                 <p className="text-muted-foreground border-t px-3 py-2 text-xs">
-                  İlk 200 satır gösteriliyor; tamamı için CSV veya JSON indirin.
+                  {t("truncated", { count: 200 })}
                 </p>
               )}
             </div>

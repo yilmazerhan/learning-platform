@@ -1,0 +1,16 @@
+{
+  "failed": "The video could not be played.",
+  "retry": "Try again",
+  "label": "{title} video player",
+  "pause": "Pause",
+  "play": "Play",
+  "position": "Position",
+  "unmute": "Unmute",
+  "mute": "Mute",
+  "speed": "Playback speed",
+  "quality": "Quality",
+  "auto": "Auto",
+  "captions": "Captions",
+  "captionsOff": "Off",
+  "fullscreen": "Full screen"
+}

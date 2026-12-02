@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ClipboardList, Plus } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,7 +26,6 @@ import {
   getJson,
   postJson,
 } from "@/lib/api-client";
-import { formatDate } from "@/lib/format";
 import type {
   AssigneeSearchDto,
   AssignmentRowDto,
@@ -36,15 +36,7 @@ const opts = { csrfCookieName: CSRF_COOKIE_NAME };
 const selectClass =
   "border-input bg-background h-9 rounded-md border px-3 text-sm";
 
-const STATUS_LABEL = {
-  ACTIVE: "Sürüyor",
-  COMPLETED: "Tamamlandı",
-  CANCELLED: "İptal edildi",
-} as const;
-const SKIP_LABEL = {
-  INACTIVE: "hesabı pasif",
-  ALREADY_ENROLLED: "zaten kayıtlı",
-} as const;
+const STATUSES = ["ACTIVE", "COMPLETED", "CANCELLED"] as const;
 
 type Picked =
   | { kind: "user"; id: string; label: string }
@@ -59,6 +51,7 @@ function AssignDialog({
   onOpenChange: (open: boolean) => void;
   onDone: () => void;
 }) {
+  const t = useTranslations("assignments");
   const { toast } = useToast();
   const [courses, setCourses] = useState<{ id: string; title: string }[]>([]);
   const [courseId, setCourseId] = useState("");
@@ -130,8 +123,7 @@ function AssignDialog({
           : "";
       toast({
         title:
-          (err instanceof ApiError ? err.message : "Atama yapılamadı.") +
-          detail,
+          (err instanceof ApiError ? err.message : t("assignError")) + detail,
         variant: "destructive",
       });
     } finally {
@@ -154,32 +146,32 @@ function AssignDialog({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Yeni atama</DialogTitle>
-          <DialogDescription>
-            Bir kurs seçin; kişileri veya grupları ekleyin. Grup seçmek, grubun
-            şu anki üyelerini seçer.
-          </DialogDescription>
+          <DialogTitle>{t("newAssignment")}</DialogTitle>
+          <DialogDescription>{t("dialogDescription")}</DialogDescription>
         </DialogHeader>
 
         {result ? (
           <div role="status" className="space-y-2 text-sm">
             <p>
-              <strong>{result.assigned.length}</strong> kişiye atandı.
+              {t.rich("assignedCount", {
+                b: (c) => <strong>{c}</strong>,
+                count: result.assigned.length,
+              })}
             </p>
             {result.skipped.length > 0 && (
               <div>
-                <p>Atanamayanlar:</p>
+                <p>{t("skipped")}</p>
                 <ul className="list-disc pl-5">
                   {result.skipped.map((s) => (
                     <li key={s.userId}>
-                      {s.userName} — {SKIP_LABEL[s.reason]}
+                      {s.userName} — {t(`skip.${s.reason}`)}
                     </li>
                   ))}
                 </ul>
               </div>
             )}
             <DialogFooter>
-              <Button onClick={() => close(false)}>Kapat</Button>
+              <Button onClick={() => close(false)}>{t("close")}</Button>
             </DialogFooter>
           </div>
         ) : (
@@ -191,14 +183,14 @@ function AssignDialog({
             }}
           >
             <div className="space-y-1">
-              <Label htmlFor="assign-course">Kurs</Label>
+              <Label htmlFor="assign-course">{t("course")}</Label>
               <select
                 id="assign-course"
                 className={`${selectClass} w-full`}
                 value={courseId}
                 onChange={(e) => setCourseId(e.target.value)}
               >
-                <option value="">Seçin…</option>
+                <option value="">{t("choose")}</option>
                 {courses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.title}
@@ -208,7 +200,7 @@ function AssignDialog({
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="assign-search">Kişi veya grup ara</Label>
+              <Label htmlFor="assign-search">{t("searchLabel")}</Label>
               <Input
                 id="assign-search"
                 value={q}
@@ -217,7 +209,7 @@ function AssignDialog({
               />
               {(found.users.length > 0 || found.groups.length > 0) && (
                 <ul
-                  aria-label="Arama sonuçları"
+                  aria-label={t("searchResults")}
                   className="max-h-40 divide-y overflow-y-auto rounded-md border text-sm"
                 >
                   {found.groups.map((g) => (
@@ -229,11 +221,17 @@ function AssignDialog({
                           add({
                             kind: "group",
                             id: g.id,
-                            label: `${g.name} (${g.memberCount} kişi)`,
+                            label: t("groupLabel", {
+                              name: g.name,
+                              count: g.memberCount,
+                            }),
                           })
                         }
                       >
-                        Grup: {g.name} ({g.memberCount} kişi)
+                        {t("groupOption", {
+                          name: g.name,
+                          count: g.memberCount,
+                        })}
                       </button>
                     </li>
                   ))}
@@ -256,14 +254,14 @@ function AssignDialog({
             </div>
 
             {picked.length > 0 && (
-              <ul aria-label="Seçilenler" className="flex flex-wrap gap-2">
+              <ul aria-label={t("selected")} className="flex flex-wrap gap-2">
                 {picked.map((p) => (
                   <li key={`${p.kind}-${p.id}`}>
                     <Badge variant="secondary" className="gap-1">
                       {p.label}
                       <button
                         type="button"
-                        aria-label={`${p.label} seçimini kaldır`}
+                        aria-label={t("removeSelection", { label: p.label })}
                         onClick={() =>
                           setPicked((l) => l.filter((x) => x !== p))
                         }
@@ -277,16 +275,14 @@ function AssignDialog({
             )}
 
             <div className="space-y-1">
-              <Label htmlFor="assign-due">Son tarih (isteğe bağlı)</Label>
+              <Label htmlFor="assign-due">{t("dueOptional")}</Label>
               <Input
                 id="assign-due"
                 type="date"
                 value={due}
                 onChange={(e) => setDue(e.target.value)}
               />
-              <p className="text-muted-foreground text-xs">
-                Tarih girmezseniz hatırlatma gönderilmez.
-              </p>
+              <p className="text-muted-foreground text-xs">{t("noReminder")}</p>
             </div>
 
             <DialogFooter>
@@ -295,13 +291,13 @@ function AssignDialog({
                 variant="ghost"
                 onClick={() => close(false)}
               >
-                Vazgeç
+                {t("dismiss")}
               </Button>
               <Button
                 type="submit"
                 disabled={busy || !courseId || picked.length === 0}
               >
-                Ata
+                {t("assign")}
               </Button>
             </DialogFooter>
           </form>
@@ -312,6 +308,8 @@ function AssignDialog({
 }
 
 export function AssignmentsView() {
+  const t = useTranslations("assignments");
+  const formatter = useFormatter();
   const { toast } = useToast();
   const [rows, setRows] = useState<AssignmentRowDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -330,9 +328,9 @@ export function AssignmentsView() {
         await getJson<AssignmentRowDto[]>(`/api/v1/assignments?${params}`),
       );
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Atamalar yüklenemedi.");
+      setError(err instanceof ApiError ? err.message : t("loadError"));
     }
-  }, [status, overdue]);
+  }, [status, overdue, t]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -340,11 +338,11 @@ export function AssignmentsView() {
   async function cancel(row: AssignmentRowDto) {
     try {
       await deleteJson(`/api/v1/assignments/${row.id}`, opts);
-      toast({ title: "Atama iptal edildi." });
+      toast({ title: t("cancelledToast") });
       await load();
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "İptal edilemedi.",
+        title: err instanceof ApiError ? err.message : t("cancelError"),
         variant: "destructive",
       });
     }
@@ -355,17 +353,17 @@ export function AssignmentsView() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
-            <Label htmlFor="filter-status">Durum</Label>
+            <Label htmlFor="filter-status">{t("status")}</Label>
             <select
               id="filter-status"
               className={selectClass}
               value={status}
               onChange={(e) => setStatus(e.target.value)}
             >
-              <option value="">Tümü</option>
-              {Object.entries(STATUS_LABEL).map(([k, v]) => (
+              <option value="">{t("all")}</option>
+              {STATUSES.map((k) => (
                 <option key={k} value={k}>
-                  {v}
+                  {t(`statuses.${k}`)}
                 </option>
               ))}
             </select>
@@ -376,34 +374,34 @@ export function AssignmentsView() {
               checked={overdue}
               onChange={(e) => setOverdue(e.target.checked)}
             />
-            Yalnızca gecikenler
+            {t("onlyOverdue")}
           </label>
         </div>
         <Button onClick={() => setCreating(true)}>
-          <Plus aria-hidden /> Yeni atama
+          <Plus aria-hidden /> {t("newAssignment")}
         </Button>
       </div>
 
       {error && <ErrorState message={error} onRetry={load} />}
       {!error && rows === null && (
-        <p className="text-muted-foreground text-sm">Yükleniyor…</p>
+        <p className="text-muted-foreground text-sm">{t("loading")}</p>
       )}
       {!error && rows?.length === 0 && (
-        <EmptyState icon={ClipboardList} title="Henüz atama yok." />
+        <EmptyState icon={ClipboardList} title={t("empty")} />
       )}
       {rows && rows.length > 0 && (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-left">
               <tr>
-                <th className="px-3 py-2 font-medium">Kişi</th>
-                <th className="px-3 py-2 font-medium">Kurs</th>
-                <th className="px-3 py-2 font-medium">Atayan</th>
-                <th className="px-3 py-2 font-medium">Son tarih</th>
-                <th className="px-3 py-2 font-medium">İlerleme</th>
-                <th className="px-3 py-2 font-medium">Durum</th>
+                <th className="px-3 py-2 font-medium">{t("person")}</th>
+                <th className="px-3 py-2 font-medium">{t("course")}</th>
+                <th className="px-3 py-2 font-medium">{t("assignedBy")}</th>
+                <th className="px-3 py-2 font-medium">{t("dueDate")}</th>
+                <th className="px-3 py-2 font-medium">{t("progress")}</th>
+                <th className="px-3 py-2 font-medium">{t("status")}</th>
                 <th className="px-3 py-2">
-                  <span className="sr-only">İşlemler</span>
+                  <span className="sr-only">{t("actions")}</span>
                 </th>
               </tr>
             </thead>
@@ -419,20 +417,29 @@ export function AssignmentsView() {
                   <td className="px-3 py-2">{r.courseTitle}</td>
                   <td className="px-3 py-2">{r.assignedByName ?? "—"}</td>
                   <td className="px-3 py-2">
-                    {r.dueAt ? formatDate(r.dueAt) : "—"}{" "}
-                    {r.overdue && <Badge variant="destructive">Gecikti</Badge>}
+                    {r.dueAt
+                      ? formatter.dateTime(new Date(r.dueAt), {
+                          dateStyle: "long",
+                        })
+                      : "—"}{" "}
+                    {r.overdue && (
+                      <Badge variant="destructive">{t("overdue")}</Badge>
+                    )}
                   </td>
                   <td className="px-3 py-2">%{r.progressPercent}</td>
-                  <td className="px-3 py-2">{STATUS_LABEL[r.status]}</td>
+                  <td className="px-3 py-2">{t(`statuses.${r.status}`)}</td>
                   <td className="px-3 py-2 text-right">
                     {r.status === "ACTIVE" && (
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={`${r.userName} için ${r.courseTitle} atamasını iptal et`}
+                        aria-label={t("cancelAria", {
+                          user: r.userName,
+                          course: r.courseTitle,
+                        })}
                         onClick={() => setCancelling(r)}
                       >
-                        İptal et
+                        {t("cancel")}
                       </Button>
                     )}
                   </td>
@@ -451,14 +458,17 @@ export function AssignmentsView() {
       <ConfirmationDialog
         open={cancelling !== null}
         onOpenChange={(o) => !o && setCancelling(null)}
-        title="Atama iptal edilsin mi?"
+        title={t("cancelTitle")}
         description={
           cancelling
-            ? `${cancelling.userName} için "${cancelling.courseTitle}" atamasını iptal ediyorsunuz. Kişiye bildirim gider.`
+            ? t("cancelDescription", {
+                user: cancelling.userName,
+                course: cancelling.courseTitle,
+              })
             : ""
         }
-        confirmLabel="İptal et"
-        cancelLabel="Vazgeç"
+        confirmLabel={t("cancel")}
+        cancelLabel={t("keep")}
         variant="destructive"
         onConfirm={() => {
           const row = cancelling;

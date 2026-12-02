@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { ApiError, CSRF_COOKIE_NAME, postJson } from "@/lib/api-client";
 
 export function EnrollButton({ courseId }: { courseId: string }) {
+  const t = useTranslations("catalog");
   const router = useRouter();
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
@@ -19,11 +21,11 @@ export function EnrollButton({ courseId }: { courseId: string }) {
         {},
         { csrfCookieName: CSRF_COOKIE_NAME },
       );
-      toast({ title: "Kursa kaydoldunuz." });
+      toast({ title: t("enrolledToast") });
       router.refresh();
     } catch (err) {
       toast({
-        title: err instanceof ApiError ? err.message : "Kayıt yapılamadı.",
+        title: err instanceof ApiError ? err.message : t("enrollError"),
         variant: "destructive",
       });
     } finally {
@@ -33,7 +35,7 @@ export function EnrollButton({ courseId }: { courseId: string }) {
 
   return (
     <Button disabled={busy} onClick={() => void enroll()}>
-      Kursa kaydol
+      {t("enroll")}
     </Button>
   );
 }
