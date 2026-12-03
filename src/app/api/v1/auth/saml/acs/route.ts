@@ -15,6 +15,10 @@ import {
 } from "@/modules/auth/saml";
 import { checkDbRateLimit, SAML_LIMIT_FACTOR } from "@/server/http/rate-limit";
 import { getClientIp, getUserAgent } from "@/server/http/request-context";
+import {
+  BodyTooLargeError,
+  readBoundedUrlEncodedForm,
+} from "@/server/http/bounded-body";
 
 /** A real SAMLResponse is a few tens of KB; anything past this is not one. */
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -48,6 +52,10 @@ export async function POST(request: NextRequest) {
       );
     }
   }
+  // A declared Content-Length is checked up front to reject an obviously
+  // oversized request before reading anything, but it is client-supplied
+  // and can be missing or wrong (e.g. chunked transfer-encoding), so the
+  // real limit is the byte-counted stream read below, not this header.
   const declaredLength = Number(request.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
     return NextResponse.redirect(
@@ -55,7 +63,17 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const formData = await request.formData().catch(() => null);
+  let formData: URLSearchParams | null;
+  try {
+    formData = await readBoundedUrlEncodedForm(request, MAX_BODY_BYTES);
+  } catch (err) {
+    if (err instanceof BodyTooLargeError) {
+      return NextResponse.redirect(
+        new URL("/login?error=saml_invalid", config.APP_URL),
+      );
+    }
+    formData = null;
+  }
   const samlResponse = formData?.get("SAMLResponse");
   const relayState = formData?.get("RelayState");
 
