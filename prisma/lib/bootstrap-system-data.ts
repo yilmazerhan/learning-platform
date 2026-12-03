@@ -261,10 +261,8 @@ export async function bootstrapSystemData(prisma: PrismaClient) {
         cronExpression: schedule.cronExpression,
         timezone: schedule.timezone,
       },
-      update: {
-        cronExpression: schedule.cronExpression,
-        timezone: schedule.timezone,
-      },
+      // First install only: after that the administrator owns the schedule (Administration -> Background jobs); an upgrade must not reset it.
+      update: {},
     });
   }
 

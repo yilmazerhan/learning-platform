@@ -10,6 +10,7 @@ import type {
   JobStatus,
   JobType,
 } from "@/generated/prisma/client";
+import { CronExpressionParser } from "cron-parser";
 import { prisma } from "@/server/db";
 import { NotFoundError, WorkflowError } from "@/server/http/handler";
 import { writeAudit } from "@/modules/audit";
@@ -151,10 +152,20 @@ export async function updateJobSchedule(
   if (!existing) throw new NotFoundError();
   await assertMayRun(actorId, existing.jobType);
 
+  // The next run shown in the list follows the new cron at once, not at the next scheduler tick.
+  const cronExpression = input.cronExpression ?? existing.cronExpression;
+  const timezone = input.timezone ?? existing.timezone;
+  const nextRunAt = CronExpressionParser.parse(cronExpression, {
+    currentDate: new Date(),
+    tz: timezone,
+  })
+    .next()
+    .toDate();
+
   return prisma.$transaction(async (tx) => {
     const updated = await tx.jobSchedule.update({
       where: { key },
-      data: input,
+      data: { ...input, nextRunAt },
     });
     await writeAudit(
       {
@@ -162,6 +173,18 @@ export async function updateJobSchedule(
         action: "JOB_SCHEDULE_UPDATED",
         entityType: "JobSchedule",
         entityId: key,
+        metadata: {
+          before: {
+            cronExpression: existing.cronExpression,
+            timezone: existing.timezone,
+            isEnabled: existing.isEnabled,
+          },
+          after: {
+            cronExpression: updated.cronExpression,
+            timezone: updated.timezone,
+            isEnabled: updated.isEnabled,
+          },
+        },
       },
       tx,
     );

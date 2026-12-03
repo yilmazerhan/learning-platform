@@ -390,7 +390,18 @@ export function JobsSection() {
                           })
                         : "—"}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="space-x-2 text-right">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={t("editAria", {
+                          type: jobTypeLabel(s.jobType),
+                        })}
+                        onClick={() => openEditSchedule(s)}
+                      >
+                        {t("edit")}
+                      </Button>
                       <Button
                         type="button"
                         variant="outline"
@@ -422,7 +433,14 @@ export function JobsSection() {
                 id="schedule-cron"
                 value={editCron}
                 onChange={(e) => setEditCron(e.target.value)}
+                aria-describedby="schedule-cron-hint"
               />
+              <p
+                id="schedule-cron-hint"
+                className="text-muted-foreground text-xs"
+              >
+                {t("cronHint")}
+              </p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="schedule-timezone">{t("timezone")}</Label>
