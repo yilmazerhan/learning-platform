@@ -1,0 +1,23 @@
+{
+  "sessions": {
+    "metaTitle": "Oturumlar",
+    "title": "Oturumlar",
+    "loadError": "Oturumlarınız yüklenemedi. Yeniden deneyin.",
+    "empty": "Etkin oturum yok.",
+    "device": "Cihaz",
+    "ipAddress": "IP adresi",
+    "lastActive": "Son etkinlik",
+    "signedInVia": "Giriş yöntemi",
+    "unknownDevice": "Bilinmeyen cihaz",
+    "thisDevice": "Bu cihaz",
+    "signOut": "Oturumu kapat",
+    "signedOut": "Oturum kapatıldı.",
+    "confirmTitle": "Bu oturum kapatılsın mı?",
+    "confirmDescription": "Bu cihazın devam etmek için yeniden giriş yapması gerekir.",
+    "provider": {
+      "LOCAL": "Parola",
+      "LDAP": "Dizin hesabı (LDAP)",
+      "SAML": "Kurum hesabı (SAML)"
+    }
+  }
+}

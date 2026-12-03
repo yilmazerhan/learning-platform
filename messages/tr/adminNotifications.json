@@ -1,0 +1,17 @@
+{
+  "title": "Bildirimler",
+  "empty": "Henüz bildirim gönderilmedi.",
+  "type": "Tür",
+  "total": "Toplam",
+  "unread": "Okunmamış",
+  "types": {
+    "ASSIGNMENT_CREATED": "Atama oluşturuldu",
+    "ASSIGNMENT_DUE_SOON": "Atamanın son tarihi yaklaşıyor",
+    "ASSIGNMENT_OVERDUE": "Atamanın süresi geçti",
+    "ASSIGNMENT_CANCELLED": "Atama iptal edildi",
+    "COURSE_REVIEW_REQUESTED": "Kurs incelemesi istendi",
+    "COURSE_APPROVED": "Kurs onaylandı",
+    "COURSE_CHANGES_REQUESTED": "Kurs için değişiklik istendi",
+    "CERTIFICATE_ISSUED": "Sertifika verildi"
+  }
+}

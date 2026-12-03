@@ -1,0 +1,1207 @@
+// Schema of record: DATABASE.md. Keep them in sync.
+//
+// Things Prisma cannot express live in raw-SQL migrations instead of here:
+// partial unique indexes, CHECK constraints, citext/pg_trgm-backed indexes,
+// tsvector generation, and database role grants. See DATABASE.md §9.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =========================================================================
+// Enums
+// =========================================================================
+
+enum AuthProvider {
+  LOCAL
+  LDAP
+  SAML
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+  LOCKED
+  PENDING
+}
+
+enum NotificationType {
+  ASSIGNMENT_CREATED
+  ASSIGNMENT_DUE_SOON
+  ASSIGNMENT_OVERDUE
+  ASSIGNMENT_CANCELLED
+  COURSE_REVIEW_REQUESTED
+  COURSE_APPROVED
+  COURSE_CHANGES_REQUESTED
+  CERTIFICATE_ISSUED
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+  SUPPRESSED
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  DEAD
+  CANCELLED
+}
+
+enum JobType {
+  EMAIL_SEND
+  DIRECTORY_SYNC
+  VIDEO_TRANSCODE
+  CERTIFICATE_RENDER
+  ASSIGNMENT_REMINDER
+  TEMP_FILE_CLEANUP
+  SESSION_CLEANUP
+  RETENTION_CLEANUP
+}
+
+enum RetentionTarget {
+  NOTIFICATION
+  EMAIL_LOG
+  AUDIT_LOG
+  BACKGROUND_JOB
+  SESSION
+}
+
+enum SettingType {
+  STRING
+  INT
+  BOOL
+  JSON
+  DURATION_MINUTES
+  TIME_OF_DAY
+}
+
+// =========================================================================
+// 3. Identity and access
+// =========================================================================
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  name        String
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  permissions RolePermission[]
+  users       UserRole[]
+  groups      GroupRole[]
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  description String?
+  category    String
+  action      String   @default("other")
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleId       String @db.Uuid
+  permissionId String @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model UserRole {
+  userId      String   @db.Uuid
+  roleId      String   @db.Uuid
+  grantedById String?  @db.Uuid
+  grantedAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  user      User  @relation("UserRoleUser", fields: [userId], references: [id], onDelete: Cascade)
+  role      Role  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  grantedBy User? @relation("UserRoleGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@index([grantedById])
+}
+
+model Department {
+  id        String    @id @default(uuid()) @db.Uuid
+  key       String    @unique
+  name      String
+  managerId String?   @db.Uuid
+  parentId  String?   @db.Uuid
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  manager  User?        @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
+  parent   Department?  @relation("DepartmentHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Department[] @relation("DepartmentHierarchy")
+
+  users User[] @relation("DepartmentMembers")
+
+  @@index([managerId])
+  @@index([parentId])
+}
+
+model Group {
+  id          String     @id @default(uuid()) @db.Uuid
+  key         String     @unique
+  name        String
+  description String?
+  isActive    Boolean    @default(true)
+  source      UserSource @default(LOCAL)
+  externalId  String?    @unique
+  createdAt   DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(6)
+
+  members UserGroup[]
+  roles   GroupRole[]
+}
+
+model UserGroup {
+  userId  String   @db.Uuid
+  groupId String   @db.Uuid
+  addedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([userId, groupId])
+  @@index([groupId])
+}
+
+enum UserSource {
+  LOCAL
+  DIRECTORY
+}
+
+model User {
+  id                     String       @id @default(uuid()) @db.Uuid
+  email                  String       @unique @db.Citext
+  displayName            String
+  firstName              String
+  lastName               String
+  jobTitle               String?
+  departmentId           String?      @db.Uuid
+  status                 UserStatus   @default(ACTIVE)
+  authProvider           AuthProvider
+  externalIdentityId     String?
+  source                 UserSource   @default(LOCAL)
+  /// Directory's immutable identifier: AD objectGUID or LDAP entryUUID.
+  externalId             String?      @unique
+  username               String?      @unique @db.Citext
+  managerId              String?      @db.Uuid
+  /// Set when directory sync switched the account off; only then may sync switch it back on.
+  directoryDeactivatedAt DateTime?    @db.Timestamptz(6)
+  passwordHash           String?
+  passwordUpdatedAt      DateTime?    @db.Timestamptz(6)
+  mustChangePassword     Boolean      @default(false)
+  failedLoginCount       Int          @default(0)
+  lockedUntil            DateTime?    @db.Timestamptz(6)
+  timezone               String?
+  lastLoginAt            DateTime?    @db.Timestamptz(6)
+  createdAt              DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime     @updatedAt @db.Timestamptz(6)
+  deletedAt              DateTime?    @db.Timestamptz(6)
+  /// Set when personal data was removed after the retention period; the account stays for the records that point at it.
+  anonymizedAt           DateTime?    @db.Timestamptz(6)
+
+  department          Department?        @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: SetNull)
+  manager             User?              @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports             User[]             @relation("UserManager")
+  ownedCourses        Course[]           @relation("CourseOwner")
+  coInstructed        CourseInstructor[]
+  uploadedVideos      Video[]            @relation("VideoUploader")
+  uploadSessions      UploadSession[]
+  enrollments         Enrollment[]       @relation("EnrollmentUser")
+  assignedEnrollments Enrollment[]       @relation("EnrollmentAssigner")
+
+  managedDepartments      Department[]             @relation("DepartmentManager")
+  roles                   UserRole[]               @relation("UserRoleUser")
+  rolesGranted            UserRole[]               @relation("UserRoleGrantedBy")
+  groups                  UserGroup[]
+  sessions                Session[]
+  passwordResetTokens     PasswordResetToken[]
+  passwordHistory         PasswordHistory[]
+  loginAttempts           LoginAttempt[]
+  notifications           Notification[]           @relation("NotificationRecipient")
+  notificationsCaused     Notification[]           @relation("NotificationActor")
+  notificationPreferences NotificationPreference[]
+  emailLogs               EmailLog[]
+  emailTemplateEdits      EmailTemplate[]          @relation("EmailTemplateUpdatedBy")
+  retentionPolicyEdits    RetentionPolicy[]        @relation("RetentionPolicyUpdatedBy")
+  auditLogEntries         AuditLog[]               @relation("AuditLogActor")
+  systemSettingEdits      SystemSetting[]          @relation("SystemSettingUpdatedBy")
+  watchSessions           WatchSession[]
+  quizAttempts            QuizAttempt[]
+  certificates            Certificate[]            @relation("CertificateOwner")
+  privacyConsents         PrivacyConsent[]
+
+  @@index([status])
+  @@index([departmentId])
+  @@index([managerId])
+}
+
+model Session {
+  id               String       @id @default(uuid()) @db.Uuid
+  userId           String       @db.Uuid
+  tokenHash        String       @unique
+  createdAt        DateTime     @default(now()) @db.Timestamptz(6)
+  lastSeenAt       DateTime     @default(now()) @db.Timestamptz(6)
+  expiresAt        DateTime     @db.Timestamptz(6)
+  revokedAt        DateTime?    @db.Timestamptz(6)
+  revokedReason    String?
+  ipAddress        String?      @db.Inet
+  userAgent        String?
+  authProvider     AuthProvider
+  samlSessionIndex String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  tokenHash   String    @unique
+  expiresAt   DateTime  @db.Timestamptz(6)
+  usedAt      DateTime? @db.Timestamptz(6)
+  requestedIp String?   @db.Inet
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Previous password hashes, kept so PASSWORD_HISTORY_COUNT can refuse reuse.
+model PasswordHistory {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  passwordHash String
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+/// One row per request counted by a durable rate limit (forgot/reset/change), shared across replicas and restarts.
+model RateLimitEvent {
+  id        BigInt   @id @default(autoincrement())
+  bucket    String
+  key       String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([bucket, key, createdAt])
+  @@index([createdAt])
+}
+
+model LoginAttempt {
+  id         BigInt   @id @default(autoincrement())
+  email      String
+  userId     String?  @db.Uuid
+  successful Boolean
+  ipAddress  String?  @db.Inet
+  userAgent  String?
+  reason     String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([email, createdAt(sort: Desc)])
+  @@index([ipAddress, createdAt(sort: Desc)])
+  @@index([userId])
+}
+
+/// One-time sign-in challenge shown after repeated failed sign-ins. Only a keyed hash of the answer is stored.
+model LoginCaptcha {
+  id         String   @id @default(uuid()) @db.Uuid
+  answerHash String
+  expiresAt  DateTime @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([expiresAt])
+}
+
+model SamlReplayGuard {
+  assertionId  String   @id
+  notOnOrAfter DateTime @db.Timestamptz(6)
+  consumedAt   DateTime @default(now()) @db.Timestamptz(6)
+}
+
+// =========================================================================
+// 4. Content
+// =========================================================================
+
+// =========================================================================
+// 5. Branding and SMTP settings
+// =========================================================================
+
+// =========================================================================
+// 6. Collaboration and delivery
+// =========================================================================
+
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  recipientId String           @db.Uuid
+  type        NotificationType
+  title       String
+  body        String
+  entityType  String
+  entityId    String
+  actorId     String?          @db.Uuid
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+  readAt      DateTime?        @db.Timestamptz(6)
+  emailJobId  BigInt?
+
+  recipient User  @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([recipientId, readAt, createdAt(sort: Desc)])
+  @@index([actorId])
+}
+
+/// Per-user, per-type in-app/email opt-out — API.md's `GET/PATCH
+/// /notifications/preferences` ("preferences for in-app and email per
+/// notification type," UI_UX_SPEC.md §6). Absence of a row means both
+/// defaults (`true`/`true`) apply — writeNotification and the future
+/// email queue only need to check for an explicit `false`.
+model NotificationPreference {
+  userId       String           @db.Uuid
+  type         NotificationType
+  inAppEnabled Boolean          @default(true)
+  emailEnabled Boolean          @default(true)
+  updatedAt    DateTime         @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, type])
+}
+
+model EmailTemplate {
+  id              String   @id @default(uuid()) @db.Uuid
+  key             String   @unique
+  name            String
+  subjectTemplate String
+  bodyTemplate    String
+  isHtml          Boolean  @default(true)
+  locale          String   @default("tr")
+  isActive        Boolean  @default(true)
+  updatedById     String?  @db.Uuid
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  updatedBy User? @relation("EmailTemplateUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+}
+
+model EmailLog {
+  id             BigInt      @id @default(autoincrement())
+  templateKey    String
+  toAddress      String
+  ccAddress      String?
+  subject        String
+  status         EmailStatus @default(QUEUED)
+  attempts       Int         @default(0)
+  lastError      String?
+  jobId          BigInt?
+  userId         String?     @db.Uuid
+  idempotencyKey String?     @unique
+  queuedAt       DateTime    @default(now()) @db.Timestamptz(6)
+  sentAt         DateTime?   @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, queuedAt])
+  @@index([toAddress, queuedAt])
+  @@index([userId])
+}
+
+// =========================================================================
+// 7. Operations
+// =========================================================================
+
+model BackgroundJob {
+  id             BigInt    @id @default(autoincrement())
+  type           JobType
+  payload        Json
+  status         JobStatus @default(PENDING)
+  priority       Int       @default(0)
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(5)
+  scheduledAt    DateTime  @default(now()) @db.Timestamptz(6)
+  startedAt      DateTime? @db.Timestamptz(6)
+  completedAt    DateTime? @db.Timestamptz(6)
+  lockedBy       String?
+  lockedAt       DateTime? @db.Timestamptz(6)
+  lastError      String?
+  idempotencyKey String?   @unique
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@index([status, scheduledAt, priority])
+  @@index([status, lockedAt])
+}
+
+model JobSchedule {
+  id               String    @id @default(uuid()) @db.Uuid
+  key              String    @unique
+  jobType          JobType
+  cronExpression   String
+  timezone         String    @default("UTC")
+  payload          Json?
+  isEnabled        Boolean   @default(true)
+  lastEnqueuedSlot String?
+  lastRunAt        DateTime? @db.Timestamptz(6)
+  nextRunAt        DateTime? @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(6)
+}
+
+model RetentionPolicy {
+  id            String          @id @default(uuid()) @db.Uuid
+  target        RetentionTarget @unique
+  retentionDays Int
+  isEnabled     Boolean         @default(true)
+  dryRun        Boolean         @default(true)
+  lastRunAt     DateTime?       @db.Timestamptz(6)
+  description   String?
+  updatedById   String?         @db.Uuid
+  createdAt     DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime        @updatedAt @db.Timestamptz(6)
+
+  updatedBy User? @relation("RetentionPolicyUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+}
+
+model RetentionRun {
+  id             BigInt          @id @default(autoincrement())
+  target         RetentionTarget
+  dryRun         Boolean
+  startedAt      DateTime        @default(now()) @db.Timestamptz(6)
+  finishedAt     DateTime?       @db.Timestamptz(6)
+  candidateCount Int             @default(0)
+  deletedCount   Int             @default(0)
+  skippedCount   Int             @default(0)
+  freedBytes     BigInt?
+  error          String?
+  details        Json?
+}
+
+model AuditLog {
+  id          BigInt   @id @default(autoincrement())
+  actorId     String?  @db.Uuid
+  actorEmail  String?
+  action      String
+  entityType  String
+  entityId    String?
+  ipAddress   String?  @db.Inet
+  userAgent   String?
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  /// Filled by a database trigger: position in the tamper-evident chain, the
+  /// previous row's hash and this row's hash (see the audit_chain migration).
+  seq         BigInt?  @unique
+  prevHash    String?
+  hash        String?
+  /// Hash version: 1 = rows written before the actor was covered, 2 = covers actorRef.
+  hashVersion Int      @default(1)
+  /// The actor's id as text at write time; unlike actorId the foreign key never blanks it.
+  actorRef    String?
+
+  actor User? @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([entityType, entityId, createdAt(sort: Desc)])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+}
+
+model SystemSetting {
+  key         String      @id
+  value       String?
+  type        SettingType
+  category    String
+  description String?
+  isSecret    Boolean     @default(false)
+  updatedById String?     @db.Uuid
+  updatedAt   DateTime    @updatedAt @db.Timestamptz(6)
+
+  updatedBy User? @relation("SystemSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+}
+
+enum SmtpSecurity {
+  NONE
+  STARTTLS
+  TLS
+}
+
+/// Single-row table (id is always 1). Passwords are AES-256-GCM encrypted
+/// and never returned by any API.
+model SmtpSettings {
+  id          Int          @id @default(1)
+  enabled     Boolean      @default(false)
+  host        String       @default("")
+  port        Int          @default(587)
+  security    SmtpSecurity @default(STARTTLS)
+  username    String?
+  passwordEnc String?
+  fromAddress String       @default("")
+  replyTo     String?
+  updatedById String?      @db.Uuid
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(6)
+}
+
+enum BrandAssetKind {
+  LOGO
+  /// One-page PDF drawn behind every certificate (borders, artwork).
+  CERTIFICATE_TEMPLATE
+  /// Browser tab icon: a 64x64 PNG, or an .ico stored as uploaded.
+  FAVICON
+}
+
+model BrandAsset {
+  kind        BrandAssetKind @id
+  storageKey  String
+  mime        String
+  width       Int
+  height      Int
+  sha256      String
+  updatedById String?        @db.Uuid
+  updatedAt   DateTime       @updatedAt @db.Timestamptz(6)
+}
+
+model GroupRole {
+  groupId     String   @db.Uuid
+  roleId      String   @db.Uuid
+  grantedById String?  @db.Uuid
+  grantedAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  role  Role  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, roleId])
+  @@index([roleId])
+}
+
+enum AuthMethod {
+  LOCAL
+  LDAP
+  SAML
+}
+
+/// Which login methods are switched on. A switched-off method is refused by
+/// the API as well, not only hidden on the login page.
+model AuthMethodSetting {
+  method    AuthMethod @id
+  enabled   Boolean    @default(false)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(6)
+}
+
+enum DirectoryType {
+  AD
+  LDAP
+}
+
+/// Single row (id is always 1). The bind password is AES-256-GCM encrypted
+/// and never returned by any API.
+model DirectoryConnection {
+  id                  Int           @id @default(1)
+  enabled             Boolean       @default(false)
+  type                DirectoryType @default(AD)
+  url                 String        @default("")
+  startTls            Boolean       @default(false)
+  caCertificate       String?
+  bindDn              String        @default("")
+  bindPasswordEnc     String?
+  userBase            String        @default("")
+  userFilter          String        @default("")
+  groupBase           String        @default("")
+  groupFilter         String        @default("")
+  attributeMap        Json          @default("{}")
+  nestedGroups        Boolean       @default(true)
+  syncIntervalMinutes Int           @default(60)
+  updatedById         String?       @db.Uuid
+  updatedAt           DateTime      @updatedAt @db.Timestamptz(6)
+}
+
+enum DirectorySyncStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+model DirectorySyncRun {
+  id         BigInt              @id @default(autoincrement())
+  startedAt  DateTime            @default(now()) @db.Timestamptz(6)
+  finishedAt DateTime?           @db.Timestamptz(6)
+  dryRun     Boolean
+  trigger    String
+  status     DirectorySyncStatus @default(RUNNING)
+  summary    Json?
+  error      String?
+  startedBy  String?             @db.Uuid
+
+  @@index([startedAt(sort: Desc)])
+}
+
+// =========================================================================
+// Courses (F4). Content lives on a CourseVersion; a published version is
+// immutable (enforced in the catalog module, F7), edits open a new draft.
+// =========================================================================
+
+enum CourseStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum CourseVersionStatus {
+  DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum VisibilityKind {
+  DEPARTMENT
+  GROUP
+}
+
+enum LessonKind {
+  VIDEO
+}
+
+model Category {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  name      String
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  courses Course[]
+}
+
+model Course {
+  id                 String       @id @default(uuid()) @db.Uuid
+  ownerId            String       @db.Uuid
+  categoryId         String?      @db.Uuid
+  status             CourseStatus @default(ACTIVE)
+  /// The version the builder edits (the newest one).
+  currentVersionId   String?      @unique @db.Uuid
+  /// The version learners see; null until the first publish.
+  publishedVersionId String?      @unique @db.Uuid
+  createdAt          DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime     @updatedAt @db.Timestamptz(6)
+
+  owner       User               @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  category    Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  instructors CourseInstructor[]
+  versions    CourseVersion[]    @relation("CourseVersions")
+  enrollments Enrollment[]
+
+  @@index([ownerId])
+  @@index([categoryId])
+}
+
+model CourseInstructor {
+  courseId String @db.Uuid
+  userId   String @db.Uuid
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, userId])
+  @@index([userId])
+}
+
+model CourseVersion {
+  id            String              @id @default(uuid()) @db.Uuid
+  courseId      String              @db.Uuid
+  number        Int
+  status        CourseVersionStatus @default(DRAFT)
+  title         String
+  description   String              @default("")
+  outcomes      Json                @default("[]")
+  level         CourseLevel         @default(BEGINNER)
+  /// Default pass mark for this course's section quizzes (percent).
+  passRate      Int                 @default(80)
+  /// false = visible to everyone; true = only to the rules below.
+  restricted    Boolean             @default(false)
+  coverKey      String?
+  publishedAt   DateTime?           @db.Timestamptz(6)
+  /// Who sent it for review and when; who decided and the note they left.
+  submittedById String?             @db.Uuid
+  submittedAt   DateTime?           @db.Timestamptz(6)
+  reviewedById  String?             @db.Uuid
+  reviewedAt    DateTime?           @db.Timestamptz(6)
+  reviewNote    String?
+  createdAt     DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime            @updatedAt @db.Timestamptz(6)
+
+  course      Course                 @relation("CourseVersions", fields: [courseId], references: [id], onDelete: Cascade)
+  sections    Section[]
+  rules       CourseVisibilityRule[]
+  enrollments Enrollment[]
+
+  @@unique([courseId, number])
+  @@index([status])
+}
+
+model CourseVisibilityRule {
+  id        String         @id @default(uuid()) @db.Uuid
+  versionId String         @db.Uuid
+  kind      VisibilityKind
+  targetId  String         @db.Uuid
+
+  version CourseVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, kind, targetId])
+}
+
+model Section {
+  id        String @id @default(uuid()) @db.Uuid
+  versionId String @db.Uuid
+  position  Int
+  title     String
+
+  version  CourseVersion     @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  lessons  Lesson[]
+  progress SectionProgress[]
+  quiz     Quiz?
+
+  @@index([versionId, position])
+}
+
+model Lesson {
+  id          String     @id @default(uuid()) @db.Uuid
+  sectionId   String     @db.Uuid
+  /// Stable across versions so progress can carry over to an unchanged lesson.
+  lessonKey   String     @default(uuid()) @db.Uuid
+  position    Int
+  kind        LessonKind @default(VIDEO)
+  title       String
+  description String     @default("")
+  /// Shared across versions of the course, so a new draft keeps the same video.
+  videoId     String?    @db.Uuid
+
+  section       Section          @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  video         Video?           @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  progress      LessonProgress[]
+  watchSessions WatchSession[]
+
+  @@index([sectionId, position])
+  @@index([lessonKey])
+  @@index([videoId])
+}
+
+// =========================================================================
+// Video (F5)
+// =========================================================================
+
+enum VideoStatus {
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum UploadStatus {
+  OPEN
+  COMPLETE
+  ABORTED
+}
+
+model Video {
+  id              String      @id @default(uuid()) @db.Uuid
+  uploaderId      String      @db.Uuid
+  status          VideoStatus @default(UPLOADED)
+  originalName    String
+  /// Storage key of the uploaded original; null once discarded (KEEP_ORIGINAL_VIDEOS=false).
+  originalKey     String?
+  originalBytes   BigInt
+  durationSec     Float?
+  width           Int?
+  height          Int?
+  /// e.g. [{"height":360,"bandwidth":800000}] — the ladder actually produced.
+  renditions      Json        @default("[]")
+  /// Directory (storage key prefix) holding master.m3u8, variant playlists and segments.
+  hlsPrefix       String?
+  posterKey       String?
+  progressPercent Int         @default(0)
+  error           String?
+  createdAt       DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime    @updatedAt @db.Timestamptz(6)
+
+  uploader  User            @relation("VideoUploader", fields: [uploaderId], references: [id], onDelete: Restrict)
+  lessons   Lesson[]
+  subtitles Subtitle[]
+  uploads   UploadSession[]
+
+  @@index([status])
+  @@index([uploaderId])
+}
+
+model Subtitle {
+  id       String @id @default(uuid()) @db.Uuid
+  videoId  String @db.Uuid
+  language String
+  label    String
+  key      String
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([videoId, language])
+}
+
+/// A resumable upload in progress. The bytes live in a temp file until
+/// the upload is completed and validated.
+model UploadSession {
+  id            String       @id @default(uuid()) @db.Uuid
+  userId        String       @db.Uuid
+  lessonId      String       @db.Uuid
+  filename      String
+  sizeBytes     BigInt
+  receivedBytes BigInt       @default(0)
+  status        UploadStatus @default(OPEN)
+  videoId       String?      @db.Uuid
+  createdAt     DateTime     @default(now()) @db.Timestamptz(6)
+  expiresAt     DateTime     @db.Timestamptz(6)
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video? @relation(fields: [videoId], references: [id], onDelete: SetNull)
+
+  @@index([status, expiresAt])
+  @@index([userId])
+}
+
+// =========================================================================
+// Enrollment and assignment (F8)
+// =========================================================================
+
+enum EnrollmentSource {
+  SELF
+  ASSIGNED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ReminderKind {
+  FIRST
+  FINAL
+  OVERDUE
+}
+
+/// A person's place in a course, bound to the version that was live when they
+/// joined. At most one non-cancelled row per (user, course): a partial unique
+/// index in the migration, since Prisma cannot express it.
+model Enrollment {
+  id                String           @id @default(uuid()) @db.Uuid
+  userId            String           @db.Uuid
+  courseId          String           @db.Uuid
+  versionId         String           @db.Uuid
+  source            EnrollmentSource
+  assignedById      String?          @db.Uuid
+  dueAt             DateTime?        @db.Timestamptz(6)
+  status            EnrollmentStatus @default(ACTIVE)
+  completedAt       DateTime?        @db.Timestamptz(6)
+  cancelledAt       DateTime?        @db.Timestamptz(6)
+  cancelledById     String?          @db.Uuid
+  /// Last watch report of ANY lesson: the watch-time budget is measured from here.
+  lastWatchSignalAt DateTime?        @db.Timestamptz(6)
+  /// Unspent watch-time credit (seconds): grows with real time up to a cap, spent by accepted claims.
+  watchCreditSec    Float            @default(0)
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(6)
+
+  user            User                 @relation("EnrollmentUser", fields: [userId], references: [id], onDelete: Cascade)
+  assignedBy      User?                @relation("EnrollmentAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  course          Course               @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  version         CourseVersion        @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  reminders       EnrollmentReminder[]
+  lessonProgress  LessonProgress[]
+  watchSessions   WatchSession[]
+  sectionProgress SectionProgress[]
+  quizAttempts    QuizAttempt[]
+  certificate     Certificate?
+
+  @@index([userId, status])
+  @@index([courseId, status])
+  @@index([status, dueAt])
+  @@index([assignedById])
+}
+
+/// One row per reminder actually sent; the unique key is what makes a reminder
+/// go out exactly once however often the scheduler fires.
+model EnrollmentReminder {
+  id           String       @id @default(uuid()) @db.Uuid
+  enrollmentId String       @db.Uuid
+  kind         ReminderKind
+  sentAt       DateTime     @default(now()) @db.Timestamptz(6)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, kind])
+}
+
+// =========================================================================
+// Watching and section state (F9)
+// =========================================================================
+
+enum SectionState {
+  LOCKED
+  OPEN
+  PASSED
+  REWATCH
+}
+
+/// How much of one lesson a person has really watched, in the current cycle of
+/// their enrollment. `covered` is the merged set of watched [start, end] seconds.
+model LessonProgress {
+  id           String    @id @default(uuid()) @db.Uuid
+  enrollmentId String    @db.Uuid
+  lessonId     String    @db.Uuid
+  cycle        Int       @default(1)
+  covered      Json      @default("[]")
+  coveredSec   Float     @default(0)
+  completed    Boolean   @default(false)
+  completedAt  DateTime? @db.Timestamptz(6)
+  lastPosition Float     @default(0)
+  /// When the last signal arrived: the real time the next signal is measured against.
+  lastSignalAt DateTime? @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, lessonId, cycle])
+  @@index([lessonId])
+}
+
+/// One sitting with one lesson: the report's "who watched what, when".
+model WatchSession {
+  id           String    @id @default(uuid()) @db.Uuid
+  enrollmentId String    @db.Uuid
+  userId       String    @db.Uuid
+  lessonId     String    @db.Uuid
+  cycle        Int       @default(1)
+  startedAt    DateTime  @default(now()) @db.Timestamptz(6)
+  endedAt      DateTime? @db.Timestamptz(6)
+  /// Seconds the player claimed, seconds the server accepted, and the rest.
+  reportedSec  Float     @default(0)
+  acceptedSec  Float     @default(0)
+  rejectedSec  Float     @default(0)
+
+  enrollment Enrollment      @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson     Lesson          @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  intervals  WatchInterval[]
+
+  @@index([userId, lessonId])
+  @@index([enrollmentId])
+  @@index([lessonId])
+}
+
+model WatchInterval {
+  id        BigInt   @id @default(autoincrement())
+  sessionId String   @db.Uuid
+  startSec  Float
+  endSec    Float
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  session WatchSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+}
+
+/// A section's quiz gate for one enrollment. No row yet means LOCKED.
+model SectionProgress {
+  id           String       @id @default(uuid()) @db.Uuid
+  enrollmentId String       @db.Uuid
+  sectionId    String       @db.Uuid
+  /// Bumped each time the person is sent back to rewatch the section.
+  cycle        Int          @default(1)
+  state        SectionState @default(LOCKED)
+  unlockedAt   DateTime?    @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(6)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  section    Section    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, sectionId])
+}
+
+// =========================================================================
+// Section quizzes (F10)
+// =========================================================================
+
+enum QuestionKind {
+  SINGLE
+  MULTI
+  TRUE_FALSE
+}
+
+/// A section's end-of-section quiz. It belongs to the section, so it is part of
+/// the course version: a published version's questions never change.
+model Quiz {
+  id               String   @id @default(uuid()) @db.Uuid
+  sectionId        String   @unique @db.Uuid
+  /// Pass mark in percent; null = the course version's default.
+  passRate         Int?
+  /// Attempts per cycle; null = the system default. Only an admin sets either.
+  maxAttempts      Int?
+  shuffleQuestions Boolean  @default(false)
+  shuffleChoices   Boolean  @default(false)
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+
+  section   Section       @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  questions Question[]
+  attempts  QuizAttempt[]
+}
+
+model Question {
+  id          String       @id @default(uuid()) @db.Uuid
+  quizId      String       @db.Uuid
+  /// Stable across versions so two versions of a quiz can be compared question by question.
+  questionKey String       @default(uuid()) @db.Uuid
+  position    Int
+  kind        QuestionKind
+  text        String
+
+  quiz    Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  choices Choice[]
+
+  @@index([quizId, position])
+}
+
+model Choice {
+  id         String  @id @default(uuid()) @db.Uuid
+  questionId String  @db.Uuid
+  position   Int
+  text       String
+  isCorrect  Boolean @default(false)
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, position])
+}
+
+/// One sitting of a quiz. At most one is open per (enrollment, quiz): a partial
+/// unique index in the migration. The score is computed by the server.
+model QuizAttempt {
+  id           String    @id @default(uuid()) @db.Uuid
+  enrollmentId String    @db.Uuid
+  userId       String    @db.Uuid
+  quizId       String    @db.Uuid
+  cycle        Int
+  attemptNo    Int
+  startedAt    DateTime  @default(now()) @db.Timestamptz(6)
+  submittedAt  DateTime? @db.Timestamptz(6)
+  scorePercent Float?
+  passed       Boolean?
+  /// The order shown to this person: [{ questionId, choiceIds }].
+  layout       Json
+  /// What they answered: [{ questionId, choiceIds }]; null until submitted.
+  answers      Json?
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz       Quiz       @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, quizId, cycle, attemptNo])
+  @@index([userId])
+  @@index([quizId])
+}
+
+// =========================================================================
+// Certificates (F11)
+// =========================================================================
+
+/// Issued once per completed enrollment (the unique enrollmentId makes issuing
+/// idempotent). Name and title are copied so the document never changes.
+model Certificate {
+  id            String    @id @default(uuid()) @db.Uuid
+  enrollmentId  String    @unique @db.Uuid
+  userId        String    @db.Uuid
+  courseId      String    @db.Uuid
+  versionId     String    @db.Uuid
+  /// Random, unguessable, printed on the PDF and in its QR code.
+  number        String    @unique
+  recipientName String
+  courseTitle   String
+  issuedAt      DateTime  @default(now()) @db.Timestamptz(6)
+  storageKey    String?
+  revokedAt     DateTime? @db.Timestamptz(6)
+  revokedById   String?   @db.Uuid
+  revokeReason  String?
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  user       User       @relation("CertificateOwner", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([courseId])
+}
+
+/// Single row (id is always 1): the wording on every certificate.
+model CertificateTemplate {
+  id          Int      @id @default(1)
+  heading     String   @default("Başarı Sertifikası")
+  body        String   @default("{name}, \"{course}\" eğitimini başarıyla tamamlamıştır.")
+  signerName  String   @default("")
+  signerTitle String   @default("")
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+}
+
+// =========================================================================
+// Privacy (F13)
+// =========================================================================
+
+/// A person's acknowledgement of one version of the privacy notice.
+model PrivacyConsent {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  version    Int
+  acceptedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, version])
+}

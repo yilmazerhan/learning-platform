@@ -1,0 +1,53 @@
+{
+  "status": {
+    "DRAFT": "Draft",
+    "IN_REVIEW": "In review",
+    "CHANGES_REQUESTED": "Changes requested",
+    "APPROVED": "Approved",
+    "PUBLISHED": "Published",
+    "ARCHIVED": "Archived"
+  },
+  "action": {
+    "SUBMIT": "Submit for review",
+    "WITHDRAW": "Withdraw",
+    "APPROVE": "Approve",
+    "REQUEST_CHANGES": "Request changes",
+    "PUBLISH": "Publish"
+  },
+  "done": {
+    "SUBMIT": "Version submitted for review.",
+    "WITHDRAW": "Version withdrawn.",
+    "APPROVE": "Version approved.",
+    "REQUEST_CHANGES": "Changes requested.",
+    "PUBLISH": "Version published."
+  },
+  "failed": "The action could not be completed.",
+  "draftOpened": "New draft version opened.",
+  "openDraftFailed": "Could not open a version.",
+  "noPublishedToCompare": "There is no published version to compare with.",
+  "title": "Publishing",
+  "versionBadge": "Version {number}: {status}",
+  "publishedVersion": "Published: version {number}",
+  "instructorFallback": "The instructor",
+  "submittedBy": "{name} submitted this for review.",
+  "changesRequestedLabel": "Requested changes:",
+  "readyHeading": "To be ready for publishing:",
+  "openDraft": "Open new version",
+  "hideDiff": "Hide comparison",
+  "showDiff": "Compare with published",
+  "whatShouldChange": "What should change?",
+  "send": "Send",
+  "diffLabel": "Version comparison",
+  "diffRange": "Version {from} → version {to}",
+  "sectionAdded": "+ Section: {title}",
+  "sectionRemoved": "− Section: {title}",
+  "lessonAdded": "+ Lesson: {title} ({section})",
+  "lessonRemoved": "− Lesson: {title} ({section})",
+  "noDiff": "No differences.",
+  "history": "Version history",
+  "historyItem": "Version {number} · {status}",
+  "historyItemDated": "Version {number} · {status} · {date}",
+  "publishTitle": "Publish this version?",
+  "publishReplaces": "Version {number} goes live and version {previous} is archived. The published version cannot be changed afterwards.",
+  "publishFirst": "Version {number} goes live and cannot be changed afterwards; to edit it, you open a new version."
+}

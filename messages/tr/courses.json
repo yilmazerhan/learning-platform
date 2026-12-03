@@ -1,0 +1,28 @@
+{
+  "title": "Kurslarım",
+  "genericError": "Bir sorun oluştu.",
+  "createError": "Kurs oluşturulamadı.",
+  "loading": "Yükleniyor…",
+  "newCourse": "Yeni kurs",
+  "empty": "Henüz bir kursunuz yok.",
+  "createFirst": "İlk kursu oluştur",
+  "course": "Kurs",
+  "status": "Durum",
+  "category": "Kategori",
+  "content": "İçerik",
+  "owner": "Sahibi",
+  "updated": "Güncelleme",
+  "versionStatus": {
+    "DRAFT": "Taslak",
+    "IN_REVIEW": "İncelemede",
+    "CHANGES_REQUESTED": "Düzeltme istendi",
+    "APPROVED": "Onaylandı",
+    "PUBLISHED": "Yayında",
+    "ARCHIVED": "Arşivlendi"
+  },
+  "contentSummary": "{sections, plural, one {# bölüm} other {# bölüm}}, {lessons, plural, one {# ders} other {# ders}}",
+  "sheetDescription": "Önce adını verin; bölümleri ve dersleri sonra eklersiniz.",
+  "courseName": "Kurs adı",
+  "noCategory": "Kategorisiz",
+  "create": "Oluştur"
+}

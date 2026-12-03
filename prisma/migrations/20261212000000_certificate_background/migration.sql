@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "BrandAssetKind" ADD VALUE 'CERTIFICATE_TEMPLATE';

@@ -1,0 +1,11 @@
+{
+  "columns": "Sütunlar",
+  "noResults": "Sonuç yok.",
+  "pageOf": "Sayfa {page} / {total}",
+  "previous": "Önceki",
+  "next": "Sonraki",
+  "searchLabel": "Tabloda ara",
+  "searchPlaceholder": "Ara…",
+  "clearSearch": "Aramayı temizle",
+  "noMatch": "“{query}” ile eşleşen kayıt yok."
+}

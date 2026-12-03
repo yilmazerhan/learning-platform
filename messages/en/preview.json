@@ -1,0 +1,21 @@
+{
+  "metaTitle": "Course preview",
+  "level": {
+    "BEGINNER": "Beginner",
+    "INTERMEDIATE": "Intermediate",
+    "ADVANCED": "Advanced"
+  },
+  "banner": "Preview: this is how participants will see the course.",
+  "backToEdit": "Back to editing",
+  "summary": "{sections, plural, one {# section} other {# sections}} · {lessons, plural, one {# lesson} other {# lessons}} · Instructor: {names}",
+  "outcomesHeading": "What you will learn",
+  "curriculum": "Curriculum",
+  "noCurriculum": "No curriculum has been added yet.",
+  "sectionHeading": "Section {n}: {title}",
+  "noLessons": "There are no lessons in this section yet.",
+  "passRate": "Pass mark: {rate}%",
+  "passRateRestricted": "Pass mark: {rate}% · Only the selected departments and groups can see this course.",
+  "videoLoadFailed": "Could not load the video.",
+  "videoPreparing": "Video is being processed",
+  "videoMissing": "No video"
+}

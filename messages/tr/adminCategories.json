@@ -1,0 +1,39 @@
+{
+  "title": "Kategoriler",
+  "description": "Kurslar kategorilere göre listelenir ve süzülür. Sıra küçükten büyüğe dizilir.",
+  "newCategory": "Yeni kategori",
+  "empty": "Henüz kategori yok. İlk kategoriyi ekleyin.",
+  "emptyTable": "Kategori yok.",
+  "searchPlaceholder": "Kategori adı veya anahtar ara",
+  "columns": {
+    "name": "Kategori",
+    "key": "Anahtar",
+    "position": "Sıra",
+    "courses": "Kurs sayısı"
+  },
+  "form": {
+    "name": "Ad",
+    "position": "Sıra",
+    "positionHint": "Küçük sayı önce gelir. Boş bırakırsanız 0 olur.",
+    "createTitle": "Yeni kategori",
+    "editTitle": "Kategoriyi düzenle",
+    "create": "Kategori oluştur",
+    "save": "Kaydet"
+  },
+  "validation": {
+    "required": "Ad gerekli.",
+    "position": "Sıra 0 ile 10000 arasında bir tam sayı olmalı."
+  },
+  "delete": "Sil",
+  "deleteTitle": "Kategori silinsin mi?",
+  "deleteDescription": "“{name}” kategorisi kalıcı olarak silinir.",
+  "deleteBlocked": "Bu kategoride {count} kurs var. Silmek için önce kursların kategorisini değiştirin.",
+  "toast": {
+    "created": "Kategori oluşturuldu.",
+    "createFailed": "Kategori oluşturulamadı.",
+    "updated": "Kategori güncellendi.",
+    "updateFailed": "Kategori güncellenemedi.",
+    "deleted": "Kategori silindi.",
+    "deleteFailed": "Kategori silinemedi."
+  }
+}

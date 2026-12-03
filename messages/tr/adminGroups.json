@@ -1,0 +1,80 @@
+{
+  "title": "Gruplar",
+  "newGroup": "Yeni grup",
+  "empty": "Henüz grup yok.",
+  "emptyTable": "Grup yok.",
+  "columns": {
+    "group": "Grup",
+    "source": "Kaynak",
+    "roles": "Roller",
+    "members": "Üyeler"
+  },
+  "source": {
+    "DIRECTORY": "Dizin",
+    "LOCAL": "Yerel"
+  },
+  "giveRole": "Rol ver",
+  "active": "Aktif",
+  "inactive": "Pasif",
+  "validation": {
+    "required": "Zorunlu."
+  },
+  "fields": {
+    "key": "Anahtar",
+    "description": "Açıklama"
+  },
+  "create": {
+    "submit": "Grup oluştur"
+  },
+  "edit": {
+    "directoryNote": "Bu grup dizinden içe aktarılıyor. Ad, açıklama ve üyeler yalnızca dizinde değiştirilebilir; buradan rol verebilirsiniz.",
+    "saveChanges": "Değişiklikleri kaydet"
+  },
+  "members": {
+    "title": "{name} — üyeler",
+    "description": "Bu grubun üyelerini ekleyin veya çıkarın.",
+    "directoryNote": "Üyelik dizinden geliyor ve burada değiştirilemez.",
+    "searchPlaceholder": "Eklemek için kullanıcı arayın…",
+    "none": "Üye yok.",
+    "remove": "Çıkar",
+    "searchLabel": "Üyelerde ara",
+    "searchMembers": "Ad veya e-posta ara",
+    "noMatch": "“{query}” ile eşleşen üye yok.",
+    "count": "{count, plural, one {# üye} other {# üye}}"
+  },
+  "roles": {
+    "title": "{name} — roller",
+    "description": "Seçilen roller bu grubun tüm üyelerine verilir. Üye gruptan çıkınca bu yetkileri kaybeder.",
+    "needPermission": "Rol vermek için rol düzenleme yetkisi gerekir."
+  },
+  "toast": {
+    "created": "Grup oluşturuldu.",
+    "createFailed": "Grup oluşturulamadı.",
+    "updated": "Grup güncellendi.",
+    "updateFailed": "Grup güncellenemedi.",
+    "memberAdded": "Üye eklendi.",
+    "memberAddFailed": "Üye eklenemedi.",
+    "memberRemoved": "Üye çıkarıldı.",
+    "memberRemoveFailed": "Üye çıkarılamadı.",
+    "rolesSaved": "Roller kaydedildi.",
+    "rolesSaveFailed": "Roller kaydedilemedi."
+  },
+  "searchPlaceholder": "Grup adı, anahtar, açıklama veya rol ara",
+  "viewMembers": "Üyeler",
+  "apply": {
+    "title": "Roller üyelere uygulansın mı?",
+    "description": "“{name}” grubuna şu roller verildi: {roles}. Grup rolü zaten üyelere geçerlidir; isterseniz bu roller üyelerin kendi rolü olarak da yazılabilir.",
+    "summary": "Grupta {members} üye var: {withRoles} kişinin kendi rolü var, {withoutRoles} kişinin yok.",
+    "replaceLabel": "Evet, tüm üyelere uygula",
+    "replaceHint": "Üyelerin mevcut rolleri silinir ve yerine bu roller yazılır.",
+    "missingLabel": "Hayır, yalnızca rolü olmayanlara uygula",
+    "missingHint": "Kendi rolü olan üyelere dokunulmaz; rolü olmayanlara bu roller verilir.",
+    "protectedNote": "{count, plural, one {# üyeye dokunulmaz: yönetici ya da işlemi yapan kişi.} other {# üyeye dokunulmaz: yönetici ya da işlemi yapan kişi.}} Yönetici erişimi bu yolla kaldırılmaz.",
+    "skip": "Şimdi uygulama",
+    "submit": "Uygula",
+    "noMembers": "Grupta henüz üye yok.",
+    "result": "{changed, plural, one {# kullanıcının rolü güncellendi} other {# kullanıcının rolü güncellendi}}, {unchanged} değişmedi{protectedCount, plural, =0 {} other {, # korundu}}.",
+    "failed": "Roller uygulanamadı.",
+    "loadFailed": "Üye bilgileri alınamadı."
+  }
+}

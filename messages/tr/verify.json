@@ -1,0 +1,13 @@
+{
+  "title": "Sertifika doğrulama",
+  "breadcrumbCertificates": "Sertifikalar",
+  "breadcrumbVerify": "Doğrulama",
+  "notFound": "Bu numarayla kayıtlı bir sertifika bulunamadı.",
+  "valid": "Sertifika geçerli",
+  "revoked": "Sertifika geçersiz (iptal edildi)",
+  "number": "Numara",
+  "fullName": "Ad soyad",
+  "course": "Eğitim",
+  "issuedAt": "Veriliş tarihi",
+  "revocation": "İptal"
+}

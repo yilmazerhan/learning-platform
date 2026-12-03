@@ -1,0 +1,53 @@
+{
+  "status": {
+    "DRAFT": "Taslak",
+    "IN_REVIEW": "İncelemede",
+    "CHANGES_REQUESTED": "Düzeltme istendi",
+    "APPROVED": "Onaylandı",
+    "PUBLISHED": "Yayında",
+    "ARCHIVED": "Arşivlendi"
+  },
+  "action": {
+    "SUBMIT": "İncelemeye gönder",
+    "WITHDRAW": "Geri çek",
+    "APPROVE": "Onayla",
+    "REQUEST_CHANGES": "Düzeltme iste",
+    "PUBLISH": "Yayımla"
+  },
+  "done": {
+    "SUBMIT": "Sürüm incelemeye gönderildi.",
+    "WITHDRAW": "Sürüm geri çekildi.",
+    "APPROVE": "Sürüm onaylandı.",
+    "REQUEST_CHANGES": "Düzeltme istendi.",
+    "PUBLISH": "Sürüm yayımlandı."
+  },
+  "failed": "İşlem yapılamadı.",
+  "draftOpened": "Yeni taslak sürüm açıldı.",
+  "openDraftFailed": "Sürüm açılamadı.",
+  "noPublishedToCompare": "Karşılaştırılacak yayındaki bir sürüm yok.",
+  "title": "Yayın",
+  "versionBadge": "Sürüm {number}: {status}",
+  "publishedVersion": "Yayında olan: sürüm {number}",
+  "instructorFallback": "Eğitmen",
+  "submittedBy": "{name} inceleme için gönderdi.",
+  "changesRequestedLabel": "Düzeltme isteği:",
+  "readyHeading": "Yayına hazır olması için:",
+  "openDraft": "Yeni sürüm aç",
+  "hideDiff": "Karşılaştırmayı gizle",
+  "showDiff": "Yayındakiyle karşılaştır",
+  "whatShouldChange": "Ne değişmeli?",
+  "send": "Gönder",
+  "diffLabel": "Sürüm karşılaştırması",
+  "diffRange": "Sürüm {from} → sürüm {to}",
+  "sectionAdded": "+ Bölüm: {title}",
+  "sectionRemoved": "− Bölüm: {title}",
+  "lessonAdded": "+ Ders: {title} ({section})",
+  "lessonRemoved": "− Ders: {title} ({section})",
+  "noDiff": "Fark yok.",
+  "history": "Sürüm geçmişi",
+  "historyItem": "Sürüm {number} · {status}",
+  "historyItemDated": "Sürüm {number} · {status} · {date}",
+  "publishTitle": "Sürüm yayımlansın mı?",
+  "publishReplaces": "Sürüm {number} yayına alınır; sürüm {previous} arşivlenir. Yayındaki sürüm bundan sonra değiştirilemez.",
+  "publishFirst": "Sürüm {number} yayına alınır ve bundan sonra değiştirilemez; düzenlemek için yeni bir sürüm açarsınız."
+}
