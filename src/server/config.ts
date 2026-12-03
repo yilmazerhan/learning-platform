@@ -116,6 +116,8 @@ const envSchema = z
     LOCKOUT_DURATION_MINUTES: zInt(15, { min: 1 }),
     /** A failed sign-in never answers sooner than this, so response time does not tell an unknown account from a wrong password (0 disables). */
     AUTH_MIN_FAILURE_MS: zInt(400, { min: 0 }),
+    /** Consecutive failed sign-ins for one account name before a CAPTCHA is required (0 turns it off). */
+    LOGIN_CAPTCHA_AFTER_FAILURES: zInt(3, { min: 0 }),
     PASSWORD_MIN_LENGTH: zInt(12, { min: 8 }),
     PASSWORD_REQUIRE_UPPER: zBool(true),
     PASSWORD_REQUIRE_LOWER: zBool(true),

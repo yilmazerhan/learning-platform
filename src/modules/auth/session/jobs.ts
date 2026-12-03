@@ -1,3 +1,4 @@
+import { cleanupCaptchas } from "@/modules/auth/captcha";
 import { registerJobHandler } from "@/jobs/queue";
 import { prisma } from "@/server/db";
 import { createLogger } from "@/server/logger";
@@ -29,7 +30,10 @@ export async function cleanupSessions(now = new Date()): Promise<number> {
 
 registerJobHandler("SESSION_CLEANUP", async () => {
   createLogger("worker").info(
-    { removed: await cleanupSessions() },
+    {
+      removed: await cleanupSessions(),
+      captchasRemoved: await cleanupCaptchas(),
+    },
     "session cleanup finished",
   );
 });

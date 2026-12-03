@@ -17,6 +17,7 @@ export {
   LoginUnavailableError,
   AccountLockedError,
   RateLimitedError,
+  CaptchaRequiredError,
   PasswordPolicyError,
   InvalidResetTokenError,
 } from "./errors";

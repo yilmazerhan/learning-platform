@@ -335,6 +335,16 @@ model LoginAttempt {
   @@index([userId])
 }
 
+/// One-time sign-in challenge shown after repeated failed sign-ins. Only a keyed hash of the answer is stored.
+model LoginCaptcha {
+  id         String   @id @default(uuid()) @db.Uuid
+  answerHash String
+  expiresAt  DateTime @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([expiresAt])
+}
+
 model SamlReplayGuard {
   assertionId  String   @id
   notOnOrAfter DateTime @db.Timestamptz(6)

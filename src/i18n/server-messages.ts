@@ -70,6 +70,15 @@ export const SERVER_MESSAGES: Record<string, Entry> = {
     tr: "E-posta veya parola hatalı.",
     en: "Incorrect email or password.",
   },
+  required: { tr: "gerekli", en: "required" },
+  "Devam etmek için doğrulama kodunu girin.": {
+    tr: "Devam etmek için doğrulama kodunu girin.",
+    en: "Enter the verification code to continue.",
+  },
+  "Doğrulama kodu hatalı. Yeni kodu girin.": {
+    tr: "Doğrulama kodu hatalı. Yeni kodu girin.",
+    en: "The verification code is wrong. Enter the new code.",
+  },
   "Bu giriş yöntemi şu anda kapalı.": {
     tr: "Bu giriş yöntemi şu anda kapalı.",
     en: "This sign-in method is currently turned off.",

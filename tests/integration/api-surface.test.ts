@@ -43,6 +43,7 @@ const PUBLIC = new Set([
   "/api/v1/auth/logout-all",
   "/api/v1/auth/session",
   "/api/v1/auth/methods",
+  "/api/v1/auth/captcha",
   "/api/v1/auth/password/forgot",
   "/api/v1/auth/password/reset",
   "/api/v1/auth/saml/login",

@@ -50,3 +50,14 @@ export class InvalidResetTokenError extends Error {
     super("This password reset link is invalid or has expired.");
   }
 }
+
+/** Too many failed sign-ins for this name: the request must carry a correct CAPTCHA answer. */
+export class CaptchaRequiredError extends Error {
+  constructor(public readonly invalid: boolean) {
+    super(
+      invalid
+        ? "Doğrulama kodu hatalı. Yeni kodu girin."
+        : "Devam etmek için doğrulama kodunu girin.",
+    );
+  }
+}

@@ -21,6 +21,7 @@ import {
   loadConnectionConfig,
 } from "@/modules/directory";
 import { getAuthMethods } from "@/modules/auth/methods";
+import { captchaRequiredFor, consumeCaptcha } from "@/modules/auth/captcha";
 import { hashPassword, needsRehash, verifyPassword } from "./password";
 import {
   AccountLockedError,
@@ -29,12 +30,15 @@ import {
   InvalidCredentialsError,
   ProviderMismatchError,
   RateLimitedError,
+  CaptchaRequiredError,
 } from "./errors";
 
 export interface LoginInput {
   /** E-mail address or directory username. */
   identifier: string;
   password: string;
+  /** Answer to the CAPTCHA, asked for after repeated failures. */
+  captcha?: { id?: string; answer?: string };
   ipAddress?: string | null;
   userAgent?: string | null;
 }
@@ -221,6 +225,19 @@ async function attemptLogin(input: LoginInput): Promise<LoginResult> {
     // A refused request doesn't extend its own block.
     await prisma.loginAttempt.delete({ where: { id: attemptId } });
     throw new RateLimitedError();
+  }
+
+  // Repeated failures for this name: a correct, unused CAPTCHA answer comes first, before any password work.
+  if (await captchaRequiredFor(email, attemptId)) {
+    const ok = await consumeCaptcha(input.captcha?.id, input.captcha?.answer);
+    if (!ok) {
+      const invalid = Boolean(input.captcha?.id || input.captcha?.answer);
+      await settleAttempt(attemptId, {
+        successful: false,
+        reason: invalid ? "CAPTCHA_INVALID" : "CAPTCHA_REQUIRED",
+      });
+      throw new CaptchaRequiredError(invalid);
+    }
   }
 
   const user = await prisma.user.findFirst({

@@ -17,7 +17,9 @@ import {
   AccountLockedError,
   ProviderMismatchError,
   RateLimitedError,
+  CaptchaRequiredError,
 } from "@/modules/auth/local";
+import { captchaRequiredFor } from "@/modules/auth/captcha";
 import {
   createSession,
   SESSION_COOKIE_NAME,
@@ -34,6 +36,8 @@ const bodySchema = z
       // A NUL byte (or any control character) is never part of an e-mail or username; the database rejects it.
       .regex(/^[^\u0000-\u001f\u007f]*$/),
     password: z.string().min(1).max(1024),
+    captchaId: z.string().uuid().optional(),
+    captchaAnswer: z.string().trim().max(16).optional(),
   })
   .strict();
 
@@ -63,6 +67,10 @@ export async function POST(request: NextRequest) {
     const { user, method } = await login({
       identifier: parsed.data.identifier,
       password: parsed.data.password,
+      captcha: {
+        id: parsed.data.captchaId,
+        answer: parsed.data.captchaAnswer,
+      },
       ipAddress,
       userAgent,
     });
@@ -92,6 +100,11 @@ export async function POST(request: NextRequest) {
     if (err instanceof RateLimitedError) {
       return rateLimitedResponse(config.RATE_LIMIT_AUTH_WINDOW_MINUTES * 60);
     }
+    if (err instanceof CaptchaRequiredError) {
+      return jsonError(401, "CAPTCHA_REQUIRED", err.message, [
+        { field: "captcha", message: "required" },
+      ]);
+    }
     if (err instanceof LoginUnavailableError) {
       return jsonError(503, "LOGIN_UNAVAILABLE", err.message);
     }
@@ -104,10 +117,13 @@ export async function POST(request: NextRequest) {
       err instanceof AuthMethodDisabledError ||
       err instanceof ProviderMismatchError
     ) {
+      // From the third failure on the next attempt needs a CAPTCHA; say so now so the form can show it.
+      const needsCaptcha = await captchaRequiredFor(parsed.data.identifier);
       return jsonError(
         401,
         "UNAUTHENTICATED",
         new InvalidCredentialsError().message,
+        needsCaptcha ? [{ field: "captcha", message: "required" }] : undefined,
       );
     }
     throw err;

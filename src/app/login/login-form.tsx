@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -9,7 +9,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ApiError, postJson } from "@/lib/api-client";
+import { ApiError, getJson, postJson } from "@/lib/api-client";
 
 function makeFormSchema(
   t: (key: "identifierRequired" | "passwordRequired") => string,
@@ -17,6 +17,7 @@ function makeFormSchema(
   return z.object({
     identifier: z.string().trim().min(1, t("identifierRequired")),
     password: z.string().min(1, t("passwordRequired")),
+    captchaAnswer: z.string().trim().optional(),
   });
 }
 
@@ -33,22 +34,57 @@ export function LoginForm({
   const router = useRouter();
   const formSchema = useMemo(() => makeFormSchema(t), [t]);
   const [formError, setFormError] = useState<string | null>(null);
+  // Shown once the server asks for it, after repeated failed sign-ins.
+  const [captcha, setCaptcha] = useState<{ id: string; image: string } | null>(
+    null,
+  );
+  const [captchaWanted, setCaptchaWanted] = useState(false);
+
+  const loadCaptcha = useCallback(async () => {
+    try {
+      setCaptcha(
+        await getJson<{ id: string; image: string }>("/api/v1/auth/captcha"),
+      );
+    } catch {
+      setCaptcha(null);
+    }
+  }, []);
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema) });
 
   async function onSubmit(values: FormValues) {
     setFormError(null);
+    if (captchaWanted && !values.captchaAnswer) {
+      setFormError(t("captchaRequired"));
+      return;
+    }
     try {
-      await postJson("/api/v1/auth/login", values);
+      await postJson("/api/v1/auth/login", {
+        identifier: values.identifier,
+        password: values.password,
+        ...(captchaWanted && captcha && values.captchaAnswer
+          ? { captchaId: captcha.id, captchaAnswer: values.captchaAnswer }
+          : {}),
+      });
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
         setFormError(err.message);
+        // A challenge is single use, so every refusal while it is on screen needs a fresh one.
+        const wantsCaptcha =
+          err.code === "CAPTCHA_REQUIRED" ||
+          err.details?.some((d) => d.field === "captcha") === true;
+        if (wantsCaptcha || captchaWanted) {
+          setCaptchaWanted(true);
+          setValue("captchaAnswer", "");
+          await loadCaptcha();
+        }
       } else {
         setFormError(t("error"));
       }
@@ -94,6 +130,45 @@ export function LoginForm({
                 </p>
               )}
             </div>
+
+            {captchaWanted && (
+              <div className="space-y-2">
+                <Label htmlFor="captchaAnswer">{t("captchaLabel")}</Label>
+                {captcha && (
+                  <div className="flex items-center gap-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a generated data: URL */}
+                    <img
+                      src={captcha.image}
+                      alt={t("captchaImageAlt")}
+                      width={220}
+                      height={70}
+                      className="border-border rounded-md border"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void loadCaptcha()}
+                    >
+                      {t("captchaRefresh")}
+                    </Button>
+                  </div>
+                )}
+                <Input
+                  id="captchaAnswer"
+                  type="text"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  maxLength={16}
+                  aria-describedby="captchaHint"
+                  {...register("captchaAnswer")}
+                />
+                <p id="captchaHint" className="text-muted-foreground text-xs">
+                  {t("captchaHint")}
+                </p>
+              </div>
+            )}
 
             {formError && (
               <p role="alert" className="text-destructive text-sm">

@@ -19,5 +19,7 @@ if (!process.env.SAML_ENTITY_ID) {
 // A failed sign-in is padded to AUTH_MIN_FAILURE_MS in production; the suites do many of them, so
 // they run without the pad unless a test sets it (tests/integration/fix3-timing.test.ts does).
 process.env.AUTH_MIN_FAILURE_MS ??= "0";
+// Suites that fail sign-ins repeatedly would otherwise hit the CAPTCHA; its own suite turns it on.
+process.env.LOGIN_CAPTCHA_AFTER_FAILURES ??= "0";
 
 import "@testing-library/jest-dom/vitest";
