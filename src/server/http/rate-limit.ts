@@ -32,6 +32,9 @@ export function checkRateLimit(
   return true;
 }
 
+/** SAML sign-ins per address and window, as a multiple of the password-login limit (a whole office signs in behind one address). */
+export const SAML_LIMIT_FACTOR = 10;
+
 export interface DbRateLimitResult {
   allowed: boolean;
   /** Seconds until the oldest counted request leaves the window; 0 when allowed. */

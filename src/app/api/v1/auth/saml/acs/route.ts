@@ -13,7 +13,11 @@ import {
   SamlDisabledError,
   SamlRejectedError,
 } from "@/modules/auth/saml";
+import { checkDbRateLimit, SAML_LIMIT_FACTOR } from "@/server/http/rate-limit";
 import { getClientIp, getUserAgent } from "@/server/http/request-context";
+
+/** A real SAMLResponse is a few tens of KB; anything past this is not one. */
+const MAX_BODY_BYTES = 1024 * 1024;
 
 /**
  * No CSRF check here by design — the browser arrives via a same-origin
@@ -26,6 +30,28 @@ export async function POST(request: NextRequest) {
   if (!(await isMethodUsable("SAML"))) {
     return NextResponse.redirect(
       new URL("/login?error=saml_disabled", config.APP_URL),
+    );
+  }
+
+  // Checking a signature is the expensive part and the endpoint is open to anyone: bound what one address may send.
+  const ipAddress = getClientIp(request);
+  if (ipAddress) {
+    const limit = await checkDbRateLimit(
+      "saml-acs-ip",
+      ipAddress,
+      config.RATE_LIMIT_AUTH_MAX * SAML_LIMIT_FACTOR,
+      config.RATE_LIMIT_AUTH_WINDOW_MINUTES * 60_000,
+    );
+    if (!limit.allowed) {
+      return NextResponse.redirect(
+        new URL("/login?error=saml_rejected", config.APP_URL),
+      );
+    }
+  }
+  const declaredLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+    return NextResponse.redirect(
+      new URL("/login?error=saml_invalid", config.APP_URL),
     );
   }
 
@@ -44,7 +70,7 @@ export async function POST(request: NextRequest) {
       samlResponse,
       relayState,
       browserBinding: request.cookies.get(SAML_BINDING_COOKIE)?.value,
-      ipAddress: getClientIp(request),
+      ipAddress,
       userAgent: getUserAgent(request),
     });
 
