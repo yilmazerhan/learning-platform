@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { format } from "date-fns";
-import { BookOpen } from "lucide-react";
+import { BookOpen, Pencil, Trash2 } from "lucide-react";
 import { dateFnsLocale } from "@/i18n/date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,11 +26,14 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { EmptyState } from "@/components/app/empty-state";
+import { ConfirmationDialog } from "@/components/app/confirmation-dialog";
 import { ErrorState } from "@/components/app/error-state";
+import type { CourseDeletionImpactDto } from "@/modules/catalog";
 import { useToast } from "@/hooks/use-toast";
 import {
   ApiError,
   CSRF_COOKIE_NAME,
+  deleteJson,
   getJson,
   postJson,
 } from "@/lib/api-client";
@@ -45,6 +48,8 @@ interface CourseRow {
   sectionCount: number;
   lessonCount: number;
   updatedAt: string;
+  canEdit: boolean;
+  canDelete: boolean;
 }
 
 interface Options {
@@ -63,6 +68,7 @@ export const VERSION_STATUS_LABEL: Record<string, string> = {
 
 export function CoursesView({ canCreate }: { canCreate: boolean }) {
   const t = useTranslations("courses");
+  const tc = useTranslations("common");
   const locale = useLocale();
   const router = useRouter();
   const { toast } = useToast();
@@ -73,6 +79,10 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
   const [categoryId, setCategoryId] = useState<string>("none");
   const [options, setOptions] = useState<Options | null>(null);
   const [creating, setCreating] = useState(false);
+  const [purge, setPurge] = useState<{
+    id: string;
+    impact: CourseDeletionImpactDto;
+  } | null>(null);
 
   async function load() {
     setError(null);
@@ -112,6 +122,38 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
     }
   }
 
+  /** The confirmation says what will be lost, so the numbers come from the server first. */
+  async function askDelete(id: string) {
+    try {
+      const impact = await getJson<CourseDeletionImpactDto>(
+        `/api/v1/courses/${id}/deletion-impact`,
+      );
+      setPurge({ id, impact });
+    } catch (err) {
+      toast({
+        title: err instanceof ApiError ? err.message : t("genericError"),
+        variant: "destructive",
+      });
+    }
+  }
+
+  async function confirmDelete() {
+    if (!purge) return;
+    try {
+      await deleteJson(`/api/v1/courses/${purge.id}?permanent=true`, {
+        csrfCookieName: CSRF_COOKIE_NAME,
+      });
+      toast({ title: t("deleted") });
+      setPurge(null);
+      await load();
+    } catch (err) {
+      toast({
+        title: err instanceof ApiError ? err.message : t("genericError"),
+        variant: "destructive",
+      });
+    }
+  }
+
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!courses)
     return <p className="text-muted-foreground text-sm">{t("loading")}</p>;
@@ -145,6 +187,9 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
                 <th className="px-3 py-2 font-medium">{t("content")}</th>
                 <th className="px-3 py-2 font-medium">{t("owner")}</th>
                 <th className="px-3 py-2 font-medium">{t("updated")}</th>
+                <th className="px-3 py-2 text-right font-medium">
+                  {t("actions")}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -188,12 +233,61 @@ export function CoursesView({ canCreate }: { canCreate: boolean }) {
                       locale: dateFnsLocale(locale),
                     })}
                   </td>
+                  <td className="px-3 py-2">
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" size="sm" asChild>
+                        <Link
+                          href={`/courses/${c.id}/edit`}
+                          aria-label={t(c.canEdit ? "editAria" : "openAria", {
+                            title: c.title,
+                          })}
+                        >
+                          <Pencil aria-hidden />{" "}
+                          {t(c.canEdit ? "edit" : "open")}
+                        </Link>
+                      </Button>
+                      {c.canDelete && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-destructive"
+                          aria-label={t("deleteAria", { title: c.title })}
+                          onClick={() => void askDelete(c.id)}
+                        >
+                          <Trash2 aria-hidden /> {t("delete")}
+                        </Button>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+
+      <ConfirmationDialog
+        open={purge !== null}
+        onOpenChange={(next) => {
+          if (!next) setPurge(null);
+        }}
+        title={t("deleteTitle")}
+        description={
+          purge
+            ? t("deleteDescription", {
+                title: purge.impact.title,
+                versions: purge.impact.versions,
+                enrollments: purge.impact.enrollments,
+                certificates: purge.impact.certificates,
+                videos: purge.impact.videos,
+              })
+            : ""
+        }
+        confirmLabel={t("delete")}
+        cancelLabel={tc("cancel")}
+        variant="destructive"
+        onConfirm={() => void confirmDelete()}
+      />
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="w-full sm:max-w-md">

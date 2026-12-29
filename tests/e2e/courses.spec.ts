@@ -209,3 +209,23 @@ test("an instructor cannot open or change another instructor's course; an admin 
     });
   }
 });
+
+test("the course list has Edit and Delete buttons on every row", async ({
+  page,
+}) => {
+  await login(page, "jane.manager@example.local", password);
+  const title = `E2E Satır ${Date.now()}`;
+  await newCourse(page, title);
+  await page.goto("/courses");
+
+  const row = page.getByRole("row", { name: new RegExp(title) });
+  await row.getByRole("link", { name: `${title} kursunu düzenle` }).click();
+  await page.waitForURL(/\/courses\/[0-9a-f-]+\/edit/);
+
+  await page.goto("/courses");
+  await row.getByRole("button", { name: `${title} kursunu sil` }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(title);
+  await dialog.getByRole("button", { name: "Sil" }).click();
+  await expect(row).toHaveCount(0);
+});

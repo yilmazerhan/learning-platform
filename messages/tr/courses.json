@@ -24,5 +24,15 @@
   "sheetDescription": "Önce adını verin; bölümleri ve dersleri sonra eklersiniz.",
   "courseName": "Kurs adı",
   "noCategory": "Kategorisiz",
-  "create": "Oluştur"
+  "create": "Oluştur",
+  "actions": "İşlemler",
+  "edit": "Düzenle",
+  "open": "Aç",
+  "delete": "Sil",
+  "deleted": "Kurs silindi.",
+  "editAria": "{title} kursunu düzenle",
+  "openAria": "{title} kursunu aç",
+  "deleteAria": "{title} kursunu sil",
+  "deleteTitle": "Bu kurs kalıcı olarak silinsin mi?",
+  "deleteDescription": "“{title}” kursu ve ona bağlı her şey kalıcı olarak silinir: {versions} sürüm, {enrollments} kayıt (ilerleme ve sınav sonuçlarıyla), {certificates} sertifika ve {videos} video (dosyalarıyla birlikte). Bu işlem geri alınamaz."
 }

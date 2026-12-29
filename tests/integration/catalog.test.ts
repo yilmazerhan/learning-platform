@@ -175,6 +175,19 @@ describe("who can touch which course", () => {
     const adminList = (await listCourses(admin.authz)).map((c) => c.id);
     expect(adminList).toEqual(expect.arrayContaining([mine.id, theirs.id]));
   });
+
+  it("says per row whether the viewer may edit and delete it", async () => {
+    const a = await actor("INSTRUCTOR");
+    const admin = await actor("ADMIN");
+    const mine = await newCourse(a.authz, "Satir yetkisi");
+    const own = (await listCourses(a.authz)).find((c) => c.id === mine.id);
+    expect(own).toMatchObject({ canEdit: true, canDelete: true });
+    // An administrator reaches every course; an instructor listed by the admin is not the owner.
+    const seenByAdmin = (await listCourses(admin.authz)).find(
+      (c) => c.id === mine.id,
+    );
+    expect(seenByAdmin).toMatchObject({ canEdit: true, canDelete: true });
+  });
 });
 
 describe("version details", () => {

@@ -13,6 +13,7 @@ import { ConflictError, NotFoundError } from "@/server/http/handler";
 import { writeAudit } from "@/modules/audit";
 import {
   assert,
+  can,
   type AuthorizedUser,
   ForbiddenError,
   loadAuthorizedUser,
@@ -256,6 +257,7 @@ export async function listCourses(
     include: {
       owner: { select: { displayName: true } },
       category: { select: { name: true } },
+      instructors: { select: { userId: true } },
     },
     orderBy: { updatedAt: "desc" },
   });
@@ -283,9 +285,20 @@ export async function listCourses(
         sectionCount: v.sections.length,
         lessonCount: v.sections.reduce((n, s) => n + s._count.lessons, 0),
         updatedAt: c.updatedAt.toISOString(),
+        // What the row's buttons may offer; the endpoints check again.
+        canEdit: can(authz, "COURSE_EDIT", resourceOf(c)),
+        canDelete: can(authz, "COURSE_DELETE", resourceOf(c)),
       },
     ];
   });
+}
+
+function resourceOf(c: { ownerId: string; instructors: { userId: string }[] }) {
+  return {
+    kind: "course" as const,
+    ownerId: c.ownerId,
+    instructorIds: c.instructors.map((i) => i.userId),
+  };
 }
 
 // ----------------------------------------------------------------- course

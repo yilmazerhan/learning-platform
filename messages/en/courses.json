@@ -24,5 +24,15 @@
   "sheetDescription": "Give it a name first; you add sections and lessons afterwards.",
   "courseName": "Course name",
   "noCategory": "No category",
-  "create": "Create"
+  "create": "Create",
+  "actions": "Actions",
+  "edit": "Edit",
+  "open": "Open",
+  "delete": "Delete",
+  "deleted": "Course deleted.",
+  "editAria": "Edit course {title}",
+  "openAria": "Open course {title}",
+  "deleteAria": "Delete course {title}",
+  "deleteTitle": "Delete this course permanently?",
+  "deleteDescription": "The course “{title}” and everything that belongs to it will be deleted permanently: {versions} versions, {enrollments} enrollments (with their progress and quiz results), {certificates} certificates and {videos} videos (with their files). This cannot be undone."
 }

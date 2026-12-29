@@ -88,6 +88,8 @@ export interface CourseSummaryDto {
   sectionCount: number;
   lessonCount: number;
   updatedAt: string;
+  canEdit: boolean;
+  canDelete: boolean;
 }
 
 export interface CategoryDto {
