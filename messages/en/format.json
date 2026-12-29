@@ -1,0 +1,10 @@
+{
+  "durationHM": "{h} h {m} min",
+  "durationM": "{m} min",
+  "durationS": "{s} s",
+  "level": {
+    "BEGINNER": "Beginner",
+    "INTERMEDIATE": "Intermediate",
+    "ADVANCED": "Advanced"
+  }
+}

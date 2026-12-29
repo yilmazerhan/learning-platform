@@ -1,0 +1,42 @@
+{
+  "title": "System resources",
+  "loading": "Loading…",
+  "loadError": "Could not load system information.",
+  "updated": "Last updated: {time}. Refreshes every {seconds} seconds.",
+  "pause": "Pause",
+  "resume": "Resume",
+  "refresh": "Refresh",
+  "level": {
+    "high": "High",
+    "critical": "Critical"
+  },
+  "cpu": "Processor (CPU)",
+  "cpuCores": "{count, plural, one {# core} other {# cores}}",
+  "cpuUsed": "Usage",
+  "cpuHistory": "CPU usage over the latest readings",
+  "loadAverage": "Load average (1 / 5 / 15 min): {one} / {five} / {fifteen}",
+  "memory": "Memory (RAM)",
+  "memoryTotal": "{size} in total",
+  "memoryUsed": "Usage",
+  "memoryDetail": "{used} in use, {available} available",
+  "memoryHistory": "Memory usage over the latest readings",
+  "swap": "Swap",
+  "swapDetail": "{used} / {total}",
+  "disk": "Disk",
+  "diskHint": "The volume that holds files and videos, and the one the application runs from.",
+  "noDisk": "Disk information could not be read.",
+  "diskKind": {
+    "storage": "File and video storage",
+    "application": "Application"
+  },
+  "diskDetail": "{used} used, {free} free, {total} in total",
+  "sharedVolume": "(Same volume.)",
+  "application": "Application and database",
+  "database": "Database size",
+  "unavailable": "Unavailable",
+  "processMemory": "Web process memory",
+  "processUptime": "Web process uptime",
+  "hostUptime": "Server uptime",
+  "nodeVersion": "Node.js version",
+  "duration": "{days} d {hours} h {minutes} min"
+}

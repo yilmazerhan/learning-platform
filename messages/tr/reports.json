@@ -1,0 +1,24 @@
+{
+  "title": "Raporlar",
+  "loadError": "Rapor alınamadı.",
+  "typeLabel": "Rapor türü",
+  "types": {
+    "progress": "Kullanıcı ilerleme",
+    "activity": "Etkinlik kayıtları",
+    "course": "Kurs",
+    "assignments": "Atamalar",
+    "certificates": "Sertifikalar"
+  },
+  "course": "Kurs",
+  "all": "Tümü",
+  "person": "Kişi (ad veya e-posta)",
+  "from": "Başlangıç",
+  "to": "Bitiş",
+  "loading": "Yükleniyor…",
+  "summary": "Özet",
+  "chartLabel": "Bölüm grafiği",
+  "chartTitle": "Bölümde sınavı geçenlerin kayıtlılara oranı",
+  "passedAria": "{section} geçen",
+  "empty": "Bu filtreyle kayıt yok.",
+  "truncated": "İlk {count} satır gösteriliyor; tamamı için CSV veya JSON indirin."
+}

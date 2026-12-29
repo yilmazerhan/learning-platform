@@ -1,0 +1,10 @@
+{
+  "durationHM": "{h} sa {m} dk",
+  "durationM": "{m} dk",
+  "durationS": "{s} sn",
+  "level": {
+    "BEGINNER": "Başlangıç",
+    "INTERMEDIATE": "Orta",
+    "ADVANCED": "İleri"
+  }
+}

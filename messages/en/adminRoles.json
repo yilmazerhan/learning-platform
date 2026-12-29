@@ -1,0 +1,82 @@
+{
+  "title": "Roles",
+  "newRole": "New role",
+  "empty": "No roles yet.",
+  "emptyTable": "No roles.",
+  "columns": {
+    "role": "Role",
+    "key": "Key",
+    "type": "Type",
+    "permissions": "Permissions"
+  },
+  "type": {
+    "system": "System",
+    "custom": "Custom"
+  },
+  "validation": {
+    "required": "Required.",
+    "keyPattern": "Uppercase letters, digits and underscores only."
+  },
+  "create": {
+    "description": "Grant only what this role needs.",
+    "key": "Key",
+    "descriptionLabel": "Description",
+    "permissions": "Permissions",
+    "submit": "Create role"
+  },
+  "edit": {
+    "systemDescription": "A system role — its permission grants can be extended.",
+    "customDescription": "Edit this role's permission grants.",
+    "save": "Save permissions"
+  },
+  "toast": {
+    "created": "Role created.",
+    "createFailed": "Couldn't create role.",
+    "permissionsUpdated": "Permissions updated.",
+    "permissionsSaveFailed": "Couldn't save permissions."
+  },
+  "roleNames": {
+    "PARTICIPANT": "Participant",
+    "INSTRUCTOR": "Instructor",
+    "ADMIN": "Admin"
+  },
+  "permissionNames": {
+    "USER_VIEW": "View users",
+    "USER_EDIT": "Create and edit users, roles and sessions",
+    "USER_DELETE": "Deactivate users",
+    "ROLE_VIEW": "View roles and the permission matrix",
+    "ROLE_EDIT": "Edit roles and the permission matrix",
+    "GROUP_VIEW": "View groups",
+    "GROUP_EDIT": "Edit groups and their roles",
+    "DEPARTMENT_VIEW": "View departments",
+    "DEPARTMENT_EDIT": "Edit departments",
+    "COURSE_VIEW": "Open the course builder and see the courses you teach",
+    "COURSE_EDIT": "Create courses and edit the ones you own or co-teach",
+    "COURSE_DELETE": "Delete or archive courses you own",
+    "COURSE_MANAGE_ALL": "Edit, delete and archive any course, not only your own",
+    "COURSE_REVIEW": "Approve a course version for publishing, or send it back with changes requested",
+    "ENROLLMENT_ASSIGN": "Assign courses to people (with a due date) and cancel those assignments",
+    "DIRECTORY_VIEW": "View the directory connection, sync history and login methods",
+    "DIRECTORY_EDIT": "Edit the directory connection, run syncs, switch login methods",
+    "SETTINGS_VIEW": "View platform settings (name, logo, SSL certificate, email)",
+    "SETTINGS_EDIT": "Change platform settings (name, logo, SSL certificate, email)",
+    "JOB_VIEW": "View background jobs",
+    "JOB_EDIT": "Retry and cancel background jobs",
+    "AUDIT_VIEW": "View the audit log",
+    "REPORT_VIEW": "View reports"
+  },
+  "categoryNames": {
+    "users": "Users",
+    "roles": "Roles",
+    "groups": "Groups",
+    "departments": "Departments",
+    "courses": "Courses",
+    "assignments": "Assignments",
+    "directory": "Directory",
+    "settings": "Settings",
+    "jobs": "Background jobs",
+    "audit": "Audit log",
+    "reports": "Reports"
+  },
+  "searchPlaceholder": "Search by role name, key or description"
+}

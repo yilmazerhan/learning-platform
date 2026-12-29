@@ -1,0 +1,23 @@
+{
+  "save": "Save",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "edit": "Edit",
+  "close": "Close",
+  "back": "Back",
+  "next": "Next",
+  "loading": "Loading…",
+  "retry": "Try again",
+  "search": "Search",
+  "confirm": "Confirm",
+  "yes": "Yes",
+  "no": "No",
+  "none": "None",
+  "actions": "Actions",
+  "status": "Status",
+  "name": "Name",
+  "email": "Email",
+  "saved": "Saved.",
+  "genericError": "Something went wrong. Please try again.",
+  "unknown": "Unknown"
+}

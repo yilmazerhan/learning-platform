@@ -1,0 +1,39 @@
+{
+  "title": "Categories",
+  "description": "Courses are listed and filtered by category. Categories are ordered from the smallest position to the largest.",
+  "newCategory": "New category",
+  "empty": "No categories yet. Add the first one.",
+  "emptyTable": "No categories.",
+  "searchPlaceholder": "Search by category name or key",
+  "columns": {
+    "name": "Category",
+    "key": "Key",
+    "position": "Order",
+    "courses": "Courses"
+  },
+  "form": {
+    "name": "Name",
+    "position": "Order",
+    "positionHint": "A smaller number comes first. Leave empty for 0.",
+    "createTitle": "New category",
+    "editTitle": "Edit category",
+    "create": "Create category",
+    "save": "Save"
+  },
+  "validation": {
+    "required": "Name is required.",
+    "position": "Order must be a whole number from 0 to 10000."
+  },
+  "delete": "Delete",
+  "deleteTitle": "Delete this category?",
+  "deleteDescription": "The category “{name}” will be deleted permanently.",
+  "deleteBlocked": "This category has {count} courses. Change the courses' category first to delete it.",
+  "toast": {
+    "created": "Category created.",
+    "createFailed": "Could not create the category.",
+    "updated": "Category updated.",
+    "updateFailed": "Could not update the category.",
+    "deleted": "Category deleted.",
+    "deleteFailed": "Could not delete the category."
+  }
+}

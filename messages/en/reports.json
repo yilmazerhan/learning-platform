@@ -1,0 +1,24 @@
+{
+  "title": "Reports",
+  "loadError": "Could not load the report.",
+  "typeLabel": "Report type",
+  "types": {
+    "progress": "User progress",
+    "activity": "Activity log",
+    "course": "Course",
+    "assignments": "Assignments",
+    "certificates": "Certificates"
+  },
+  "course": "Course",
+  "all": "All",
+  "person": "Person (name or email)",
+  "from": "From",
+  "to": "To",
+  "loading": "Loading…",
+  "summary": "Summary",
+  "chartLabel": "Section chart",
+  "chartTitle": "Share of enrolled participants who passed the section quiz",
+  "passedAria": "{section} passed",
+  "empty": "No records match this filter.",
+  "truncated": "Showing the first {count} rows; download CSV or JSON for all of them."
+}

@@ -1,0 +1,42 @@
+{
+  "title": "Sistem kaynakları",
+  "loading": "Yükleniyor…",
+  "loadError": "Sistem bilgisi alınamadı.",
+  "updated": "Son güncelleme: {time}. Her {seconds} saniyede bir yenilenir.",
+  "pause": "Durdur",
+  "resume": "Sürdür",
+  "refresh": "Yenile",
+  "level": {
+    "high": "Yüksek",
+    "critical": "Kritik"
+  },
+  "cpu": "İşlemci (CPU)",
+  "cpuCores": "{count, plural, one {# çekirdek} other {# çekirdek}}",
+  "cpuUsed": "Kullanım",
+  "cpuHistory": "Son ölçümlerde CPU kullanımı",
+  "loadAverage": "Yük ortalaması (1 / 5 / 15 dk): {one} / {five} / {fifteen}",
+  "memory": "Bellek (RAM)",
+  "memoryTotal": "Toplam {size}",
+  "memoryUsed": "Kullanım",
+  "memoryDetail": "{used} kullanımda, {available} kullanılabilir",
+  "memoryHistory": "Son ölçümlerde bellek kullanımı",
+  "swap": "Takas alanı (swap)",
+  "swapDetail": "{used} / {total}",
+  "disk": "Disk",
+  "diskHint": "Dosya ve videoların durduğu birim ile uygulamanın çalıştığı birim.",
+  "noDisk": "Disk bilgisi okunamadı.",
+  "diskKind": {
+    "storage": "Dosya ve video depolama",
+    "application": "Uygulama"
+  },
+  "diskDetail": "{used} dolu, {free} boş, toplam {total}",
+  "sharedVolume": "(Aynı birim.)",
+  "application": "Uygulama ve veritabanı",
+  "database": "Veritabanı boyutu",
+  "unavailable": "Okunamadı",
+  "processMemory": "Web süreci belleği",
+  "processUptime": "Web süreci çalışma süresi",
+  "hostUptime": "Sunucu çalışma süresi",
+  "nodeVersion": "Node.js sürümü",
+  "duration": "{days} g {hours} sa {minutes} dk"
+}

@@ -1,0 +1,13 @@
+{
+  "title": "Certificate verification",
+  "breadcrumbCertificates": "Certificates",
+  "breadcrumbVerify": "Verification",
+  "notFound": "No certificate is registered under this number.",
+  "valid": "Certificate is valid",
+  "revoked": "Certificate is not valid (revoked)",
+  "number": "Number",
+  "fullName": "Full name",
+  "course": "Course",
+  "issuedAt": "Issue date",
+  "revocation": "Revoked"
+}

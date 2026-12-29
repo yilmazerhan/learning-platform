@@ -1,0 +1,26 @@
+{
+  "title": "Administration",
+  "noAccess": "You don't have access to any administration section.",
+  "loadError": "We couldn't load Administration. Try again.",
+  "tabs": {
+    "users": "Users",
+    "roles": "Roles and permissions",
+    "groups": "Groups",
+    "departments": "Departments",
+    "directory": "Directory and sign-in",
+    "settings": "Settings",
+    "emailTemplates": "Email templates",
+    "notifications": "Notifications",
+    "system": "System",
+    "jobs": "Background jobs",
+    "auditLogs": "Audit log",
+    "categories": "Categories"
+  },
+  "userPicker": {
+    "placeholder": "Search by name or email…",
+    "ariaLabel": "Search users",
+    "search": "Search",
+    "searchFailed": "Couldn't search users.",
+    "noResults": "No matching users."
+  }
+}

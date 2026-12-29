@@ -1,0 +1,26 @@
+{
+  "title": "Yönetim",
+  "noAccess": "Herhangi bir yönetim bölümü için yetkiniz yok.",
+  "loadError": "Yönetim sayfası yüklenemedi. Lütfen yeniden deneyin.",
+  "tabs": {
+    "users": "Kullanıcılar",
+    "roles": "Roller ve yetkiler",
+    "groups": "Gruplar",
+    "departments": "Departmanlar",
+    "directory": "Dizin ve giriş",
+    "settings": "Ayarlar",
+    "emailTemplates": "E-posta şablonları",
+    "notifications": "Bildirimler",
+    "system": "Sistem",
+    "jobs": "Arka plan işleri",
+    "auditLogs": "Denetim kaydı",
+    "categories": "Kategoriler"
+  },
+  "userPicker": {
+    "placeholder": "Ad veya e-posta ile ara…",
+    "ariaLabel": "Kullanıcı ara",
+    "search": "Ara",
+    "searchFailed": "Kullanıcılar aranamadı.",
+    "noResults": "Eşleşen kullanıcı yok."
+  }
+}

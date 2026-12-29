@@ -1,0 +1,18 @@
+{
+  "welcome": "Welcome, {name}",
+  "summary": "Summary",
+  "assignedCount": "assigned courses",
+  "inProgressCount": "in progress",
+  "completedCount": "completed",
+  "assignedHeading": "Courses assigned to me",
+  "noAssigned": "You have no assigned courses.",
+  "inProgressHeading": "Courses in progress",
+  "noInProgress": "You have not started any courses of your own yet.",
+  "browseCatalog": "Browse the catalog.",
+  "completedHeading": "Completed",
+  "newHeading": "New courses",
+  "noNew": "No new courses.",
+  "overdue": "Overdue",
+  "dueDate": "Due: {date}",
+  "progress": "{percent}%"
+}

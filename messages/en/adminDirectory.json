@@ -1,0 +1,90 @@
+{
+  "title": "Directory and sign-in",
+  "tabMethods": "Sign-in methods",
+  "tabConnection": "Directory connection",
+  "tabSync": "Synchronization",
+  "genericError": "Something went wrong.",
+  "loading": "Loading…",
+  "methods": {
+    "title": "Sign-in methods",
+    "toggleFailed": "Couldn't change the setting.",
+    "local": {
+      "title": "Local account",
+      "text": "For users who are not in the directory. The password is stored here with Argon2id."
+    },
+    "ldap": {
+      "title": "Sign in with LDAP",
+      "text": "Users sign in with their directory username and password; the password is verified against the directory and is not stored here. This bypasses Entra multi-factor authentication.",
+      "unavailable": "Set up and enable the directory connection first."
+    },
+    "saml": {
+      "title": "Entra ID (SAML)",
+      "text": "Single sign-on. The password never reaches the LMS.",
+      "unavailable": "SAML settings are not defined in the server configuration."
+    },
+    "note": "Signing in with a disabled method is not only hidden on the sign-in page but also rejected by the API. At least one method must stay enabled."
+  },
+  "connection": {
+    "invalidMap": "The attribute mapping is not valid JSON.",
+    "saved": "Directory connection saved.",
+    "saveFailed": "Couldn't save.",
+    "testFailed": "Test failed.",
+    "cardTitle": "Active Directory / LDAP",
+    "enabled": "Directory integration enabled",
+    "serverType": "Server type",
+    "typeAd": "Active Directory",
+    "typeLdap": "LDAP (OpenLDAP, FreeIPA…)",
+    "typeHint": "Changing the type resets the filters and the mapping to that type's defaults.",
+    "url": "Server address",
+    "urlPlaceholder": "ldaps://dc.company.local:636",
+    "startTls": "Use StartTLS (for ldap://)",
+    "ca": "CA certificate (optional, PEM)",
+    "caPlaceholder": "Paste here if the directory certificate comes from an internal CA.",
+    "bindDn": "Service account (Bind DN)",
+    "bindDnPlaceholder": "CN=lms-svc,OU=Service,DC=company,DC=local",
+    "bindPassword": "Service account password",
+    "bindPasswordStored": "Set — type to change",
+    "userBase": "User search base",
+    "userBasePlaceholder": "OU=Users,DC=company,DC=local",
+    "groupBase": "Group search base",
+    "groupBasePlaceholder": "OU=Groups,DC=company,DC=local",
+    "userFilter": "User filter",
+    "groupFilter": "Group filter",
+    "nested": "Resolve nested groups (members of a child group also count as members of the parent group)",
+    "interval": "Automatic sync interval (minutes)",
+    "attributeMap": "Attribute mapping (advanced)",
+    "attributeMapLabel": "Attribute mapping",
+    "save": "Save",
+    "test": "Test connection",
+    "testing": "Testing…",
+    "sample": "Sample: {users}"
+  },
+  "sync": {
+    "failed": "Synchronization failed.",
+    "previewReady": "Preview ready. Nothing was changed.",
+    "done": "Synchronization completed.",
+    "cardTitle": "Synchronization",
+    "help": "Preview first: you will see what will be added and what will be deactivated; nothing changes. Users who disappear from the directory are not deleted; they are deactivated and their sessions are closed.",
+    "preview": "Preview (dry run)",
+    "runNow": "Synchronize now",
+    "previewResult": "Preview result",
+    "result": "Result",
+    "history": "History",
+    "noRuns": "No synchronization has run yet.",
+    "status": {
+      "SUCCEEDED": "Succeeded",
+      "FAILED": "Failed",
+      "RUNNING": "Running"
+    },
+    "dryRunBadge": "Preview",
+    "trigger": {
+      "schedule": "scheduled",
+      "manual": "manual"
+    },
+    "usersSummary": "Users: {created} new, {updated} updated, {linked} linked, {deactivated} deactivated, {reactivated} reactivated, {unchanged} unchanged.",
+    "groupsSummary": "Groups: {created} new, {updated} updated, {deactivated} deactivated; {added} memberships added, {removed} removed.",
+    "willDeactivate": "To be deactivated: {names}",
+    "newOnes": "New: {names}",
+    "moreWarnings": "… and {count} more warnings"
+  }
+}

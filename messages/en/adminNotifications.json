@@ -1,0 +1,17 @@
+{
+  "title": "Notifications",
+  "empty": "No notifications have been sent yet.",
+  "type": "Type",
+  "total": "Total",
+  "unread": "Unread",
+  "types": {
+    "ASSIGNMENT_CREATED": "Assignment created",
+    "ASSIGNMENT_DUE_SOON": "Assignment due soon",
+    "ASSIGNMENT_OVERDUE": "Assignment overdue",
+    "ASSIGNMENT_CANCELLED": "Assignment cancelled",
+    "COURSE_REVIEW_REQUESTED": "Course review requested",
+    "COURSE_APPROVED": "Course approved",
+    "COURSE_CHANGES_REQUESTED": "Course changes requested",
+    "CERTIFICATE_ISSUED": "Certificate issued"
+  }
+}

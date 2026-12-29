@@ -1,0 +1,38 @@
+{
+  "title": "Notifications",
+  "loadError": "We couldn't load your notifications. Try again.",
+  "types": {
+    "ASSIGNMENT_CREATED": "New assignments",
+    "ASSIGNMENT_DUE_SOON": "Upcoming due dates",
+    "ASSIGNMENT_OVERDUE": "Overdue assignments",
+    "ASSIGNMENT_CANCELLED": "Cancelled assignments",
+    "COURSE_REVIEW_REQUESTED": "Courses submitted for review",
+    "COURSE_APPROVED": "Approved courses",
+    "COURSE_CHANGES_REQUESTED": "Courses with changes requested",
+    "CERTIFICATE_ISSUED": "Issued certificates"
+  },
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "unread": "Unread",
+  "tabAll": "All",
+  "tabUnread": "Unread",
+  "markAllRead": "Mark all as read",
+  "loading": "Loading…",
+  "emptyHere": "No notifications here.",
+  "preferences": "Preferences",
+  "colNotification": "Notification",
+  "colInApp": "In-app",
+  "colEmail": "Email",
+  "inAppLabel": "{type} in-app",
+  "emailLabel": "{type} email",
+  "loadFailed": "Couldn't load notifications.",
+  "preferencesLoadFailed": "Couldn't load preferences.",
+  "allMarkedRead": "All notifications marked as read.",
+  "preferenceSaveFailed": "Couldn't save that preference.",
+  "bell": {
+    "label": "Notifications",
+    "labelUnread": "Notifications ({count} unread)",
+    "empty": "No notifications yet",
+    "viewAll": "View all notifications"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "title": "Bildirimler",
+  "loadError": "Bildirimleriniz yüklenemedi. Yeniden deneyin.",
+  "types": {
+    "ASSIGNMENT_CREATED": "Yeni atamalar",
+    "ASSIGNMENT_DUE_SOON": "Yaklaşan son tarihler",
+    "ASSIGNMENT_OVERDUE": "Geciken atamalar",
+    "ASSIGNMENT_CANCELLED": "İptal edilen atamalar",
+    "COURSE_REVIEW_REQUESTED": "İncelemeye gönderilen kurslar",
+    "COURSE_APPROVED": "Onaylanan kurslar",
+    "COURSE_CHANGES_REQUESTED": "Düzeltme istenen kurslar",
+    "CERTIFICATE_ISSUED": "Verilen sertifikalar"
+  },
+  "today": "Bugün",
+  "yesterday": "Dün",
+  "unread": "Okunmamış",
+  "tabAll": "Tümü",
+  "tabUnread": "Okunmamış",
+  "markAllRead": "Tümünü okundu işaretle",
+  "loading": "Yükleniyor…",
+  "emptyHere": "Burada bildirim yok.",
+  "preferences": "Tercihler",
+  "colNotification": "Bildirim",
+  "colInApp": "Uygulama içi",
+  "colEmail": "E-posta",
+  "inAppLabel": "{type} uygulama içi",
+  "emailLabel": "{type} e-posta",
+  "loadFailed": "Bildirimler yüklenemedi.",
+  "preferencesLoadFailed": "Tercihler yüklenemedi.",
+  "allMarkedRead": "Tüm bildirimler okundu olarak işaretlendi.",
+  "preferenceSaveFailed": "Bu tercih kaydedilemedi.",
+  "bell": {
+    "label": "Bildirimler",
+    "labelUnread": "Bildirimler ({count} okunmamış)",
+    "empty": "Henüz bildirim yok",
+    "viewAll": "Tüm bildirimleri gör"
+  }
+}

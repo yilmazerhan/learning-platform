@@ -1,0 +1,21 @@
+{
+  "metaTitle": "Kurs önizleme",
+  "level": {
+    "BEGINNER": "Başlangıç",
+    "INTERMEDIATE": "Orta",
+    "ADVANCED": "İleri"
+  },
+  "banner": "Önizleme: katılımcılar kursu böyle görecek.",
+  "backToEdit": "Düzenlemeye dön",
+  "summary": "{sections, plural, one {# bölüm} other {# bölüm}} · {lessons, plural, one {# ders} other {# ders}} · Eğitmen: {names}",
+  "outcomesHeading": "Neler öğreneceksiniz",
+  "curriculum": "Müfredat",
+  "noCurriculum": "Henüz müfredat eklenmedi.",
+  "sectionHeading": "Bölüm {n}: {title}",
+  "noLessons": "Bu bölümde henüz ders yok.",
+  "passRate": "Geçme yüzdesi: %{rate}",
+  "passRateRestricted": "Geçme yüzdesi: %{rate} · Kursu yalnızca seçili departman ve gruplar görür.",
+  "videoLoadFailed": "Video yüklenemedi.",
+  "videoPreparing": "Video hazırlanıyor",
+  "videoMissing": "Video yok"
+}

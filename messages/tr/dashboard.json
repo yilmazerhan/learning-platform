@@ -1,0 +1,18 @@
+{
+  "welcome": "Hoş geldiniz, {name}",
+  "summary": "Özet",
+  "assignedCount": "atanan eğitim",
+  "inProgressCount": "devam eden",
+  "completedCount": "tamamlanan",
+  "assignedHeading": "Bana atanan eğitimler",
+  "noAssigned": "Size atanmış bir eğitim yok.",
+  "inProgressHeading": "Devam eden kurslar",
+  "noInProgress": "Henüz kendi seçtiğiniz bir kurs yok.",
+  "browseCatalog": "Kataloğa göz atın.",
+  "completedHeading": "Tamamlananlar",
+  "newHeading": "Yeni kurslar",
+  "noNew": "Yeni kurs yok.",
+  "overdue": "Gecikti",
+  "dueDate": "Son tarih: {date}",
+  "progress": "%{percent}"
+}
